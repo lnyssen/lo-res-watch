@@ -47,7 +47,7 @@ const $ = id => document.getElementById(id);
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- liaison Bluetooth ----------
-const reglagesMontre = () => { const {applis, ssid, ville, freqMeteo, ...r} = R; return r };
+const reglagesMontre = () => { const {applis, ssid, ville, freqMeteo, agendas, ...r} = R; return r };
 async function ecrire(car, obj){
   const c = L.car[car]; if(!c) return;
   const data = enc.encode(JSON.stringify(obj));
@@ -175,6 +175,36 @@ $('tramCle').addEventListener('change',async e=>{
   if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'stib-cle', cle}); $('envoi').textContent='Clé STIB envoyée à la montre' }catch(err){ montrer('Envoi de la clé impossible : '+err.message) } }
   else $('envoi').textContent = L.mode==='demo' ? 'Clé STIB envoyée (démo)' : 'Connecte la montre, puis colle la clé : elle n’est jamais gardée ici.';
 });
+
+// agendas (liens iCal) : le lien part une fois vers la montre, seul le nom est gardé ici
+const NB_AGENDAS = 8;
+if(!Array.isArray(R.agendas)) R.agendas = Array(NB_AGENDAS).fill(null);
+function dessinerAgendas(){
+  $('agendas').innerHTML = R.agendas.map((g,i)=>`<div class="ligne"><div class="lib">${g?'':'<span style="color:var(--mute)">Libre</span>'}<input class="champ" data-ag-nom="${i}" aria-label="Nom de l’agenda ${i+1}" placeholder="Nom, ex. Perso" style="width:160px;margin-top:4px"><small>${g?'Lien envoyé à la montre':'Aucun lien'}</small></div><div style="display:flex;gap:8px;align-items:center"><input class="champ" type="password" data-ag-url="${i}" aria-label="Lien iCal de l’agenda ${i+1}" placeholder="${g?'Remplacer le lien':'Coller le lien iCal'}" style="width:220px" autocomplete="off">${g?`<button class="btn" data-ag-retirer="${i}">Retirer</button>`:''}</div></div>`).join('');
+  document.querySelectorAll('[data-ag-nom]').forEach(e=>{ const g=R.agendas[+e.dataset.agNom]; e.value=g?g.nom:'' });
+}
+async function envoyerAgenda(n, nom, url, ok){
+  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'agenda', n, nom, url}); $('envoi').textContent=ok; return true }catch(err){ montrer('Envoi impossible : '+err.message); return false } }
+  $('envoi').textContent = L.mode==='demo' ? ok+' (démo)' : 'Connecte la montre, puis colle le lien : il n’est jamais gardé ici.';
+  return L.mode==='demo';
+}
+$('agendas').addEventListener('change', async e=>{
+  const t=e.target;
+  if(t.dataset.agUrl!==undefined){
+    const i=+t.dataset.agUrl, url=t.value.trim().replace(/^webcal:/i,'https:'); t.value=''; if(!url) return;
+    if(!/^https:\/\//i.test(url)){ montrer('Le lien doit commencer par https:// ou webcal://'); return }
+    const nom=(document.querySelector(`[data-ag-nom="${i}"]`).value.trim()||`Agenda ${i+1}`).slice(0,20);
+    if(await envoyerAgenda(i, nom, url, `Agenda « ${nom} » envoyé à la montre`)){ R.agendas[i]={nom}; sauverLocal(); dessinerAgendas() }
+  } else if(t.dataset.agNom!==undefined){
+    const i=+t.dataset.agNom; if(R.agendas[i]){ R.agendas[i].nom=t.value.trim().slice(0,20)||`Agenda ${i+1}`; sauverLocal() }
+  }
+});
+$('agendas').addEventListener('click', async e=>{
+  const b=e.target.closest('[data-ag-retirer]'); if(!b) return;
+  const i=+b.dataset.agRetirer;
+  if(await envoyerAgenda(i, '', '', 'Agenda retiré de la montre')){ R.agendas[i]=null; sauverLocal(); dessinerAgendas() }
+});
+dessinerAgendas();
 
 // navigation, avec ancre (#reglages, #reveil…)
 function ouvrir(nom){

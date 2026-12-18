@@ -140,6 +140,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
       <button data-s="notifs">Notifications</button>
       <button data-s="batterie">Batterie</button>
       <button data-s="tram">Tram <small id="navTram">—</small></button>
+      <button data-s="agenda">Agenda</button>
       <div class="sep"></div>
       <button data-s="wifi">Wi-Fi et météo</button>
       <button data-s="firmware">Firmware</button>
@@ -214,6 +215,15 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
           <div class="ligne"><div class="lib">Clé STIB<small>Gratuite, sur le portail open data. Envoyée une fois à la montre, jamais gardée ici.</small></div><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="••••••••" style="width:220px" autocomplete="off"></div>
         </div>
         <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>
+      </section>
+
+      <section id="s-agenda">
+        <h2>Agenda</h2>
+        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et toutes les 15 minutes, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
+        <div class="liste" id="agendas"></div>
+        <p class="sous" style="margin-top:14px">Le lien part une fois vers la montre et n’est jamais gardé ici : seul le nom reste. Ces liens donnent accès à tes agendas, garde-les pour toi.<br>
+        Google : sur ordinateur, paramètres de chaque agenda › « Adresse secrète au format iCal » (<a href="https://support.google.com/calendar/answer/37648" target="_blank" rel="noopener">aide</a>). Pour un agenda partagé par quelqu’un d’autre, l’adresse peut manquer.<br>
+        Outlook : Paramètres › Calendrier › Calendriers partagés › « Publier un calendrier », lien ICS (<a href="https://support.microsoft.com/en-US/Outlook/share-your-calendar-in-outlook-com" target="_blank" rel="noopener">aide</a>). Sur un compte pro, l’administrateur peut l’avoir bloqué.</p>
       </section>
 
       <section id="s-wifi">

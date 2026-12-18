@@ -1,0 +1,17 @@
+#!/bin/bash
+# Dessine tous les écrans du firmware sur l’ordinateur (même code que la montre)
+# et assemble une planche : firmware/apercu.png. Demande g++ et Python avec Pillow.
+set -e
+ICI="$(cd "$(dirname "$0")" && pwd)"
+TMP="$(mktemp -d)"
+g++ -std=c++17 -O1 -DPICOT_HOTE -I"$ICI/../picot_montre" "$ICI/apercu.cpp" "$ICI/../picot_montre/ecrans.cpp" "$ICI/../picot_montre/dessin.cpp" "$ICI/../picot_montre/ical.cpp" -o "$TMP/apercu"
+"$TMP/apercu" "$TMP"
+python3 - "$TMP" "$ICI/../apercu.png" <<'PY'
+import sys, glob
+from PIL import Image
+fs = sorted(glob.glob(sys.argv[1] + "/*.ppm")); ims = [Image.open(f) for f in fs]
+cols = 6; rows = (len(ims) + cols - 1) // cols
+planche = Image.new("RGB", (cols * 420, rows * 512), (40, 40, 40))
+for i, im in enumerate(ims): planche.paste(im, ((i % cols) * 420 + 5, (i // cols) * 512 + 5))
+planche.save(sys.argv[2]); print(sys.argv[2])
+PY
