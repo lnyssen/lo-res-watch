@@ -16,13 +16,14 @@ Tous les messages sont du **JSON en UTF-8**, au plus **512 octets** par écritur
 L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie en notification quand on change un réglage sur la montre.
 
 ```json
-{"cadran":"signal","secondes":true,"meteoCadran":true,"notifCadran":true,
+{"cadran":"signal","accent":"aucun","accentPerso":"#8570ff","secondes":true,"meteoCadran":true,"notifCadran":true,
  "lum":80,"sons":true,"aod":false,"lever":true,"veille":"8","retourner":true,
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
  "rappel":true,"rappelH":"21:00","seuil":30}
 ```
 - `cadran` : `signal` | `binaire` | `journee` | `lissajous`
+- `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
 - `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
 - `jours` : lundi → dimanche, 1 = le réveil sonne

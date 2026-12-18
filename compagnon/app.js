@@ -23,10 +23,14 @@ const APPLIS = [
   {id:'msg',nom:'Messages'},{id:'cal',nom:'Calendrier'},{id:'mail',nom:'Mail'},
   {id:'tel',nom:'Téléphone'},{id:'whatsapp',nom:'WhatsApp'},{id:'colis',nom:'Bpost'},{id:'insta',nom:'Instagram'}
 ];
+// accent : un seul à la fois, posé sur ce qui bouge ou ce qui est actif (identique à la maquette montre)
+const ACCENTS = [{id:'aucun',nom:'Aucun',c:null},{id:'violet',nom:'Violet',c:'#8570FF'},{id:'bleu',nom:'Bleu',c:'#4AA8FF'},
+  {id:'menthe',nom:'Menthe',c:'#3FD9A0'},{id:'ambre',nom:'Ambre',c:'#FFB23F'},{id:'rose',nom:'Rose',c:'#FF6FB5'}];
+const HEXA = /^#[0-9a-f]{6}$/i;
 const JOURS = ['L','M','M','J','V','S','D'];
 const NOMS_JOURS = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 const DEFAUT = {
-  cadran:'signal', secondes:true, meteoCadran:true, notifCadran:true,
+  cadran:'signal', accent:'aucun', accentPerso:'#8570ff', secondes:true, meteoCadran:true, notifCadran:true,
   lum:80, sons:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
@@ -95,6 +99,7 @@ function log(t){const j=$('journal'); if(j.textContent==='En attente.') j.textCo
 // ---------- dessin des cadrans (rectangles pleins, comme sur la montre) ----------
 const CH = {0:["111","101","101","101","111"],1:["010","110","010","010","111"],2:["111","001","111","100","111"],3:["111","001","111","001","111"],4:["101","101","111","001","001"],5:["111","100","111","001","111"],6:["111","100","111","101","111"],7:["111","001","010","010","010"],8:["111","101","111","101","111"],9:["111","101","111","001","111"]};
 const BLANC='#f4f4f4', GRIS='#8a8a8a', FONCE='#3a3a3a', ROUGE='#ff5a4f';
+function ACC(){ if(R.accent==='perso') return HEXA.test(R.accentPerso)?R.accentPerso:BLANC; return ACCENTS.find(a=>a.id===R.accent)?.c || BLANC }
 function dessiner(cv, id, d, batt){
   const c = cv.getContext('2d'), W=410, H=502;
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
@@ -103,29 +108,30 @@ function dessiner(cv, id, d, batt){
   const chiffres=(str,x,y,s,col)=>{for(const ch of str){ if(ch===':'){raye(x,y+s,s,s,col);raye(x,y+3*s,s,s,col);x+=2*s;continue}
     CH[ch].forEach((l,j)=>[...l].forEach((b,i)=>{if(b==='1')raye(x+i*s,y+j*s,s,s,col)})); x+=4*s }};
   r(0,0,W,H,'#000');
+  const A = ACC();
   const hh=d.getHours(), mm=d.getMinutes(), ss=d.getSeconds();
   const hs=String(hh).padStart(2,'0'), ms=String(mm).padStart(2,'0');
   const date=d.toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
   if(id==='signal'){
     chiffres(hs+':'+ms,46,120,18,BLANC);
     mono(date,48,250,22,GRIS);
-    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,x/318<=ss/60?BLANC:FONCE)}
-    for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i<=hh?BLANC:FONCE);
+    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,x/318<=ss/60?A:FONCE)}
+    for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i===hh?A:i<hh?BLANC:FONCE);
   } else if(id==='binaire'){
     const col=[Math.floor(hh/10),hh%10,Math.floor(mm/10),mm%10], x0=60, t=58;
     col.forEach((v,i)=>{const x=x0+i*(t+20)+(i>1?20:0); for(let b=0;b<4;b++){const y=330-b*(t+12);
-      if((v>>b)&1) raye(x,y,t,t,BLANC); else {r(x,y,t,2,FONCE);r(x,y+t-2,t,2,FONCE);r(x,y,2,t,FONCE);r(x+t-2,y,2,t,FONCE)}}
+      if((v>>b)&1) raye(x,y,t,t,i===3?A:BLANC); else {r(x,y,t,2,FONCE);r(x,y+t-2,t,2,FONCE);r(x,y,2,t,FONCE);r(x+t-2,y,2,t,FONCE)}}
       mono(String(v),x+t/2,420,22,GRIS,'center')});
     mono(date,205,80,20,GRIS,'center');
   } else if(id==='journee'){
     const p=5, x0=(W-60*p)/2, y0=110, maintenant=hh*60+mm;
-    for(let h=0;h<24;h++) for(let m=0;m<60;m++){const k=h*60+m; r(x0+m*p,y0+h*(p+3),3,3,k<maintenant?FONCE:k===maintenant?BLANC:'#161616')}
-    r(x0-10,y0+hh*(p+3),4,4,BLANC);
+    for(let h=0;h<24;h++) for(let m=0;m<60;m++){const k=h*60+m; r(x0+m*p,y0+h*(p+3),3,3,k<maintenant?FONCE:k===maintenant?A:'#161616')}
+    r(x0-10,y0+hh*(p+3),4,4,A);
     mono(hs+':'+ms,205,80,40,BLANC,'center'); mono(date,205,440,20,GRIS,'center');
   } else {
     const A=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
     for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(A*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
-    mono(hs+':'+ms,40,450,40,BLANC); mono(date,370,450,18,GRIS,'right');
+    mono(hs+':'+ms,40,450,40,A); mono(date,370,450,18,GRIS,'right');
   }
   // batterie, visible partout
   r(330,30,40,14,FONCE); r(332,32,36*batt/100,10,batt<=20?ROUGE:BLANC); mono(String(batt),322,43,14,GRIS,'right');
@@ -136,6 +142,11 @@ $('cadrans').innerHTML = CADRANS.map(c=>`<button class="cad" data-id="${c.id}"><
 $('jours').innerHTML = JOURS.map((j,i)=>`<button data-i="${i}" aria-label="${NOMS_JOURS[i]}">${j}</button>`).join('');
 $('applis').innerHTML = APPLIS.map(a=>`<div class="ligne"><div class="lib">${a.nom}</div><div style="display:flex;gap:18px;align-items:center;font-size:13px;color:var(--mute)">Afficher <button class="inter" role="switch" data-app="${a.id}" data-k="voir" aria-label="Afficher ${a.nom}"></button> Bip <button class="inter" role="switch" data-app="${a.id}" data-k="bip" aria-label="Bip pour ${a.nom}"></button></div></div>`).join('');
 
+$('accents').innerHTML = ACCENTS.map(a=>`<button data-id="${a.id}"><span class="pastille" style="background:${a.c||'transparent'}"></span>${a.nom}</button>`).join('')
+  + `<button data-id="perso"><span class="pastille" id="pastillePerso"></span><span class="m" id="accentV"></span></button><input type="color" id="accentPerso" aria-label="Autre couleur">`;
+$('accents').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.accent=b.dataset.id; sauver('Accent '+(b.dataset.id==='perso'?R.accentPerso.toUpperCase():b.textContent))});
+$('accentPerso').addEventListener('input',e=>{R.accentPerso=e.target.value; R.accent='perso'; majTout()});
+$('accentPerso').addEventListener('change',()=>sauver('Accent '+R.accentPerso.toUpperCase()));
 $('cadrans').addEventListener('click',e=>{const b=e.target.closest('.cad'); if(!b) return; R.cadran=b.dataset.id; sauver('Cadran '+b.querySelector('b').textContent)});
 $('jours').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.jours[b.dataset.i]=R.jours[b.dataset.i]?0:1; sauver('Réveil')});
 document.addEventListener('click',e=>{
@@ -196,6 +207,9 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catc
 function majTout(){
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));
+  document.querySelectorAll('#accents button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.accent));
+  $('pastillePerso').style.background=R.accentPerso; $('accentV').textContent=R.accentPerso.toUpperCase();
+  if(document.activeElement!==$('accentPerso')) $('accentPerso').value=R.accentPerso;
   document.querySelectorAll('.inter[data-r]').forEach(s=>s.setAttribute('aria-checked', !!R[s.dataset.r]));
   document.querySelectorAll('.inter[data-app]').forEach(s=>s.setAttribute('aria-checked', !!R.applis[s.dataset.app][s.dataset.k]));
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));

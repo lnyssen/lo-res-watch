@@ -78,6 +78,11 @@ input[type=time].champ{font-family:"IBM Plex Mono",monospace}
 .cad canvas{width:100%;aspect-ratio:410/502;background:#000;border-radius:18px;display:block}
 .cad b{font-size:15px}
 .cad span{font-size:12px;color:var(--mute);line-height:1.35}
+.accents{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.accents button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid #444;background:transparent;cursor:pointer}
+.accents button[aria-pressed=true]{border-color:var(--ink);outline:1px solid var(--ink)}
+.pastille{width:14px;height:14px;border:1px solid #666}
+.accents input[type=color]{width:44px;height:36px;padding:0;border:1px solid #444;background:transparent;cursor:pointer}
 .cad[aria-pressed=true]{border-color:var(--ink);outline:1px solid var(--ink)}
 
 .jours{display:flex;gap:4px}
@@ -145,6 +150,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <p class="sous">Le cadran choisi s’affiche aussitôt sur la montre. Les aperçus sont simplifiés.</p>
         <div class="cadrans" id="cadrans"></div>
         <div class="liste" style="margin-top:20px">
+          <div class="ligne"><div class="lib">Accent couleur<small>Une seule couleur, sur ce qui bouge ou ce qui est actif. Le rouge reste réservé à la batterie faible.</small></div><div class="accents" id="accents"></div></div>
           <div class="ligne"><div class="lib">Secondes<small>L’onde avance chaque seconde (un peu plus de batterie)</small></div><button class="inter" role="switch" data-r="secondes"></button></div>
           <div class="ligne"><div class="lib">Météo sur le cadran<small>Température et pluie dans l’heure</small></div><button class="inter" role="switch" data-r="meteoCadran"></button></div>
           <div class="ligne"><div class="lib">Nombre de notifications<small>En bas du cadran</small></div><button class="inter" role="switch" data-r="notifCadran"></button></div>
