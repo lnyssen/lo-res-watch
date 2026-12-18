@@ -115,15 +115,14 @@ static void barres24(const struct tm &d, int y) {
 }
 static void notifBloc(int xd, int y) {
   int n = nbNonLues();
-  if (!S.r.iphone) { monoTxt("IPHONE", xd, y + 26, 13, GRIS, DROITE); monoTxt("COUPÉ", xd, y + 46, 13, GRIS, DROITE); return; }
-  if (!S.iphoneRelie && !n) { monoTxt("IPHONE", xd, y + 26, 13, GRIS, DROITE); monoTxt("PAS RELIÉ", xd, y + 46, 13, GRIS, DROITE); return; }
+  if (!S.r.iphone) { monoTxt("IPHONE", xd, y + 22, 15, GRIS, DROITE); monoTxt("COUPÉ", xd, y + 44, 15, GRIS, DROITE); return; }
+  if (!S.iphoneRelie && !n) { monoTxt("IPHONE", xd, y + 22, 15, GRIS, DROITE); monoTxt("PAS RELIÉ", xd, y + 44, 15, GRIS, DROITE); return; }
   if (n) {
     char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
-    int lc = largeurChiffres(c, 12);
-    chiffres(c, xd - lc, y, 12, BLANC);
-    monoTxt(n == 1 ? "NOTIF." : "NOTIFS", xd - lc - 12, y + 26, 13, BLANC, DROITE);
-    monoTxt("À LIRE", xd - lc - 12, y + 46, 13, GRIS, DROITE);
-  } else { monoTxt("RIEN", xd, y + 26, 13, GRIS, DROITE); monoTxt("DE NEUF", xd, y + 46, 13, GRIS, DROITE); }
+    int lc = monoTxt(c, xd, y + 44, 44, BLANC, DROITE);
+    monoTxt(n == 1 ? "NOTIF." : "NOTIFS", xd - lc - 10, y + 22, 15, BLANC, DROITE);
+    monoTxt("À LIRE", xd - lc - 10, y + 44, 15, GRIS, DROITE);
+  } else { monoTxt("RIEN", xd, y + 22, 15, GRIS, DROITE); monoTxt("DE NEUF", xd, y + 44, 15, GRIS, DROITE); }
 }
 static const char *ciel(int code) {
   if (code == 0) return "Ciel clair"; if (code == 1) return "Peu nuageux"; if (code == 2) return "Nuageux"; if (code == 3) return "Couvert";
@@ -142,15 +141,15 @@ static void infos(int y, uint32_t ta, bool avecOnde = true) {
   if (S.r.meteoCadran) {
     if (S.meteo.valide) {
       char t[8]; snprintf(t, sizeof t, "%d", S.meteo.temp);
-      chiffres(t, 36, yy + 14, 12, BLANC);
-      int xt = 36 + largeurChiffres(t, 12) + 4;
-      monoTxt("°", xt, yy + 30, 24, BLANC);
-      interTxt(ciel(S.meteo.code), xt + 20, yy + 40, 23, BLANC);
+      int lt = monoTxt(t, 36, yy + 58, 44, BLANC);
+      monoTxt("°", 36 + lt, yy + 42, 30, BLANC);              // collé au chiffre, calé sur son haut
+      int xt = 36 + lt + 26;
+      interTxt(ciel(S.meteo.code), xt, yy + 36, 22, BLANC);
       char l[40]; float p = pluieProchaine();
       if (p >= .1f) { snprintf(l, sizeof l, "PLUIE %.1f MM/H", p); virgule(l); }
       else snprintf(l, sizeof l, "MAX %d · MIN %d", S.meteo.tmax, S.meteo.tmin);
-      monoTxt(l, xt + 20, yy + 66, 13, GRIS);
-    } else monoTxt("MÉTÉO…", 36, yy + 40, 13, GRIS);
+      monoTxt(l, xt, yy + 58, 15, GRIS);
+    } else monoTxt("MÉTÉO…", 36, yy + 40, 15, GRIS);
   }
   if (S.r.notifCadran) notifBloc(374, yy + 14);
 }
@@ -173,15 +172,13 @@ static void cadranEco(const struct tm &d) {
   char h[6]; hm(h, d.tm_hour, d.tm_min); chiffres(h, (W - largeurChiffres(h, 20)) / 2, 140, 20, BLANC);
   ligneH(36, 374, 330);
   monoTxt("MODE ÉCONOMIE", 36, 362, 13, battFaible() ? ROUGE : GRIS);
-  monoTxt(!strcmp(S.r.eco, "auto") ? "ACTIF SOUS 20 %" : "ACTIVÉ À LA MAIN", 374, 362, 13, GRIS, DROITE);
+  monoTxt(!strcmp(S.r.eco, "auto") ? "SOUS 20 %" : "À LA MAIN", 374, 362, 15, GRIS, DROITE);
   if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, 36, 400, 15, BLANC); }
   int n = nbNonLues();
   if (!S.r.iphone) snprintf(b, sizeof b, "IPHONE COUPÉ");
   else if (n) snprintf(b, sizeof b, "%d NOTIF%s À LIRE", n, n > 1 ? "S" : "");
   else snprintf(b, sizeof b, "RIEN DE NEUF");
   monoTxt(b, 374, 400, 15, n ? BLANC : GRIS, DROITE);
-  monoTxt("PAS DE SECONDES, PAS D’ONDE, TOUJOURS ALLUMÉ COUPÉ", 36, 446, 12, GRIS);
-  monoTxt("MÉTÉO TOUTES LES 2 H, LUMINOSITÉ 40 % MAX", 36, 466, 12, GRIS);
 }
 static void heureBinaire(const struct tm &d, int y, bool actif) {
   int v[4] = {d.tm_hour / 10, d.tm_hour % 10, d.tm_min / 10, d.tm_min % 10}, bitsMax[4] = {2, 4, 3, 4};
@@ -533,10 +530,10 @@ static void ecranReveil() {
     if (r.jours[i]) rect(x, 236, 40, 2, accent());
     monoTxt(c, x + 20, 230, 13, r.jours[i] ? BLANC : GRIS, CENTRE);
   }
-  const char *L[4] = {"H −", "H +", "MIN −", "MIN +"}; int X[4] = {36, 122, 208, 294};
-  for (int i = 0; i < 4; i++) { cadre(X[i], 272, 80, 76, GRIS); monoTxt(L[i], X[i] + 40, 316, 15, BLANC, CENTRE); }
-  cadre(36, 360, 338, 76, r.reveilActif ? BLANC : GRIS); monoTxt(r.reveilActif ? "DÉSACTIVER" : "ACTIVER", W / 2, 404, 15, BLANC, CENTRE);
-  monoTxt(r.repousser ? "REPOUSSER : 9 MIN · JOURS DANS L’APPLI" : "JOURS ET RÉPÉTITION DANS L’APPLI", 36, 470, 12, GRIS);
+  // deux rangées de deux grandes zones : heures, puis minutes (≈ 14 × 6 mm chacune)
+  const char *L[4] = {"HEURE −", "HEURE +", "MIN − 5", "MIN + 5"};
+  for (int i = 0; i < 4; i++) { int x = i % 2 ? 210 : 36, y = i < 2 ? 256 : 334; cadre(x, y, 164, 70, GRIS); monoTxt(L[i], x + 82, y + 41, 15, BLANC, CENTRE); }
+  cadre(36, 412, 338, 64, r.reveilActif ? BLANC : GRIS); monoTxt(r.reveilActif ? "DÉSACTIVER" : "ACTIVER", W / 2, 450, 15, BLANC, CENTRE);
 }
 
 // Réglages sur la montre : 2 pages de 5 lignes
@@ -598,11 +595,13 @@ static void banniere(uint32_t t) {
   if (S.banniere < 0) return;
   if (t - S.banniereT > 4200) { S.banniere = -1; return; }
   const Notif &n = S.notifs[S.banniere];
-  rect(0, 0, W, 118, NOIR); ligneH(0, W, 117, BLANC);
-  char b[32]; snprintf(b, sizeof b, "%s · MAINTENANT", n.app); monoTxt(b, 56, 44, 12, GRIS);
-  interTxt(n.titre, 56, 74, 22, BLANC);
-  char ls[2][96]; int nl = couper(inter(17), n.texte, 300, ls, 2);
-  if (nl) { if (nl > 1) strncat(ls[0], "…", 95 - strlen(ls[0])); interTxt(ls[0], 56, 100, 17, GRIS_CLAIR); }
+  // bloc plein jusqu’à 200 px : il couvre toute l’heure du cadran, rien n’est coupé
+  rect(0, 0, W, 200, NOIR); ligneH(0, W, 199, BLANC);
+  char b[32]; snprintf(b, sizeof b, "%s · MAINTENANT", n.app); monoTxt(b, 56, 48, 15, GRIS);
+  char lt[1][96]; couper(inter(22), n.titre, 300, lt, 1); interTxt(lt[0], 56, 84, 22, BLANC);
+  char ls[4][96]; int nl = couper(inter(17), n.texte, 300, ls, 4);
+  if (nl > 3) { nl = 3; strncat(ls[2], "…", 95 - strlen(ls[2])); }
+  for (int k = 0; k < nl; k++) interTxt(ls[k], 56, 116 + k * 24, 17, GRIS_CLAIR);
 }
 static void ecranReveilSonne() {
   dessinEffacer();
@@ -714,8 +713,11 @@ void toucher(int x, int y, int dx, int dy) {
     case E_REVEIL: {
       Reglages &r = S.r; contact();
       int h = r.revMin / 60, m = r.revMin % 60;
-      if (y > 272 && y < 348) { if (x < 116) h = (h + 23) % 24; else if (x < 202) h = (h + 1) % 24; else if (x < 288) m = (m + 55) % 60; else m = (m + 5) % 60; r.revMin = h * 60 + m; S.reveil.dernierJour = -1; reglagesChanges(); }
-      else if (y > 360 && y < 436) { r.reveilActif = !r.reveilActif; reglagesChanges(); }
+      if (y >= 256 && y < 404) {
+        bool plus = x >= 205;
+        if (y < 330) h = (h + (plus ? 1 : 23)) % 24; else m = (m + (plus ? 5 : 55)) % 60;
+        r.revMin = h * 60 + m; S.reveil.dernierJour = -1; reglagesChanges();
+      } else if (y >= 408 && y < 480) { r.reveilActif = !r.reveilActif; reglagesChanges(); }
       return;
     }
     case E_MINUTEUR:

@@ -171,7 +171,7 @@ int couper(const Police &p, const char *s, int largeurMax, char lignes[][96], in
 }
 
 const Police &mono(int t) {
-  if (t <= 12) return M12; if (t <= 14) return M13; if (t <= 16) return M15;
+  if (t <= 16) return M15;   // 15 px minimum : en dessous, illisible au poignet (≈ 315 ppp)
   if (t <= 20) return M18; if (t <= 26) return M24; if (t <= 36) return M30; return M44;
 }
 const Police &inter(int t) {
