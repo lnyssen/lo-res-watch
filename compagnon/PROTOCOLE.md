@@ -1,0 +1,49 @@
+# Protocole Bluetooth Picot (appli ↔ montre)
+
+Contrat entre cette page (Web Bluetooth) et le firmware de la montre Waveshare ESP32-S3-Touch-AMOLED-2.06.
+La montre s’annonce sous un nom qui commence par `Picot` et expose un service GATT perso.
+Tous les messages sont du **JSON en UTF-8**, au plus **512 octets** par écriture.
+
+| Rôle | UUID | Propriétés |
+|---|---|---|
+| Service Picot | `9e1bab22-832b-4165-b176-a4951e955fcd` | |
+| Réglages | `bf46b159-deb2-4730-88ae-6d73b72f8374` | lecture, écriture, notification |
+| État | `4a215933-d78a-4874-bb04-81dd7dbbe64b` | lecture, notification |
+| Commande | `ddcae8ec-9d02-4263-a91b-2236eda968b8` | écriture |
+| Applis (filtres de notifications) | `b8fda103-24bd-4de1-b166-e869a154bf43` | lecture, écriture, notification |
+
+## Réglages
+L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie en notification quand on change un réglage sur la montre.
+
+```json
+{"cadran":"signal","secondes":true,"meteoCadran":true,"notifCadran":true,
+ "lum":80,"sons":true,"aod":false,"lever":true,"veille":"8","retourner":true,
+ "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
+ "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
+ "rappel":true,"rappelH":"21:00","seuil":30}
+```
+- `cadran` : `signal` | `binaire` | `journee` | `lissajous`
+- `eco` : `auto` (sous 20 %) | `oui` | `non`
+- `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
+- `jours` : lundi → dimanche, 1 = le réveil sonne
+
+## État (montre → appli)
+```json
+{"batt":78,"charge":false,"iphone":true,"version":"0.1"}
+```
+Notifié quand la batterie change d’au moins 1 %, au branchement du câble et à la (dé)connexion de l’iPhone.
+
+## Commande (appli → montre)
+| `c` | Champs | Effet |
+|---|---|---|
+| `heure` | `t` (secondes Unix), `tz` (minutes par rapport à UTC) | règle l’horloge, envoyé à chaque connexion |
+| `sonner` | | trois bips courts |
+| `essai-reveil` | | joue le réveil une fois |
+| `wifi` | `ssid`, `mdp` | enregistre le réseau ; le mot de passe n’est jamais renvoyé |
+| `meteo` | `ville`, `freq` (minutes) | ville et fréquence de la météo |
+
+## Applis
+```json
+{"msg":{"voir":1,"bip":1},"cal":{"voir":1,"bip":1},"mail":{"voir":1,"bip":0}}
+```
+Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifiant ANCS (par exemple `com.apple.MobileSMS` → `msg`).

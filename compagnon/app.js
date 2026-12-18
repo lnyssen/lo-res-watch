@@ -1,0 +1,229 @@
+// Picot, appli compagnon de la montre (page web, Chrome ou Edge).
+// Liaison : Bluetooth LE via Web Bluetooth. Le contrat avec le firmware est dans PROTOCOLE.md.
+{
+const NB = '\u00a0';
+
+// ---------- contrat Bluetooth (identique au firmware, voir PROTOCOLE.md) ----------
+const BLE = {
+  SERVICE:  '9e1bab22-832b-4165-b176-a4951e955fcd',
+  REGLAGES: 'bf46b159-deb2-4730-88ae-6d73b72f8374', // lecture, écriture, notification : JSON des réglages
+  ETAT:     '4a215933-d78a-4874-bb04-81dd7dbbe64b', // lecture, notification : JSON batterie, iPhone, version
+  COMMANDE: 'ddcae8ec-9d02-4263-a91b-2236eda968b8', // écriture : JSON {"c": "..."}
+  APPLIS:   'b8fda103-24bd-4de1-b166-e869a154bf43'  // lecture, écriture, notification : filtres de notifications
+};
+
+// ---------- données ----------
+const CADRANS = [
+  {id:'signal',nom:'Signal',desc:'Heure rayée, onde des secondes, journée en 24 barres.'},
+  {id:'binaire',nom:'Binaire',desc:'Horloge 8-4-2-1 en cases rayées.'},
+  {id:'journee',nom:'Journée',desc:'Les 1 440 minutes du jour en 24 × 60 points.'},
+  {id:'lissajous',nom:'Lissajous',desc:'Une figure tirée de l’heure et des minutes.'}
+];
+const APPLIS = [
+  {id:'msg',nom:'Messages'},{id:'cal',nom:'Calendrier'},{id:'mail',nom:'Mail'},
+  {id:'tel',nom:'Téléphone'},{id:'whatsapp',nom:'WhatsApp'},{id:'colis',nom:'Bpost'},{id:'insta',nom:'Instagram'}
+];
+const JOURS = ['L','M','M','J','V','S','D'];
+const NOMS_JOURS = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+const DEFAUT = {
+  cadran:'signal', secondes:true, meteoCadran:true, notifCadran:true,
+  lum:80, sons:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
+  reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
+  rappel:true, rappelH:'21:00', seuil:30,
+  ssid:'', ville:'Bruxelles', freqMeteo:'30',
+  applis:{msg:{voir:1,bip:1},cal:{voir:1,bip:1},mail:{voir:1,bip:0},tel:{voir:1,bip:1},whatsapp:{voir:1,bip:0},colis:{voir:1,bip:0},insta:{voir:0,bip:0}}
+};
+let R;
+try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
+
+// mode : 'aucun' | 'demo' | 'ble'
+const L = {mode:'aucun', device:null, car:{}, etat:null};
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+// ---------- liaison Bluetooth ----------
+const reglagesMontre = () => { const {applis, ssid, ville, freqMeteo, ...r} = R; return r };
+async function ecrire(car, obj){
+  const c = L.car[car]; if(!c) return;
+  const data = enc.encode(JSON.stringify(obj));
+  if(data.length > 512) throw new Error('message trop long ('+data.length+' octets)');
+  await c.writeValueWithResponse(data);
+}
+async function envoyer(quoi){
+  if(L.mode!=='ble') return;
+  try{
+    if(quoi==='applis') await ecrire('APPLIS', R.applis);
+    else if(quoi==='wifi') await ecrire('COMMANDE', {c:'meteo', ville:R.ville, freq:+R.freqMeteo});
+    else await ecrire('REGLAGES', reglagesMontre());
+  }catch(e){ montrer('Envoi impossible : '+e.message) }
+}
+async function connecterBle(){
+  L.device = await navigator.bluetooth.requestDevice({filters:[{services:[BLE.SERVICE]},{namePrefix:'Picot'}], optionalServices:[BLE.SERVICE]});
+  L.device.addEventListener('gattserverdisconnected', ()=>{ L.mode='aucun'; L.car={}; log('Montre déconnectée'); majTout() });
+  const serveur = await L.device.gatt.connect();
+  const svc = await serveur.getPrimaryService(BLE.SERVICE);
+  for(const k of ['REGLAGES','ETAT','COMMANDE','APPLIS']) L.car[k] = await svc.getCharacteristic(BLE[k]);
+  const lire = async k => JSON.parse(dec.decode(await L.car[k].readValue()));
+  L.etat = await lire('ETAT');
+  L.car.ETAT.addEventListener('characteristicvaluechanged', e=>{ L.etat = JSON.parse(dec.decode(e.target.value)); majTout() });
+  L.car.REGLAGES.addEventListener('characteristicvaluechanged', e=>{ Object.assign(R, JSON.parse(dec.decode(e.target.value))); sauverLocal(); majTout() });
+  await L.car.ETAT.startNotifications(); await L.car.REGLAGES.startNotifications();
+  L.mode = 'ble';
+  // la montre reçoit l’heure du Mac, puis les réglages gardés ici
+  await ecrire('COMMANDE', {c:'heure', t:Math.floor(Date.now()/1000), tz:-new Date().getTimezoneOffset()});
+  await envoyer('reglages'); await envoyer('applis');
+  log('Connectée à '+(L.device.name||'Picot')+' · heure et réglages envoyés');
+}
+async function commande(c){
+  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c}) }catch(e){ montrer('Commande impossible : '+e.message); return false } }
+  return true;
+}
+
+// ---------- état local et retours ----------
+function sauverLocal(){ try{ localStorage.setItem('picot-mac', JSON.stringify(R)) }catch(e){} }
+function sauver(quoi, canal='reglages'){
+  sauverLocal();
+  const h = new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  $('envoi').textContent = L.mode==='aucun' ? `${quoi} gardé, envoyé à la prochaine connexion` : `${quoi} envoyé à la montre${L.mode==='demo'?' (démo)':''} · ${h}`;
+  envoyer(canal);
+  majTout();
+}
+function montrer(t, demo=false){ $('bandeauTxt').textContent=t; $('demo').hidden=!demo; $('bandeau').classList.add('on') }
+function cacher(){ $('bandeau').classList.remove('on') }
+function log(t){const j=$('journal'); if(j.textContent==='En attente.') j.textContent=''; j.textContent += new Date().toLocaleTimeString('fr-BE')+'  '+t+'\n'; j.scrollTop=1e9}
+
+// ---------- dessin des cadrans (rectangles pleins, comme sur la montre) ----------
+const CH = {0:["111","101","101","101","111"],1:["010","110","010","010","111"],2:["111","001","111","100","111"],3:["111","001","111","001","111"],4:["101","101","111","001","001"],5:["111","100","111","001","111"],6:["111","100","111","101","111"],7:["111","001","010","010","010"],8:["111","101","111","101","111"],9:["111","101","111","001","111"]};
+const BLANC='#f4f4f4', GRIS='#8a8a8a', FONCE='#3a3a3a', ROUGE='#ff5a4f';
+function dessiner(cv, id, d, batt){
+  const c = cv.getContext('2d'), W=410, H=502;
+  const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+  const raye=(x,y,w,h,col)=>{for(let k=0;k<h;k+=4) r(x,y+k,w,Math.min(2,h-k),col)};
+  const mono=(t,x,y,s,col,al='left')=>{c.font=`400 ${s}px "IBM Plex Mono",monospace`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
+  const chiffres=(str,x,y,s,col)=>{for(const ch of str){ if(ch===':'){raye(x,y+s,s,s,col);raye(x,y+3*s,s,s,col);x+=2*s;continue}
+    CH[ch].forEach((l,j)=>[...l].forEach((b,i)=>{if(b==='1')raye(x+i*s,y+j*s,s,s,col)})); x+=4*s }};
+  r(0,0,W,H,'#000');
+  const hh=d.getHours(), mm=d.getMinutes(), ss=d.getSeconds();
+  const hs=String(hh).padStart(2,'0'), ms=String(mm).padStart(2,'0');
+  const date=d.toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
+  if(id==='signal'){
+    chiffres(hs+':'+ms,46,120,18,BLANC);
+    mono(date,48,250,22,GRIS);
+    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,x/318<=ss/60?BLANC:FONCE)}
+    for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i<=hh?BLANC:FONCE);
+  } else if(id==='binaire'){
+    const col=[Math.floor(hh/10),hh%10,Math.floor(mm/10),mm%10], x0=60, t=58;
+    col.forEach((v,i)=>{const x=x0+i*(t+20)+(i>1?20:0); for(let b=0;b<4;b++){const y=330-b*(t+12);
+      if((v>>b)&1) raye(x,y,t,t,BLANC); else {r(x,y,t,2,FONCE);r(x,y+t-2,t,2,FONCE);r(x,y,2,t,FONCE);r(x+t-2,y,2,t,FONCE)}}
+      mono(String(v),x+t/2,420,22,GRIS,'center')});
+    mono(date,205,80,20,GRIS,'center');
+  } else if(id==='journee'){
+    const p=5, x0=(W-60*p)/2, y0=110, maintenant=hh*60+mm;
+    for(let h=0;h<24;h++) for(let m=0;m<60;m++){const k=h*60+m; r(x0+m*p,y0+h*(p+3),3,3,k<maintenant?FONCE:k===maintenant?BLANC:'#161616')}
+    r(x0-10,y0+hh*(p+3),4,4,BLANC);
+    mono(hs+':'+ms,205,80,40,BLANC,'center'); mono(date,205,440,20,GRIS,'center');
+  } else {
+    const A=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
+    for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(A*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
+    mono(hs+':'+ms,40,450,40,BLANC); mono(date,370,450,18,GRIS,'right');
+  }
+  // batterie, visible partout
+  r(330,30,40,14,FONCE); r(332,32,36*batt/100,10,batt<=20?ROUGE:BLANC); mono(String(batt),322,43,14,GRIS,'right');
+}
+
+// ---------- construction ----------
+$('cadrans').innerHTML = CADRANS.map(c=>`<button class="cad" data-id="${c.id}"><canvas width="410" height="502" aria-hidden="true"></canvas><b>${c.nom}</b><span>${c.desc}</span></button>`).join('');
+$('jours').innerHTML = JOURS.map((j,i)=>`<button data-i="${i}" aria-label="${NOMS_JOURS[i]}">${j}</button>`).join('');
+$('applis').innerHTML = APPLIS.map(a=>`<div class="ligne"><div class="lib">${a.nom}</div><div style="display:flex;gap:18px;align-items:center;font-size:13px;color:var(--mute)">Afficher <button class="inter" role="switch" data-app="${a.id}" data-k="voir" aria-label="Afficher ${a.nom}"></button> Bip <button class="inter" role="switch" data-app="${a.id}" data-k="bip" aria-label="Bip pour ${a.nom}"></button></div></div>`).join('');
+
+$('cadrans').addEventListener('click',e=>{const b=e.target.closest('.cad'); if(!b) return; R.cadran=b.dataset.id; sauver('Cadran '+b.querySelector('b').textContent)});
+$('jours').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.jours[b.dataset.i]=R.jours[b.dataset.i]?0:1; sauver('Réveil')});
+document.addEventListener('click',e=>{
+  const s=e.target.closest('.inter'); if(!s) return;
+  if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir) a.bip=0; sauver('Filtre de notifications','applis')}
+  else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
+});
+document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
+const CHAMPS = ['lum','seuil','nddDe','nddA','revH','rappelH','ssid','ville'];
+CHAMPS.forEach(id=>{
+  $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
+    sauver(id==='revH'?'Réveil':id==='ville'||id==='ssid'?'Météo':'Réglage', id==='ville'?'wifi':'reglages')});
+  if($(id).type==='range') $(id).addEventListener('input',e=>{R[id]=+e.target.value; majTout()});
+});
+// le mot de passe Wi-Fi part une fois vers la montre et n’est jamais gardé ici
+$('mdp').addEventListener('change',async e=>{
+  const mdp=e.target.value; e.target.value='';
+  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'wifi', ssid:R.ssid, mdp}); $('envoi').textContent='Wi-Fi envoyé à la montre' }catch(err){ montrer('Envoi du Wi-Fi impossible : '+err.message) } }
+  else $('envoi').textContent = L.mode==='demo' ? 'Wi-Fi envoyé (démo)' : 'Connecte la montre, puis saisis le mot de passe : il n’est jamais gardé ici.';
+});
+
+// navigation, avec ancre (#reglages, #reveil…)
+function ouvrir(nom){
+  const b=document.querySelector(`#nav button[data-s="${nom}"]`); if(!b) return;
+  document.querySelectorAll('#nav button').forEach(x=>x.setAttribute('aria-current', x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on', s.id==='s-'+nom));
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-s]'); if(!b) return; history.replaceState(null,'','#'+b.dataset.s); ouvrir(b.dataset.s)});
+addEventListener('hashchange',()=>ouvrir(location.hash.slice(1)));
+
+// ---------- connexion ----------
+$('connecter').addEventListener('click',async ()=>{
+  if(L.mode==='ble'){ L.device?.gatt.disconnect(); return }
+  if(L.mode==='demo'){ L.mode='aucun'; L.etat=null; cacher(); majTout(); return }
+  if(!navigator.bluetooth){ montrer('Ce navigateur ne parle pas au Bluetooth. Ouvre la page dans Chrome ou Edge sur ton Mac (Safari et l’iPhone ne le permettent pas).', true); return }
+  try{ cacher(); $('connecter').textContent='Recherche…'; await connecterBle(); cacher() }
+  catch(e){
+    L.mode='aucun';
+    const annule = e.name==='NotFoundError';
+    montrer(annule ? 'Aucune montre choisie. Si elle n’apparaît pas, vérifie qu’elle est allumée avec le firmware Picot.' : 'Connexion impossible : '+e.message, true);
+  }
+  majTout();
+});
+$('demo').addEventListener('click',()=>{ L.mode='demo'; L.etat={batt:78, iphone:true, version:'démo'}; cacher(); log('Démo : montre simulée'); majTout() });
+$('sonner').addEventListener('click',async ()=>{ if(await commande('sonner')){ $('envoi').textContent='La montre bipe (3 bips courts).'; log('Faire sonner la montre') } });
+$('essaiReveil').addEventListener('click',async ()=>{
+  if(L.mode==='aucun'){ $('envoi').textContent='Connecte d’abord la montre.'; return }
+  if(await commande('essai-reveil')) $('envoi').textContent='Essai du réveil envoyé.';
+});
+
+// installation comme appli (Chrome et Edge)
+let invite=null;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); invite=e; $('installer').classList.add('on') });
+$('installer').addEventListener('click',async ()=>{ if(!invite) return; invite.prompt(); await invite.userChoice; invite=null; $('installer').classList.remove('on') });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+// ---------- affichage ----------
+function majTout(){
+  const co = L.mode!=='aucun', et = L.etat||{};
+  document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));
+  document.querySelectorAll('.inter[data-r]').forEach(s=>s.setAttribute('aria-checked', !!R[s.dataset.r]));
+  document.querySelectorAll('.inter[data-app]').forEach(s=>s.setAttribute('aria-checked', !!R.applis[s.dataset.app][s.dataset.k]));
+  document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
+  document.querySelectorAll('#jours button').forEach(b=>b.setAttribute('aria-pressed', !!R.jours[b.dataset.i]));
+  CHAMPS.forEach(id=>{ if(document.activeElement!==$(id)) $(id).value=R[id] });
+  $('lumVal').textContent=R.lum+NB+'%'; $('seuilVal').textContent=R.seuil+NB+'%';
+  $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
+  $('navRev').textContent=R.reveilActif?R.revH:'NON';
+  $('etat').classList.toggle('co',co);
+  $('etatTxt').textContent = L.mode==='ble' ? (L.device?.name||'Picot')+' connectée' : L.mode==='demo' ? 'Montre simulée (démo)' : 'Montre non connectée';
+  $('connecter').textContent = co ? 'Déconnecter' : 'Connecter';
+  $('sonner').disabled = !co;
+  const b = co && typeof et.batt==='number' ? et.batt : null;
+  $('battJ').style.width = b===null ? '0' : b+'%';
+  $('battJ').style.background = b!==null && b<=20 ? 'var(--rouge)' : '';
+  $('battTxt').textContent = b===null ? '—' : b+NB+'%';
+  $('iph').textContent = co ? (et.iphone?'relié':'non relié') : '—';
+  $('vMontre').textContent = co && et.version ? et.version : '—';
+  dessinerTout();
+}
+function dessinerTout(){
+  const d=new Date(), batt = typeof L.etat?.batt==='number' ? L.etat.batt : 78;
+  document.querySelectorAll('.cad').forEach(b=>dessiner(b.querySelector('canvas'), b.dataset.id, d, batt));
+  dessiner($('apercu'), R.cadran, d, batt);
+  $('synchro').textContent = L.mode!=='aucun' ? d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'})+' · synchronisée' : '—';
+}
+if(location.hash) ouvrir(location.hash.slice(1));
+majTout();
+document.fonts.ready.then(dessinerTout);
+setInterval(dessinerTout, 1000);
+}
