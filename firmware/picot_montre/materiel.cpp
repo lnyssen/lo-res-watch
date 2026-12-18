@@ -1,0 +1,139 @@
+#include "materiel.h"
+#include "config.h"
+#include "etat.h"
+#include "ecrans.h"
+#include "ble.h"
+#include <Wire.h>
+#include <sys/time.h>
+#include <ESP_I2S.h>
+#define XPOWERS_CHIP_AXP2101
+#include <XPowersLib.h>
+#include <SensorQMI8658.hpp>
+#include <SensorPCF85063.hpp>
+extern "C" {
+#include "es8311.h"
+}
+
+static XPowersPMU pmu;
+static SensorQMI8658 imu;
+static SensorPCF85063 rtc;
+static I2SClass i2s;
+static bool pmuOk = false, imuOk = false, rtcOk = false, sonOk = false;
+
+uint32_t millisMontre() { return millis(); }
+
+// ---------- son : ES8311 + ampli, bips en signal carré ----------
+#define SON_FREQ 16000
+static void sonDemarrer() {
+  i2s.setPins(I2S_BCLK, I2S_LRCK, I2S_DOUT, I2S_DIN, I2S_MCLK);   // même ordre que l’exemple Waveshare 08_ES8311
+  if (!i2s.begin(I2S_MODE_STD, SON_FREQ, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) return;
+  es8311_handle_t es = es8311_create(0, ES8311_ADDRRES_0);
+  if (!es) return;
+  const es8311_clock_config_t clk = {false, false, true, SON_FREQ * 256, SON_FREQ};
+  if (es8311_init(es, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) != ESP_OK) return;
+  es8311_sample_frequency_config(es, SON_FREQ * 256, SON_FREQ);
+  es8311_voice_volume_set(es, 70, nullptr);
+  pinMode(AMPLI_ACTIF, OUTPUT); digitalWrite(AMPLI_ACTIF, LOW);   // ampli coupé hors bip
+  sonOk = true;
+}
+void sonBip(int freq, int ms) {
+  if (!sonOk) return;
+  digitalWrite(AMPLI_ACTIF, HIGH);
+  static int16_t bloc[256 * 2];
+  int total = SON_FREQ * ms / 1000, demi = SON_FREQ / (2 * freq), k = 0;
+  while (total > 0) {
+    int n = total > 256 ? 256 : total;
+    for (int i = 0; i < n; i++, k++) { int16_t v = ((k / demi) & 1) ? 6000 : -6000; bloc[2 * i] = bloc[2 * i + 1] = v; }
+    i2s.write((uint8_t *)bloc, n * 4); total -= n;
+  }
+  memset(bloc, 0, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc);
+  digitalWrite(AMPLI_ACTIF, LOW);
+}
+void sonSerie(int nb, int freq, int ms, int pause) { for (int i = 0; i < nb; i++) { sonBip(freq, ms); if (i + 1 < nb) delay(pause); } }
+
+// ---------- heure ----------
+void heureRegler(time_t utc) {
+  struct timeval tv = {utc, 0}; settimeofday(&tv, nullptr);
+  S.heureValide = true;
+  if (rtcOk) { struct tm g; gmtime_r(&utc, &g); rtc.setDateTime(RTC_DateTime(g)); }   // la RTC garde l’heure UTC
+}
+static void heureDepuisRtc() {
+  if (!rtcOk) return;
+  RTC_DateTime d = rtc.getDateTime();
+  if (d.getYear() < 2025) return;
+  struct tm g = {}; g.tm_year = d.getYear() - 1900; g.tm_mon = d.getMonth() - 1; g.tm_mday = d.getDay();
+  g.tm_hour = d.getHour(); g.tm_min = d.getMinute(); g.tm_sec = d.getSecond();
+  setenv("TZ", "UTC0", 1); tzset(); time_t t = mktime(&g); setenv("TZ", FUSEAU_BRUXELLES, 1); tzset();
+  struct timeval tv = {t, 0}; settimeofday(&tv, nullptr); S.heureValide = true;
+}
+
+// ---------- tactile FT3168 (lecture directe des registres 0x02 à 0x06) ----------
+static bool appui = false; static int tx0, ty0, txd, tyd;
+static bool lireToucher(int &x, int &y) {
+  Wire.beginTransmission(TP_ADRESSE); Wire.write(0x02);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(TP_ADRESSE, 5) != 5) return false;
+  uint8_t n = Wire.read(), xh = Wire.read(), xl = Wire.read(), yh = Wire.read(), yl = Wire.read();
+  if ((n & 0x0F) == 0) return false;
+  x = ((xh & 0x0F) << 8) | xl; y = ((yh & 0x0F) << 8) | yl;
+  return true;
+}
+static void tactileTick() {
+  int x, y;
+  bool doigt = (digitalRead(TP_INT) == LOW || appui) && lireToucher(x, y);
+  if (doigt) { if (!appui) { appui = true; tx0 = x; ty0 = y; } txd = x; tyd = y; }
+  else if (appui) { appui = false; toucher(txd, tyd, txd - tx0, tyd - ty0); }
+}
+
+// ---------- boutons ----------
+static void boutonsTick() {
+  static bool pwrAvant = false, bootAvant = false; static uint32_t pwrDepuis = 0;
+  bool pwr = digitalRead(BOUTON_PWR) == HIGH, boot = digitalRead(BOUTON_BOOT) == LOW;
+  uint32_t t = millis();
+  if (pwr && !pwrAvant) pwrDepuis = t;
+  if (!pwr && pwrAvant && t - pwrDepuis < 1500) ecranSuivant();      // appui court : écran suivant (6 s = arrêt matériel)
+  if (boot && !bootAvant) retourCadran();                              // BOOT : retour au cadran (ou repousser le réveil)
+  pwrAvant = pwr; bootAvant = boot;
+}
+
+// ---------- gestes au poignet (QMI8658) ----------
+// Axe Z supposé sortant de l’écran ; IMU_SIGNE_Z = -1 si la montre réagit à l’envers.
+#define IMU_SIGNE_Z 1
+static void gestesTick(bool allume) {
+  if (!imuOk) return;
+  static uint32_t dernier = 0, basDepuis = 0, faceDessousDepuis = 0, horsVueDepuis = 0; static bool retourne = false;
+  uint32_t t = millis(); if (t - dernier < 50) return; dernier = t;
+  float ax, ay, az; if (!imu.getAccelerometer(ax, ay, az)) return;
+  az *= IMU_SIGNE_Z;
+  if (fabsf(az) < 0.5f) basDepuis = t;                                   // bras le long du corps : écran vertical
+  if (!allume && az > 0.75f && t - basDepuis < 1500 && basDepuis) { basDepuis = 0; leverPoignet(); }
+  if (az < -0.8f) { if (!faceDessousDepuis) faceDessousDepuis = t; if (!retourne && t - faceDessousDepuis > 1000) { retourne = true; retourner(); } }
+  else { faceDessousDepuis = 0; retourne = false; }
+  if (allume && az < 0.3f) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 1200) S.poignetBaisse = true; } else horsVueDepuis = 0;
+}
+
+// ---------- batterie ----------
+static void batterieTick() {
+  static uint32_t dernier = 0; if (!pmuOk || millis() - dernier < 5000) return; dernier = millis();
+  int p = pmu.getBatteryPercent(); bool c = pmu.isCharging() || pmu.isVbusIn();
+  if (p < 0) return;
+  if (abs(p - S.batt) >= 1 || c != S.charge) { S.batt = p; S.charge = c; bleEtatChange(); }
+}
+
+void materielDemarrer() {
+  pinMode(BOUTON_BOOT, INPUT_PULLUP); pinMode(BOUTON_PWR, INPUT); pinMode(TP_INT, INPUT_PULLUP);
+  pinMode(TP_RESET, OUTPUT); digitalWrite(TP_RESET, LOW); delay(10); digitalWrite(TP_RESET, HIGH); delay(50);
+  Wire.begin(I2C_SDA, I2C_SCL);
+  pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
+  if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); pmu.enableSystemVoltageMeasure(); }
+  imuOk = imu.begin(Wire, QMI8658_L_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
+  if (imuOk) { imu.configAccelerometer(SensorQMI8658::ACC_RANGE_2G, SensorQMI8658::ACC_ODR_31_25Hz); imu.enableAccelerometer(); }
+  rtcOk = rtc.begin(Wire, I2C_SDA, I2C_SCL);
+  setenv("TZ", FUSEAU_BRUXELLES, 1); tzset();
+  heureDepuisRtc();
+  sonDemarrer();
+  Serial.printf("PMU %d, IMU %d, RTC %d, son %d\n", pmuOk, imuOk, rtcOk, sonOk);
+  batterieTick();
+}
+void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(allume); batterieTick(); }
+void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 240); }

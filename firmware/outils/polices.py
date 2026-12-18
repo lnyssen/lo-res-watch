@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Génère firmware/picot_montre/polices.h à partir des TTF de firmware/polices/.
+
+Chaque glyphe est stocké en niveaux de 4 bits (16 niveaux d’opacité) : les bords
+des lettres sont lissés, sans lueur ni dégradé ajouté. Sur fond noir, la montre
+mélange simplement la couleur du texte avec le pixel déjà dessiné.
+
+Usage : python3 firmware/outils/polices.py   (demande Pillow et fontTools)
+"""
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
+
+RACINE = Path(__file__).resolve().parents[1]
+DOSSIER = RACINE / "polices"
+SORTIE = RACINE / "picot_montre" / "polices.h"
+
+MONO = DOSSIER / "IBMPlexMono-Regular.ttf"
+INTER = DOSSIER / "InterTight.ttf"
+
+TEXTE = (
+    [chr(c) for c in range(0x20, 0x7F)]
+    + [chr(c) for c in range(0xA0, 0x100)]
+    + list("’‘“”…−–ŒœΔ▲▼→")
+)
+CHIFFRES = list("0123456789:,.° −-")
+
+# nom C, fichier, graisse (None = police fixe), taille en px, jeu de caractères
+POLICES = [
+    ("M12", MONO, None, 12, TEXTE),
+    ("M13", MONO, None, 13, TEXTE),
+    ("M15", MONO, None, 15, TEXTE),
+    ("M18", MONO, None, 18, TEXTE),
+    ("M24", MONO, None, 24, TEXTE),
+    ("M30", MONO, None, 30, TEXTE),
+    ("M44", MONO, None, 44, CHIFFRES + list("ÉCOAPRSUN")),
+    ("I17", INTER, 400, 17, TEXTE),
+    ("I20", INTER, 400, 20, TEXTE),
+    ("I22", INTER, 600, 22, TEXTE),
+    ("I34", INTER, 700, 34, TEXTE),
+    # gros chiffres pleins (taille = 5,4 × s de la maquette)
+    ("D54", MONO, None, 54, CHIFFRES),
+    ("D65", MONO, None, 65, CHIFFRES),
+    ("D86", MONO, None, 86, CHIFFRES),
+    ("D97", MONO, None, 97, CHIFFRES),
+    ("D108", MONO, None, 108, CHIFFRES),
+]
+
+
+def charger(fichier, graisse, taille):
+    f = ImageFont.truetype(str(fichier), taille)
+    if graisse is not None:
+        f.set_variation_by_axes([graisse])
+    return f
+
+
+def glyphe(police, car):
+    gauche, haut, droite, bas = police.getbbox(car, anchor="ls")
+    avance = round(police.getlength(car))
+    w, h = max(0, droite - gauche), max(0, bas - haut)
+    if w == 0 or h == 0:
+        return dict(w=0, h=0, dx=0, dy=0, avance=avance, data=b"")
+    img = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(img).text((-gauche, -haut), car, font=police, fill=255, anchor="ls")
+    px = img.tobytes()
+    niveaux = [(v * 15 + 127) // 255 for v in px]
+    if len(niveaux) % 2:
+        niveaux.append(0)
+    data = bytes((niveaux[i] << 4) | niveaux[i + 1] for i in range(0, len(niveaux), 2))
+    assert w < 256 and h < 256 and -128 <= gauche < 128 and -128 <= haut < 128 and avance < 256, car
+    return dict(w=w, h=h, dx=gauche, dy=haut, avance=avance, data=data)
+
+
+def main():
+    out = [
+        "// Fichier généré par firmware/outils/polices.py : ne pas modifier à la main.",
+        "// Polices : IBM Plex Mono et Inter Tight, licence SIL OFL 1.1 (voir firmware/polices/).",
+        "#pragma once",
+        "#include <stdint.h>",
+        '#include "police.h"',
+        "",
+    ]
+    total = 0
+    for nom, fichier, graisse, taille, jeu in POLICES:
+        cmap = TTFont(str(fichier)).getBestCmap()
+        police = charger(fichier, graisse, taille)
+        asc, desc = police.getmetrics()
+        cars = sorted({c for c in jeu if ord(c) in cmap or c == " "}, key=ord)
+        bitmap, glyphes = bytearray(), []
+        for c in cars:
+            g = glyphe(police, c)
+            glyphes.append((ord(c), len(bitmap), g))
+            bitmap += g["data"]
+        total += len(bitmap)
+        out.append(f"static const uint8_t {nom}_bits[] = {{")
+        for i in range(0, len(bitmap), 24):
+            out.append("  " + ",".join(f"0x{b:02x}" for b in bitmap[i:i + 24]) + ",")
+        out.append("  0};")
+        out.append(f"static const Glyphe {nom}_glyphes[] = {{")
+        for code, off, g in glyphes:
+            out.append(f"  {{0x{code:04x},{off},{g['w']},{g['h']},{g['dx']},{g['dy']},{g['avance']}}},")
+        out.append("};")
+        out.append(
+            f"static const Police {nom} = {{{nom}_bits, {nom}_glyphes, {len(glyphes)}, {asc}, {desc}}};"
+        )
+        out.append("")
+    SORTIE.write_text("\n".join(out), encoding="utf-8")
+    print(f"{SORTIE.name} : {len(POLICES)} polices, {total // 1024} Kio de glyphes")
+
+
+if __name__ == "__main__":
+    main()

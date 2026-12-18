@@ -1,0 +1,9 @@
+// Bluetooth : service Picot (appli compagnon), notifications iPhone (ANCS),
+// musique (AMS) et heure de l’iPhone (Current Time Service).
+#pragma once
+#include <Arduino.h>
+
+void bleDemarrer();
+void bleTick();            // dans loop() : traite ce qui est arrivé par Bluetooth
+void bleEtatChange();      // batterie, câble ou iPhone ont changé : prévenir l’appli
+void bleReglagesChanges(); // réglage changé sur la montre : renvoyer le JSON à l’appli

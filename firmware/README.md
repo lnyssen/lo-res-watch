@@ -1,0 +1,86 @@
+# Firmware de la montre Picot (version 0.1, pas encore essayé sur la montre)
+
+Montre : **Waveshare ESP32-S3-Touch-AMOLED-2.06**. Maquette de référence : `montre/picot-montre-glitch.html` (dossier picot). Contrat Bluetooth avec l’appli : [`compagnon/PROTOCOLE.md`](../compagnon/PROTOCOLE.md).
+
+![Les écrans rendus par le firmware](apercu.png)
+
+L’image ci-dessus est dessinée **par le code du firmware lui-même**, compilé sur ordinateur (`outils/apercu.sh`) : c’est ce que l’écran devrait afficher, avant même d’avoir la montre.
+
+## Ce que fait cette version
+
+| Écran | Source des données |
+|---|---|
+| Cadran (Signal, Binaire, Journée, Lissajous, économie, toujours allumé) | horloge sur pile PCF85063, heure de l’iPhone, NTP |
+| Notifications, bannière, bip | iPhone en Bluetooth (ANCS), filtres de l’appli |
+| Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
+| Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli) |
+| Agenda | alertes de l’appli Calendrier de l’iPhone (ANCS) |
+| Minuteur, Chrono, Réveil | sur la montre ; réveil réglable aussi depuis l’appli |
+| Musique | iPhone en Bluetooth (AMS) : titre, artiste, lecture, pause, suivant |
+| Réglages | 12 réglages, gardés en flash et renvoyés à l’appli |
+
+Aussi : poignet levé (accéléromètre QMI8658), montre retournée = silence, mode économie (auto sous 20 %), rappel de recharge, batterie visible partout et rouge sous 20 %, accent couleur réglable. Aucune lueur, aucun dégradé, aucune bande glitch, pas de voix.
+
+**Pas dans cette version** : « Trouver mon iPhone » (l’iPhone ne permet pas de le faire sonner sans une appli à lui), le mode veille profonde du processeur (la montre baisse seulement sa fréquence et éteint l’écran).
+
+## Matériel vérifié (sources)
+
+Tout vient du [wiki Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.06) et du [dépôt d’exemples Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06) (`examples/arduino`) :
+
+- écran CO5300, QSPI : CS 12, horloge 11, données 4 à 7, reset 8, décalage de colonne 22 ;
+- tactile FT3168 (adresse I2C 0x38), I2C SDA 15 / SCL 14, interruption 38, reset 9 ;
+- IMU QMI8658, RTC PCF85063, gestion d’énergie AXP2101 sur le même bus I2C ;
+- audio ES8311 en I2S (MCLK 16, BCLK 41, LRCK 45, sortie 40, entrée 42), ampli activé par GPIO46 ;
+- boutons : BOOT = GPIO0 (bas = appuyé), PWR lu sur GPIO10 (haut = appuyé), 6 s sur PWR = arrêt ;
+- 8 Mo de PSRAM, 32 Mo de flash.
+
+Pour ANCS et AMS, les identifiants viennent des spécifications Apple, recoupés avec la bibliothèque [Bumble de Google](https://github.com/google/bumble) (`bumble/gatt.py`, `profiles/ancs.py`, `profiles/ams.py`).
+
+## À vérifier sur la vraie montre
+
+1. Quel bouton est en haut : pour l’instant PWR = écran suivant, BOOT = retour au cadran.
+2. Le sens de l’accéléromètre (constante `IMU_SIGNE_Z` dans `materiel.cpp`) pour le poignet levé et la montre retournée.
+3. L’association avec l’iPhone : la montre devrait apparaître dans **Réglages > Bluetooth** de l’iPhone.
+4. L’API STIB : l’adresse vient d’une intégration Home Assistant ([danito/hacs-stib-mivb](https://github.com/danito/hacs-stib-mivb)), pas de la documentation officielle. À confirmer avec ta clé.
+5. La consommation réelle (autonomie) et le volume des bips.
+
+## Installer (à faire avec Claude, une étape à la fois)
+
+Réglages de carte (wiki Waveshare) : carte **ESP32S3 Dev Module**, cœur **esp32 d’Espressif 3.3.11**, USB CDC On Boot **Enabled**, Flash Size **32MB**, PSRAM **OPI PSRAM**, Partition Scheme **32M Flash (4.8MB APP/22MB FATFS)**.
+
+Bibliothèques (gestionnaire de bibliothèques de l’Arduino IDE, versions avec lesquelles ce code compile) :
+
+| Bibliothèque | Version |
+|---|---|
+| GFX Library for Arduino | 1.6.0 (copie du dépôt Waveshare) |
+| SensorLib | 0.3.1 |
+| XPowersLib | 0.3.0 |
+| NimBLE-Arduino | 2.6.0 |
+| ArduinoJson | 7.4.3 |
+
+En ligne de commande (ce que Claude utilise) :
+
+```sh
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRAM=opi,PartitionScheme=app5M_fat24M_32MB" firmware/picot_montre
+```
+
+## Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `picot_montre.ino` | point d’entrée Arduino (vide) |
+| `principal.cpp` | `setup()` et `loop()` : allumage, veille, rythme d’affichage |
+| `ecrans.cpp` | tous les écrans et les gestes, portés de la maquette (compile aussi sur ordinateur) |
+| `dessin.cpp` | image en PSRAM, rectangles, texte lissé, gros chiffres |
+| `polices.h` | polices générées par `outils/polices.py` (IBM Plex Mono, Inter Tight, licence OFL) |
+| `materiel.cpp` | tactile, boutons, batterie, accéléromètre, RTC, bips |
+| `ble.cpp` | service Picot, ANCS, AMS, heure de l’iPhone |
+| `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, STIB |
+| `reglages.cpp` | JSON des réglages, sauvegarde en flash |
+| `es8311.*` | pilote du codec audio (Espressif, Apache 2.0, copié de l’exemple Waveshare 08_ES8311) |
+
+## À faire
+
+- Vérifier les certificats HTTPS (pour l’instant `setInsecure()`).
+- Veille légère du processeur quand l’écran est éteint, pour l’autonomie.
+- Mise à jour du firmware depuis l’appli (ESP Web Tools), prévue dans `compagnon/`.

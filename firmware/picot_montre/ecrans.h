@@ -1,0 +1,28 @@
+// Les écrans de la montre, portés de la maquette montre/picot-montre-glitch.html.
+#pragma once
+#include "etat.h"
+
+void dessinerEcran(uint32_t t);          // dessine l’écran courant (ou la veille) dans l’image
+bool animationEnCours(uint32_t t);       // vrai si l’image change plus d’une fois par seconde
+bool enVeille(uint32_t t);
+
+// Gestes
+void contact();                          // un geste : rallume, relance l’animation 4 s
+void aller(int ecran);
+void ecranSuivant();
+void retourCadran();
+void toucher(int x, int y, int dx, int dy); // appui relâché (dx, dy = glissement)
+void leverPoignet();
+void retourner();
+
+// Vie : minuteur, réveil, rappel de recharge (appelé ~10 fois par seconde)
+void vie();
+void nouvelleNotif(const Notif &n, bool bip);
+void lireToutesNotifs();
+
+// Fourni par la montre (materiel.cpp, ble.cpp, reseau.cpp) ou par l’aperçu sur ordinateur
+void sonBip(int freq, int ms);
+void sonSerie(int nb, int freq, int ms, int pause);
+void amsCommande(uint8_t commande);       // 0 lecture, 1 pause, 2 bascule, 3 suivant, 4 précédent
+void reglagesChanges();                   // sauver en flash + prévenir l’appli
+void meteoDemander();
