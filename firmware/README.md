@@ -14,7 +14,7 @@ L’image ci-dessus est dessinée **par le code du firmware lui-même**, compil�
 | Notifications, bannière, bip | iPhone en Bluetooth (ANCS), filtres de l’appli |
 | Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
 | Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli) |
-| Agenda | alertes de l’appli Calendrier de l’iPhone (ANCS) |
+| Agenda | Wi-Fi, liens privés iCal (Google, Outlook), jusqu’à 8 agendas ; sinon alertes du Calendrier de l’iPhone (ANCS) |
 | Minuteur, Chrono, Réveil | sur la montre ; réveil réglable aussi depuis l’appli |
 | Musique | iPhone en Bluetooth (AMS) : titre, artiste, lecture, pause, suivant |
 | Réglages | 12 réglages, gardés en flash et renvoyés à l’appli |
@@ -42,7 +42,8 @@ Pour ANCS et AMS, les identifiants viennent des spécifications Apple, recoupés
 2. Le sens de l’accéléromètre (constante `IMU_SIGNE_Z` dans `materiel.cpp`) pour le poignet levé et la montre retournée.
 3. L’association avec l’iPhone : la montre devrait apparaître dans **Réglages > Bluetooth** de l’iPhone.
 4. L’API STIB : l’adresse vient d’une intégration Home Assistant ([danito/hacs-stib-mivb](https://github.com/danito/hacs-stib-mivb)), pas de la documentation officielle. À confirmer avec ta clé.
-5. La consommation réelle (autonomie) et le volume des bips.
+5. La lecture des agendas : répétitions DAILY, WEEKLY, MONTHLY, YEARLY, exceptions et rendez-vous déplacés sont gérés ; une heure avec un autre fuseau que Bruxelles est lue comme heure de Bruxelles.
+6. La consommation réelle (autonomie) et le volume des bips.
 
 ## Installer (à faire avec Claude, une étape à la fois)
 
@@ -75,7 +76,8 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRA
 | `polices.h` | polices générées par `outils/polices.py` (IBM Plex Mono, Inter Tight, licence OFL) |
 | `materiel.cpp` | tactile, boutons, batterie, accéléromètre, RTC, bips |
 | `ble.cpp` | service Picot, ANCS, AMS, heure de l’iPhone |
-| `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, STIB |
+| `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, STIB, agendas iCal |
+| `ical.cpp` | lecture des agendas iCal ligne par ligne, rendez-vous du jour (compile aussi sur ordinateur) |
 | `reglages.cpp` | JSON des réglages, sauvegarde en flash |
 | `es8311.*` | pilote du codec audio (Espressif, Apache 2.0, copié de l’exemple Waveshare 08_ES8311) |
 

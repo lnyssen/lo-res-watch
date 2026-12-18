@@ -180,6 +180,10 @@ static void traiterCommande(const uint8_t *d, size_t n) {
   else if (!strcmp(c, "essai-reveil")) sonSerie(3, 1100, 80, 100);
   else if (!strcmp(c, "wifi")) { secretEcrire("ssid", doc["ssid"] | ""); secretEcrire("mdp", doc["mdp"] | ""); reseauRelancer(); }
   else if (!strcmp(c, "stib-cle")) { secretEcrire("stib", doc["cle"] | ""); reseauTramOublier(); }
+  else if (!strcmp(c, "agenda")) {
+    int n = doc["n"] | -1;
+    if (n >= 0 && n < 8) { char k[8]; snprintf(k, sizeof k, "ical%d", n); secretEcrire(k, doc["url"] | ""); snprintf(k, sizeof k, "icaln%d", n); secretEcrire(k, doc["nom"] | ""); reseauAgendaRelire(); }
+  }
   else if (!strcmp(c, "meteo")) { secretEcrire("ville", doc["ville"] | ""); secretEcrire("freq", String((int)(doc["freq"] | 30))); reseauMeteoOublierVille(); }
   contact();
 }

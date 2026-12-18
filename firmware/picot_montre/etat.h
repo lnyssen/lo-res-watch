@@ -53,6 +53,12 @@ struct Tram {
   time_t maj = 0;
 };
 
+#define NB_RDV 12
+struct RendezVous {
+  time_t debut = 0; bool journee = false;
+  char titre[48] = "", lieu[32] = "", agenda[16] = "";
+};
+
 struct Musique {
   bool connue = false, joue = false;
   char titre[64] = "", artiste[48] = "";
@@ -70,6 +76,8 @@ struct Etat {
   Reglages r;
   Notif notifs[NB_NOTIFS]; uint8_t nbNotifs = 0;
   Notif agenda[NB_NOTIFS]; uint8_t nbAgenda = 0;   // notifications du calendrier
+  RendezVous rdv[NB_RDV]; uint8_t nbRdv = 0;        // agendas Google / Outlook (iCal), aujourd’hui
+  bool agendaRelie = false; time_t agendaMaj = 0;
   Meteo meteo; Tram tram; Musique musique;
   Minuteur minuteur; Chrono chrono; Reveil reveil;
   uint8_t batt = 100; bool charge = false;

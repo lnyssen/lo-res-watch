@@ -4,6 +4,7 @@
 #include "ecrans.h"
 #include "reglages.h"
 #include "materiel.h"
+#include "ical.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
@@ -18,7 +19,8 @@
 static volatile bool relancer = true, tramAChercher = true, villeAChercher = true;
 static float lat = LAT_DEFAUT, lon = LON_DEFAUT;
 static char pointStib[16] = "";
-static volatile bool meteoVoulue = true;
+static volatile bool meteoVoulue = true, agendaVoulu = true;
+void reseauAgendaRelire() { agendaVoulu = true; }
 
 void reseauRelancer() { relancer = true; }
 void reseauTramOublier() { tramAChercher = true; pointStib[0] = 0; secretEcrire("stibpt", ""); }
@@ -146,6 +148,39 @@ static void chargerTram(const String &cle) {
   S.tram = t;
 }
 
+// ---------- agendas iCal (Google, Outlook) ----------
+// Le fichier est lu ligne par ligne au fil du téléchargement : un agenda de plusieurs Mo passe.
+static LecteurIcal lecteur;
+static void chargerAgendas() {
+  lecteur.commencer(time(nullptr));
+  int lus = 0, ok = 0;
+  for (int i = 0; i < 8; i++) {
+    char k[8]; snprintf(k, sizeof k, "ical%d", i); String url = secretLire(k);
+    if (!url.length()) continue;
+    snprintf(k, sizeof k, "icaln%d", i); lecteur.source(secretLire(k).c_str()); lus++;
+    NetworkClientSecure client; client.setInsecure();
+    HTTPClient http; http.setTimeout(15000); http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+    if (!http.begin(client, url)) continue;
+    int code = http.GET();
+    Serial.printf("agenda %d -> %d\n", i, code);
+    if (code == 200) {
+      NetworkClient *flux = http.getStreamPtr(); char ligne[600]; uint32_t debut = millis();
+      int reste = http.getSize();   // -1 si inconnu (envoi par morceaux)
+      while (http.connected() && (reste > 0 || reste == -1) && millis() - debut < 60000) {
+        if (!flux->available()) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+        size_t n = flux->readBytesUntil('\n', ligne, sizeof ligne - 1); ligne[n] = 0;
+        if (reste > 0) reste -= n + 1;
+        lecteur.ligneBrute(ligne);
+      }
+      lecteur.terminer(); ok++;
+    }
+    http.end();
+  }
+  RendezVous r[NB_RDV]; int n = lecteur.resultat(r, NB_RDV);
+  for (int i = 0; i < n; i++) S.rdv[i] = r[i];
+  S.nbRdv = n; S.agendaRelie = lus > 0 && ok > 0; if (ok) S.agendaMaj = time(nullptr);
+}
+
 // ---------- tâche réseau ----------
 static void tache(void *) {
   uint32_t derniereMeteo = 0, dernierTram = 0, essaiWifi = 0;
@@ -168,6 +203,12 @@ static void tache(void *) {
     uint32_t freq = economie() ? 120 : (uint32_t)secretLire("freq").toInt(); if (freq < 10) freq = 30;
     if (villeAChercher) chercherVille();
     if (meteoVoulue || millis() - derniereMeteo > freq * 60000UL || !derniereMeteo) { meteoVoulue = false; chargerMeteo(); derniereMeteo = millis(); }
+    static uint32_t dernierAgenda = 0; static int jourAgenda = -1;
+    { struct tm t; time_t q = time(nullptr); localtime_r(&q, &t);
+      uint32_t periode = (economie() ? 60 : 15) * 60000UL;
+      if (S.heureValide && (agendaVoulu || !dernierAgenda || millis() - dernierAgenda > periode || t.tm_yday != jourAgenda)) {
+        agendaVoulu = false; jourAgenda = t.tm_yday; chargerAgendas(); dernierAgenda = millis();
+      } }
     String cle = secretLire("stib");
     if (S.r.tramActif && cle.length() && !economie()) {
       if (tramAChercher) chercherArret(cle);

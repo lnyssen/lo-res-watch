@@ -40,6 +40,13 @@ int main(int argc, char **argv) {
   S.notifs[1] = notif("COLIS", "colis", "Livraison en cours", "Ton colis arrive aujourd’hui avant 18 h.", 52);
   S.nbNotifs = 2;
   S.agenda[0] = notif("CAL", "cal", "Réunion studio", "Dans 15 minutes, salle 2.", 38); S.nbAgenda = 1;
+  { const char *T[][3] = {{"Café avec Sophie", "Flagey", "Perso"}, {"Réunion studio", "Salle 2", "Calendrier"}, {"Appel imprimerie", "", "Magasin"}, {"Cinéma avec Marc", "Vendôme", "Famille"}};
+    const int Hh[] = {9 * 60 + 30, 14 * 60 + 30, 16 * 60, 19 * 60 + 30};
+    time_t q = time(nullptr); struct tm t; localtime_r(&q, &t);
+    for (int i = 0; i < 4; i++) { t.tm_hour = Hh[i] / 60; t.tm_min = Hh[i] % 60; t.tm_sec = 0; S.rdv[i + 1].debut = mktime(&t);
+      strcpy(S.rdv[i + 1].titre, T[i][0]); strcpy(S.rdv[i + 1].lieu, T[i][1]); strcpy(S.rdv[i + 1].agenda, T[i][2]); }
+    S.rdv[0].journee = true; strcpy(S.rdv[0].titre, "Anniversaire de Julie"); strcpy(S.rdv[0].agenda, "Famille");
+    S.nbRdv = 5; S.agendaRelie = true; S.agendaMaj = q - 4 * 60; }
   strcpy(S.r.tramArret, "FLAGEY"); strcpy(S.r.tramLigne, "81");
   S.tram.valide = true; strcpy(S.tram.destination, "MONTGOMERY"); S.tram.minutes[0] = 4; S.tram.minutes[1] = 11; S.tram.minutes[2] = 19; S.tram.maj = time(nullptr);
   S.musique.connue = true; S.musique.joue = true; strcpy(S.musique.titre, "Lignes de nuit"); strcpy(S.musique.artiste, "Studio Nord");

@@ -5,4 +5,5 @@
 void reseauDemarrer();
 void reseauRelancer();          // nouveau réseau Wi-Fi reçu de l’appli
 void reseauTramOublier();       // nouvelle clé STIB ou nouvel arrêt : chercher à nouveau l’arrêt
-void reseauMeteoOublierVille(); // nouvelle ville : chercher à nouveau ses coordonnées
+void reseauMeteoOublierVille();
+void reseauAgendaRelire();       // nouveau lien iCal : relire tout de suite // nouvelle ville : chercher à nouveau ses coordonnées

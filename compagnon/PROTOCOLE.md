@@ -45,6 +45,7 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 | `wifi` | `ssid`, `mdp` | enregistre le réseau ; le mot de passe n’est jamais renvoyé |
 | `stib-cle` | `cle` | enregistre la clé de l’API STIB (portail Belgian Mobility) ; jamais renvoyée |
 | `meteo` | `ville`, `freq` (minutes) | ville et fréquence de la météo |
+| `agenda` | `n` (0 à 7), `nom`, `url` | lien privé iCal (https) d’un agenda et son nom court ; `url` vide = retirer cet agenda ; le lien n’est jamais renvoyé |
 
 ## Applis
 ```json

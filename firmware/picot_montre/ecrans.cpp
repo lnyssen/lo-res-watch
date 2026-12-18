@@ -6,6 +6,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
+#include <ctype.h>
 
 #ifndef PI
 #define PI 3.14159265358979f
@@ -391,12 +392,11 @@ static void ecranTram() {
   snprintf(b, sizeof b, "%d MIN DE MARCHE", marche); monoTxt(b, 36, y + 238, 12, GRIS);
   snprintf(b, sizeof b, "STIB · IL Y A %d MIN", ecoule); monoTxt(b, 36, 470, 12, GRIS);
 }
-static void ecranAgenda() {
-  barre(E_AGENDA);
+static void ecranAgendaAlertes() {   // sans lien iCal : les alertes du Calendrier de l’iPhone
   if (!S.nbAgenda) {
-    monoTxt("RIEN REÇU DU CALENDRIER", 36, 100, 14, GRIS);
-    monoTxt("LES ALERTES DE L’APPLI CALENDRIER", 36, 140, 12, GRIS);
-    monoTxt("DE L’IPHONE S’AFFICHENT ICI.", 36, 160, 12, GRIS);
+    monoTxt("AUCUN AGENDA RELIÉ", 36, 100, 14, GRIS);
+    monoTxt("AJOUTE TES LIENS ICAL DANS L’APPLI,", 36, 140, 12, GRIS);
+    monoTxt("RUBRIQUE AGENDA.", 36, 160, 12, GRIS);
     return;
   }
   const Notif &n = S.agenda[0];
@@ -405,14 +405,53 @@ static void ecranAgenda() {
   char ls[3][96]; int nl = couper(inter(34), n.titre, 338, ls, 2);
   for (int k = 0; k < nl; k++) interTxt(ls[k], 36, 140 + k * 40, 34, BLANC);
   nl = couper(inter(17), n.texte, 338, ls, 3);
-  int y0 = 150 + (nl ? 40 : 0);
-  for (int k = 0; k < nl; k++) interTxt(ls[k], 36, y0 + 30 + k * 22, 17, GRIS_CLAIR);
-  int y = 320; ligneH(36, 374, y);
-  for (int i = 1; i < S.nbAgenda && i < 5; i++) {
-    y += 36; heureDe(S.agenda[i].quand, h);
-    monoTxt(h, 36, y, 14, GRIS); interTxt(S.agenda[i].titre, 106, y, 17, GRIS_PALE);
+  for (int k = 0; k < nl; k++) interTxt(ls[k], 36, 220 + k * 22, 17, GRIS_CLAIR);
+  monoTxt("ALERTES DU CALENDRIER DE L’IPHONE", 36, 488, 12, GRIS);
+}
+static void ecranAgenda() {
+  barre(E_AGENDA);
+  if (!S.nbRdv) {
+    if (S.agendaRelie) { monoTxt("RIEN AUJOURD’HUI", 36, 100, 14, GRIS); return; }
+    ecranAgendaAlertes(); return;
   }
-  monoTxt("ALERTES DU CALENDRIER DE L’IPHONE (ANCS)", 36, 488, 12, GRIS);
+  time_t now = time(nullptr); struct tm tn; localtime_r(&now, &tn);
+  // ligne de temps 8 h – 22 h, comme la maquette
+  const int x0 = 36, x1 = 374, h0 = 8, h1 = 22;
+  auto X = [&](time_t q) { struct tm t; localtime_r(&q, &t); float v = (t.tm_hour + t.tm_min / 60.0f - h0) / (h1 - h0); if (v < 0) v = 0; if (v > 1) v = 1; return (int)(x0 + (x1 - x0) * v); };
+  char b[40];
+  for (int h = h0; h <= h1; h++) {
+    int x = x0 + (x1 - x0) * (h - h0) / (h1 - h0); rect(x, 96, 1, h % 2 ? 4 : 8, h % 2 ? FONCE : GRIS);
+    if (h % 4 == 0) { snprintf(b, sizeof b, "%02d", h); monoTxt(b, x, 124, 12, GRIS, CENTRE); }
+  }
+  ligneH(x0, x1, 104, FONCE); rect(x0, 103, X(now) - x0, 3, BLANC);
+  int suiv = -1; for (int i = 0; i < S.nbRdv; i++) if (!S.rdv[i].journee && S.rdv[i].debut > now) { suiv = i; break; }
+  for (int i = 0; i < S.nbRdv; i++) {
+    const RendezVous &r = S.rdv[i]; if (r.journee) continue; int x = X(r.debut);
+    if (i == suiv) rect(x - 4, 84, 8, 8, accent()); else if (r.debut < now) rect(x - 2, 88, 4, 4, rgb565(0x6A6A6A)); else cadre(x - 4, 84, 8, 8, BLANC);
+  }
+  rect(X(now), 78, 1, 30, BLANC);
+  if (suiv >= 0) {
+    const RendezVous &r = S.rdv[suiv]; int dm = (int)((r.debut - now + 59) / 60);
+    if (dm < 60) snprintf(b, sizeof b, "DANS %d MIN", dm); else snprintf(b, sizeof b, "DANS %d H %02d", dm / 60, dm % 60);
+    monoTxt("PROCHAIN", 36, 160, 12, GRIS); monoTxt(b, 374, 160, 12, BLANC, DROITE);
+    char h[6]; heureDe(r.debut, h); chiffres(h, 36, 176, 10, BLANC);
+    char ls[2][96]; couper(inter(22), r.titre, 338, ls, 1); interTxt(ls[0], 36, 262, 24, BLANC);
+    snprintf(b, sizeof b, "%s%s%s", r.lieu, r.lieu[0] && r.agenda[0] ? " · " : "", r.agenda);
+    interTxt(b, 36, 288, 17, GRIS_CLAIR);
+  } else monoTxt("PLUS RIEN AUJOURD’HUI", 36, 170, 14, GRIS);
+  int y = 320; ligneH(36, 374, y);
+  for (int i = 0; i < S.nbRdv && y < 440; i++) {
+    const RendezVous &r = S.rdv[i]; bool passe = !r.journee && r.debut < now; y += 32;
+    char h[6]; if (r.journee) strcpy(h, "JOUR"); else heureDe(r.debut, h);
+    monoTxt(h, 36, y, 14, passe ? GRIS : BLANC);
+    char ls[2][96]; couper(inter(17), r.titre, 190, ls, 1);
+    interTxt(ls[0], 106, y, 17, passe ? GRIS : (i == suiv ? BLANC : GRIS_PALE));
+    char ag[16]; snprintf(ag, sizeof ag, "%s", r.agenda); for (char *c = ag; *c; c++) *c = toupper(*c);
+    monoTxt(ag, 374, y, 12, GRIS, DROITE);
+  }
+  long age = (long)(now - S.agendaMaj) / 60;
+  if (age < 1) strcpy(b, "AGENDAS · À L’INSTANT"); else snprintf(b, sizeof b, "AGENDAS · IL Y A %ld MIN", age);
+  monoTxt(b, 36, 488, 12, GRIS);
 }
 static uint32_t resteMinuteur() {
   const Minuteur &M = S.minuteur;
