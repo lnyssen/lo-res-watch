@@ -20,10 +20,12 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
  "lum":80,"sons":true,"aod":false,"lever":true,"veille":"8","retourner":true,
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
- "rappel":true,"rappelH":"21:00","seuil":30}
+ "rappel":true,"rappelH":"21:00","seuil":30,
+ "tramActif":true,"tramArret":"Flagey","tramLigne":"81","tramSens":"Montgomery","tramMarche":5}
 ```
 - `cadran` : `signal` | `binaire` | `journee` | `lissajous`
 - `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
+- `tram*` : arrêt, ligne et sens tels qu’écrits par Laurent ; le firmware retrouve l’identifiant d’arrêt STIB. `tramMarche` = minutes de marche, pour afficher « Pars maintenant ».
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
 - `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
 - `jours` : lundi → dimanche, 1 = le réveil sonne
@@ -41,6 +43,7 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 | `sonner` | | trois bips courts |
 | `essai-reveil` | | joue le réveil une fois |
 | `wifi` | `ssid`, `mdp` | enregistre le réseau ; le mot de passe n’est jamais renvoyé |
+| `stib-cle` | `cle` | enregistre la clé de l’API STIB (portail Belgian Mobility) ; jamais renvoyée |
 | `meteo` | `ville`, `freq` (minutes) | ville et fréquence de la météo |
 
 ## Applis

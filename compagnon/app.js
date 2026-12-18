@@ -34,6 +34,7 @@ const DEFAUT = {
   lum:80, sons:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
+  tramActif:true, tramArret:'', tramLigne:'', tramSens:'', tramMarche:5,
   ssid:'', ville:'Bruxelles', freqMeteo:'30',
   applis:{msg:{voir:1,bip:1},cal:{voir:1,bip:1},mail:{voir:1,bip:0},tel:{voir:1,bip:1},whatsapp:{voir:1,bip:0},colis:{voir:1,bip:0},insta:{voir:0,bip:0}}
 };
@@ -155,10 +156,10 @@ document.addEventListener('click',e=>{
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
 document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
-const CHAMPS = ['lum','seuil','nddDe','nddA','revH','rappelH','ssid','ville'];
+const CHAMPS = ['tramArret','tramLigne','tramSens','tramMarche','lum','seuil','nddDe','nddA','revH','rappelH','ssid','ville'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
-    sauver(id==='revH'?'Réveil':id==='ville'||id==='ssid'?'Météo':'Réglage', id==='ville'?'wifi':'reglages')});
+    sauver(id.startsWith('tram')?'Tram':id==='revH'?'Réveil':id==='ville'||id==='ssid'?'Météo':'Réglage', id==='ville'?'wifi':'reglages')});
   if($(id).type==='range') $(id).addEventListener('input',e=>{R[id]=+e.target.value; majTout()});
 });
 // le mot de passe Wi-Fi part une fois vers la montre et n’est jamais gardé ici
@@ -166,6 +167,13 @@ $('mdp').addEventListener('change',async e=>{
   const mdp=e.target.value; e.target.value='';
   if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'wifi', ssid:R.ssid, mdp}); $('envoi').textContent='Wi-Fi envoyé à la montre' }catch(err){ montrer('Envoi du Wi-Fi impossible : '+err.message) } }
   else $('envoi').textContent = L.mode==='demo' ? 'Wi-Fi envoyé (démo)' : 'Connecte la montre, puis saisis le mot de passe : il n’est jamais gardé ici.';
+});
+
+// la clé STIB part une fois vers la montre et n’est jamais gardée ici
+$('tramCle').addEventListener('change',async e=>{
+  const cle=e.target.value.trim(); e.target.value=''; if(!cle) return;
+  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'stib-cle', cle}); $('envoi').textContent='Clé STIB envoyée à la montre' }catch(err){ montrer('Envoi de la clé impossible : '+err.message) } }
+  else $('envoi').textContent = L.mode==='demo' ? 'Clé STIB envoyée (démo)' : 'Connecte la montre, puis colle la clé : elle n’est jamais gardée ici.';
 });
 
 // navigation, avec ancre (#reglages, #reveil…)
@@ -215,7 +223,8 @@ function majTout(){
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
   document.querySelectorAll('#jours button').forEach(b=>b.setAttribute('aria-pressed', !!R.jours[b.dataset.i]));
   CHAMPS.forEach(id=>{ if(document.activeElement!==$(id)) $(id).value=R[id] });
-  $('lumVal').textContent=R.lum+NB+'%'; $('seuilVal').textContent=R.seuil+NB+'%';
+  $('lumVal').textContent=R.lum+NB+'%'; $('tramMarcheVal').textContent=R.tramMarche+NB+'min';
+  $('navTram').textContent = R.tramActif && R.tramLigne ? R.tramLigne : '—'; $('seuilVal').textContent=R.seuil+NB+'%';
   $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
   $('navRev').textContent=R.reveilActif?R.revH:'NON';
   $('etat').classList.toggle('co',co);

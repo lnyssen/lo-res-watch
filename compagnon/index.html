@@ -16,6 +16,7 @@
 :root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#8f8f8f;--line:#262626;--card:#0c0c0c;--rouge:#ff5a4f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#111;color:var(--ink);font:15px/1.5 "Inter Tight",system-ui,sans-serif}
+a{color:var(--ink)}
 .m{font-family:"IBM Plex Mono",ui-monospace,monospace}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -138,6 +139,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
       <button data-s="reveil">Réveil <small id="navRev">07:30</small></button>
       <button data-s="notifs">Notifications</button>
       <button data-s="batterie">Batterie</button>
+      <button data-s="tram">Tram <small id="navTram">—</small></button>
       <div class="sep"></div>
       <button data-s="wifi">Wi-Fi et météo</button>
       <button data-s="firmware">Firmware</button>
@@ -198,6 +200,20 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
           <div class="ligne"><div class="lib">Heure du rappel</div><input type="time" class="champ" id="rappelH" aria-label="Heure du rappel"></div>
           <div class="ligne"><div class="lib">Seuil<small>Rappel seulement sous ce niveau</small></div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="10" max="60" step="5" id="seuil" aria-label="Seuil"><span class="val" id="seuilVal"></span></div></div>
         </div>
+      </section>
+
+      <section id="s-tram">
+        <h2>Tram</h2>
+        <p class="sous">L’heure des prochains passages à ton arrêt, sur la montre. Elle les demande elle-même à la STIB par le Wi-Fi, toutes les minutes quand l’écran est allumé.</p>
+        <div class="liste">
+          <div class="ligne"><div class="lib">Afficher le tram</div><button class="inter" role="switch" data-r="tramActif"></button></div>
+          <div class="ligne"><div class="lib">Arrêt<small>Le nom affiché à l’arrêt</small></div><input class="champ" id="tramArret" aria-label="Arrêt" placeholder="Ex. Flagey" style="width:220px"></div>
+          <div class="ligne"><div class="lib">Ligne</div><input class="champ" id="tramLigne" aria-label="Ligne" placeholder="Ex. 81" inputmode="numeric" style="width:100px"></div>
+          <div class="ligne"><div class="lib">Sens<small>Le terminus vers lequel tu vas</small></div><input class="champ" id="tramSens" aria-label="Sens" placeholder="Ex. Montgomery" style="width:220px"></div>
+          <div class="ligne"><div class="lib">Temps de marche jusqu’à l’arrêt<small>La montre affiche « Pars maintenant » au bon moment</small></div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="0" max="15" step="1" id="tramMarche" aria-label="Temps de marche"><span class="val" id="tramMarcheVal"></span></div></div>
+          <div class="ligne"><div class="lib">Clé STIB<small>Gratuite, sur le portail open data. Envoyée une fois à la montre, jamais gardée ici.</small></div><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="••••••••" style="width:220px" autocomplete="off"></div>
+        </div>
+        <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>
       </section>
 
       <section id="s-wifi">
