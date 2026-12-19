@@ -47,8 +47,13 @@ int main(int argc, char **argv) {
       strcpy(S.rdv[i + 1].titre, T[i][0]); strcpy(S.rdv[i + 1].lieu, T[i][1]); strcpy(S.rdv[i + 1].agenda, T[i][2]); }
     S.rdv[0].journee = true; strcpy(S.rdv[0].titre, "Anniversaire de Julie"); strcpy(S.rdv[0].agenda, "Famille");
     S.nbRdv = 5; S.agendaRelie = true; S.agendaMaj = q - 4 * 60; }
-  strcpy(S.r.tramArret, "FLAGEY"); strcpy(S.r.tramLigne, "81");
-  S.tram.valide = true; strcpy(S.tram.destination, "MONTGOMERY"); S.tram.minutes[0] = 4; S.tram.minutes[1] = 11; S.tram.minutes[2] = 19; S.tram.maj = time(nullptr);
+  { const char *A[][4] = {{"Flagey", "81", "Montgomery", "MONTGOMERY"}, {"Flagey", "38", "Gare Centrale", "GARE CENTRALE"}, {"Germoir", "8", "Louise", "LOUISE"}, {"Vanne", "93", "Stade", "STADE"}};
+    const int M[][3] = {{4, 11, 19}, {7, 22, -1}, {1, 9, 17}, {13, -1, -1}}; const int marche[] = {5, 5, 8, 3};
+    for (int i = 0; i < 4; i++) {
+      strcpy(S.arrets[i].arret, A[i][0]); strcpy(S.arrets[i].ligne, A[i][1]); strcpy(S.arrets[i].sens, A[i][2]); S.arrets[i].marche = marche[i];
+      S.trams[i].valide = true; strcpy(S.trams[i].destination, A[i][3]); for (int k = 0; k < 3; k++) S.trams[i].minutes[k] = M[i][k]; S.trams[i].maj = time(nullptr);
+    }
+    S.nbArrets = 4; }
   S.musique.connue = true; S.musique.joue = true; strcpy(S.musique.titre, "Lignes de nuit"); strcpy(S.musique.artiste, "Studio Nord");
   S.musique.duree = 214; S.musique.ecoule = 62; S.musique.recuA = horloge;
   S.chrono.cumul = 83400; S.chrono.nbTours = 2; S.chrono.tours[0] = 61200; S.chrono.tours[1] = 30100;
@@ -65,6 +70,8 @@ int main(int argc, char **argv) {
     S.ecran = (Ecran)e; contact(); S.notifs[0].lu = S.notifs[1].lu = false;
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/%02d-%s.ppm", dossier, e + 1, noms[e]); ecrire(nom);
   }
+  S.nbArrets = 1; S.ecran = E_TRAM; contact(); dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/04b-tram-un-arret.ppm", dossier); ecrire(nom);
+  S.nbArrets = 4;
   // accent violet, économie, toujours allumé, bannière, batterie faible
   strcpy(S.r.accent, "violet"); S.ecran = E_CADRAN; contact();
   dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/cadran-accent-violet.ppm", dossier); ecrire(nom);

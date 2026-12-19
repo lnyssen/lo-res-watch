@@ -15,24 +15,19 @@
 <style>
 :root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#8f8f8f;--line:#262626;--card:#0c0c0c;--rouge:#ff5a4f}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#111;color:var(--ink);font:15px/1.5 "Inter Tight",system-ui,sans-serif}
+body{margin:0;background:#000;color:var(--ink);font:15px/1.5 "Inter Tight",system-ui,sans-serif}
 a{color:var(--ink)}
 .m{font-family:"IBM Plex Mono",ui-monospace,monospace}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-.intro{max-width:1180px;margin:0 auto;padding:26px 20px 14px}
-.intro h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
-.intro p{margin:6px 0 0;color:var(--mute);max-width:70ch}
-
-/* fenêtre Mac */
-.fen{max-width:1180px;margin:0 auto 28px;background:var(--bg);border:1px solid #333;border-radius:12px;overflow:hidden}
-.barre{height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:#0a0a0a}
-.barre i{width:12px;height:12px;border-radius:50%;background:#2c2c2c;border:1px solid #3a3a3a}
-.barre .titre{flex:1;text-align:center;font-size:13px;color:var(--mute);margin-right:52px}
-.corps{display:grid;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.corps{grid-template-columns:210px minmax(0,1fr) 300px;min-height:640px}}
+/* pleine page */
+.fen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
+.barre{height:52px;flex:none;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
+.barre .nom{font-weight:800;font-size:20px;letter-spacing:-.01em}
+.corps{flex:1;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.corps{grid-template-columns:210px minmax(0,1fr) 300px;}}
 
 /* barre latérale */
 nav{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px}
@@ -54,6 +49,11 @@ h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .ligne .lib{display:grid}
 .ligne .lib small{color:var(--mute);font-size:13px}
 .ligne input[type=range]{width:200px;accent-color:#fff}
+.sous-titre{font-size:15px;font-weight:600;margin:22px 0 4px;display:flex;gap:10px;align-items:baseline}
+.sous-titre .m{font-size:12px;color:var(--mute);font-weight:400}
+.arret{flex-wrap:wrap}
+.arret .champs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.arret .num{font:500 12px "IBM Plex Mono",monospace;color:var(--mute);width:18px}
 .val{font:500 14px "IBM Plex Mono",monospace;min-width:52px;text-align:right}
 
 /* interrupteur carré, sans dégradé */
@@ -107,31 +107,16 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 .batt .j i{display:block;height:100%;background:var(--ink)}
 .envoi{font:400 12px "IBM Plex Mono",monospace;color:var(--mute);min-height:18px}
 
-/* bandeau d’explication */
-.band{max-width:1180px;margin:0 auto;padding:6px 20px 40px}
-.band h2{font-size:26px;margin-bottom:10px}
-.voies{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
-.voies div{background:#000;padding:16px}
-.voies b{display:block;font-size:17px;margin-bottom:4px}
-.voies p{margin:0;color:var(--mute);font-size:14px}
-.voies .m{font-size:12px;color:var(--ink);display:block;margin-top:8px}
+/* bandeau d’état */
 .bandeau{display:none;margin:0 0 18px;padding:12px 14px;border:1px solid #444;font-size:14px}
 .bandeau.on{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bandeau .btn{min-height:36px}
-.installer{display:none}
-.installer.on{display:inline-flex;align-items:center}
-@media(max-width:899px){.barre{display:none}.fen{border-radius:0;border-left:0;border-right:0}aside{order:-1}nav button{flex:none}nav small,nav .sep{display:none}.montre{width:min(200px,60%)}.contenu{padding:20px 16px 28px}.ligne{flex-wrap:wrap}.ligne input[type=range]{width:150px}}
+@media(max-width:899px){aside{order:-1}nav button{flex:none}nav small,nav .sep{display:none}.montre{width:min(200px,60%)}.contenu{padding:20px 16px 28px}.ligne{flex-wrap:wrap}.ligne input[type=range]{width:150px}}
 </style>
 </head>
 <body>
-<div class="intro">
-  <h1>Picot</h1>
-  <p>L’appli compagnon de la montre Picot. Elle parle à la montre en Bluetooth depuis Chrome ou Edge, sur Mac ou PC. Tes réglages restent dans ce navigateur et partent vers la montre dès qu’elle est connectée.</p>
-  <p><button class="btn installer" id="installer">Installer comme appli sur ce Mac</button></p>
-</div>
-
 <div class="fen">
-  <div class="barre"><i></i><i></i><i></i><div class="titre">Picot</div></div>
+  <header class="barre"><span class="nom">Picot</span></header>
   <div class="corps">
     <nav id="nav" aria-label="Rubriques">
       <button data-s="cadran" aria-current="true">Cadran <small id="navCad">SIGNAL</small></button>
@@ -205,13 +190,14 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-tram">
         <h2>Tram</h2>
-        <p class="sous">L’heure des prochains passages à ton arrêt, sur la montre. Elle les demande elle-même à la STIB par le Wi-Fi, toutes les minutes quand l’écran est allumé.</p>
+        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. La montre les demande elle-même à la STIB par le Wi-Fi, toutes les minutes quand l’écran est allumé.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Afficher le tram</div><button class="inter" role="switch" data-r="tramActif"></button></div>
-          <div class="ligne"><div class="lib">Arrêt<small>Le nom affiché à l’arrêt</small></div><input class="champ" id="tramArret" aria-label="Arrêt" placeholder="Ex. Flagey" style="width:220px"></div>
-          <div class="ligne"><div class="lib">Ligne</div><input class="champ" id="tramLigne" aria-label="Ligne" placeholder="Ex. 81" inputmode="numeric" style="width:100px"></div>
-          <div class="ligne"><div class="lib">Sens<small>Le terminus vers lequel tu vas</small></div><input class="champ" id="tramSens" aria-label="Sens" placeholder="Ex. Montgomery" style="width:220px"></div>
-          <div class="ligne"><div class="lib">Temps de marche jusqu’à l’arrêt<small>La montre affiche « Pars maintenant » au bon moment</small></div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="0" max="15" step="1" id="tramMarche" aria-label="Temps de marche"><span class="val" id="tramMarcheVal"></span></div></div>
+        </div>
+        <h3 class="sous-titre">Arrêts <span class="m" id="nbArrets"></span></h3>
+        <div class="liste" id="arrets"></div>
+        <div style="margin-top:12px"><button class="btn" id="ajoutArret">Ajouter un arrêt</button></div>
+        <div class="liste" style="margin-top:20px">
           <div class="ligne"><div class="lib">Clé STIB<small>Gratuite, sur le portail open data. Envoyée une fois à la montre, jamais gardée ici.</small></div><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="••••••••" style="width:220px" autocomplete="off"></div>
         </div>
         <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>
@@ -262,15 +248,6 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
       <button class="btn" id="sonner" disabled>Faire sonner la montre</button>
       <div class="envoi" id="envoi" aria-live="polite"></div>
     </aside>
-  </div>
-</div>
-
-<div class="band">
-  <h2>Comment le Mac parle à la montre</h2>
-  <div class="voies">
-    <div><b>Bluetooth</b><p>Réglages, cadran, réveil, filtres de notifications, faire sonner la montre. Le Bluetooth est déjà allumé pour l’iPhone : rien de plus à consommer.</p><span class="m">Chrome ou Edge · Web Bluetooth</span></div>
-    <div><b>USB-C</b><p>Installer et mettre à jour le firmware, lire le journal, faire une capture de l’écran pour tes présentations.</p><span class="m">Chrome ou Edge · Web Serial, comme la console</span></div>
-    <div><b>Wi-Fi</b><p>Seulement la météo, prise par la montre elle-même. Le Mac n’a pas besoin d’être allumé.</p><span class="m">Open-Meteo, gratuit, sans compte</span></div>
   </div>
 </div>
 

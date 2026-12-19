@@ -11,19 +11,20 @@
 #include <ArduinoJson.h>
 
 // API STIB sur le portail Belgian Mobility (compte gratuit + clé).
-// Adresse et en-tête repris de l’intégration Home Assistant danito/hacs-stib-mivb (const.py) :
-// à confirmer avec la vraie clé de Laurent.
+// Adresse et en-tête repris de l’intégration Home Assistant danito/hacs-stib-mivb (const.py),
+// essayés le 19/12/2026 avec la clé de Laurent : stopsByLine, StopDetails et WaitingTimes répondent.
 #define STIB_BASE "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
 #define STIB_ENTETE "bmc-partner-key"
 
 static volatile bool relancer = true, tramAChercher = true, villeAChercher = true;
+static bool arretCherche[NB_TRAMS];
 static float lat = LAT_DEFAUT, lon = LON_DEFAUT;
-static char pointStib[16] = "";
+static char pointStib[NB_TRAMS][16];
 static volatile bool meteoVoulue = true, agendaVoulu = true;
 void reseauAgendaRelire() { agendaVoulu = true; }
 
 void reseauRelancer() { relancer = true; }
-void reseauTramOublier() { tramAChercher = true; pointStib[0] = 0; secretEcrire("stibpt", ""); }
+void reseauTramOublier() { tramAChercher = true; }   // l’arrêt déjà trouvé reste en mémoire (clé « stibptN »)
 void reseauMeteoOublierVille() { villeAChercher = true; meteoVoulue = true; }
 void meteoDemander() { meteoVoulue = true; }
 
@@ -95,33 +96,42 @@ static JsonVariantConst champ(JsonVariantConst v, JsonDocument &tmp) {   // cert
   if (v.is<const char *>()) { if (!deserializeJson(tmp, v.as<const char *>())) return tmp.as<JsonVariantConst>(); }
   return v;
 }
-static void chercherArret(const String &cle) {
-  const Reglages &r = S.r;
-  if (!r.tramArret[0] || !r.tramLigne[0]) { strcpy(S.tram.etat, "ARRÊT OU LIGNE À RÉGLER"); tramAChercher = false; return; }
-  String memo = secretLire("stibpt"), id = String(r.tramArret) + "|" + r.tramLigne + "|" + r.tramSens;
-  if (memo.startsWith(id + "=")) { strncpy(pointStib, memo.substring(id.length() + 1).c_str(), sizeof pointStib - 1); tramAChercher = false; return; }
+static void chercherArret(int i, const String &cle) {   // retrouve l’identifiant STIB de l’arrêt i
+  const ArretTram &r = S.arrets[i]; Tram &T = S.trams[i];
+  arretCherche[i] = true; pointStib[i][0] = 0;
+  char k[10]; snprintf(k, sizeof k, "stibpt%d", i);
+  String memo = secretLire(k), id = String(r.arret) + "|" + r.ligne + "|" + r.sens;
+  if (memo.startsWith(id + "=")) {
+    String v = memo.substring(id.length() + 1); int p = v.indexOf('|');
+    strncpy(pointStib[i], v.substring(0, p < 0 ? v.length() : p).c_str(), sizeof pointStib[i] - 1);
+    if (p >= 0) strncpy(T.destination, v.substring(p + 1).c_str(), sizeof T.destination - 1);
+    return;
+  }
   JsonDocument doc;
-  if (!lireJson(String(STIB_BASE "/static/stopsByLine?where=lineid%3D") + encoder(r.tramLigne), doc, cle.c_str())) { strcpy(S.tram.etat, "STIB INJOIGNABLE (CLÉ ?)"); return; }
-  String sens = simplifier(r.tramSens), arret = simplifier(r.tramArret);
+  if (!lireJson(String(STIB_BASE "/static/stopsByLine?where=lineid%3D") + encoder(r.ligne), doc, cle.c_str())) { strcpy(T.etat, "STIB INJOIGNABLE (CLÉ ?)"); return; }
+  String sens = simplifier(r.sens), arret = simplifier(r.arret);
   for (JsonVariantConst ligne : doc["results"].as<JsonArrayConst>()) {
     JsonDocument t1, t2;
     JsonVariantConst dest = champ(ligne["destination"], t1);
     String fr = simplifier(dest["fr"] | "");
     if (sens.length() && fr.indexOf(sens) < 0) continue;
-    const char *d = dest["fr"] | ""; strncpy(S.tram.destination, d, sizeof S.tram.destination - 1);
+    const char *d = dest["fr"] | "";
     for (JsonVariantConst pt : champ(ligne["points"], t2).as<JsonArrayConst>()) {
       String pid = pt["id"].is<const char *>() ? String(pt["id"].as<const char *>()) : String(pt["id"].as<long>());
       JsonDocument det;
       if (!lireJson(String(STIB_BASE "/static/StopDetails?where=id%3D") + pid, det, cle.c_str())) continue;
       JsonDocument t3; JsonVariantConst nom = champ(det["results"][0]["name"], t3);
       if (simplifier(nom["fr"] | "").indexOf(arret) >= 0 || simplifier(nom["nl"] | "").indexOf(arret) >= 0) {
-        strncpy(pointStib, pid.c_str(), sizeof pointStib - 1);
-        secretEcrire("stibpt", id + "=" + pid);
-        tramAChercher = false; return;
+        // StopDetails dit « 3508F », WaitingTimes attend « 3508 » (vérifié le 19/12/2026 avec la clé de Laurent)
+        while (pid.length() && isalpha((unsigned char)pid[pid.length() - 1])) pid.remove(pid.length() - 1);
+        strncpy(pointStib[i], pid.c_str(), sizeof pointStib[i] - 1);
+        strncpy(T.destination, d, sizeof T.destination - 1);
+        secretEcrire(k, id + "=" + pid + "|" + d);
+        return;
       }
     }
   }
-  strcpy(S.tram.etat, "ARRÊT INTROUVABLE SUR CETTE LIGNE"); tramAChercher = false;
+  strcpy(T.etat, "ARRÊT INTROUVABLE SUR CETTE LIGNE");
 }
 static time_t lireIso(const char *s) {   // 2026-12-18T17:42:00+01:00
   struct tm t = {}; int oh = 0, om = 0; char signe = '+';
@@ -130,13 +140,13 @@ static time_t lireIso(const char *s) {   // 2026-12-18T17:42:00+01:00
   setenv("TZ", "UTC0", 1); tzset(); time_t q = mktime(&t); setenv("TZ", FUSEAU_BRUXELLES, 1); tzset();
   return q - (signe == '-' ? -1 : 1) * (oh * 3600 + om * 60);
 }
-static void chargerTram(const String &cle) {
+static void chargerTram(int i, const String &cle) {
   JsonDocument doc;
-  if (!lireJson(String(STIB_BASE "/rt/WaitingTimes?where=pointid%3D") + pointStib, doc, cle.c_str())) { strcpy(S.tram.etat, "STIB INJOIGNABLE"); return; }
-  Tram t = S.tram; int n = 0; time_t now = time(nullptr);
+  if (!lireJson(String(STIB_BASE "/rt/WaitingTimes?where=pointid%3D") + pointStib[i], doc, cle.c_str())) { strcpy(S.trams[i].etat, "STIB INJOIGNABLE"); return; }
+  Tram t = S.trams[i]; int n = 0; time_t now = time(nullptr);
   for (JsonVariantConst row : doc["results"].as<JsonArrayConst>()) {
     String lid = row["lineid"].is<const char *>() ? String(row["lineid"].as<const char *>()) : String(row["lineid"].as<long>());
-    if (lid != S.r.tramLigne) continue;
+    if (lid != S.arrets[i].ligne) continue;
     JsonDocument tmp;
     for (JsonVariantConst p : champ(row["passingtimes"], tmp).as<JsonArrayConst>()) {
       time_t q = lireIso(p["expectedArrivalTime"] | "");
@@ -145,7 +155,7 @@ static void chargerTram(const String &cle) {
   }
   for (int i = n; i < 3; i++) t.minutes[i] = -1;
   t.valide = n > 0; t.maj = now; if (!n) strcpy(t.etat, "AUCUN PASSAGE ANNONCÉ");
-  S.tram = t;
+  S.trams[i] = t;
 }
 
 // ---------- agendas iCal (Google, Outlook) ----------
@@ -211,14 +221,19 @@ static void tache(void *) {
       } }
     String cle = secretLire("stib");
     if (S.r.tramActif && cle.length() && !economie()) {
-      if (tramAChercher) chercherArret(cle);
-      // toutes les minutes, seulement quand l’écran Tram est ouvert ou que la montre est allumée
-      if (pointStib[0] && millis() - dernierTram > 60000 && !enVeille(millis())) { chargerTram(cle); dernierTram = millis(); }
-    } else if (!cle.length()) strcpy(S.tram.etat, "CLÉ STIB À ENVOYER DEPUIS L’APPLI");
+      static uint32_t essaiArrets = 0;   // arrêt pas trouvé (STIB injoignable, nom mal écrit) : nouvel essai toutes les 30 min
+      if (essaiArrets && millis() - essaiArrets > 30 * 60000UL) for (int i = 0; i < S.nbArrets; i++) if (!pointStib[i][0]) { tramAChercher = true; break; }
+      if (tramAChercher) { essaiArrets = millis(); tramAChercher = false; for (int i = 0; i < NB_TRAMS; i++) arretCherche[i] = false; dernierTram = 0; }
+      for (int i = 0; i < S.nbArrets; i++) if (!arretCherche[i]) chercherArret(i, cle);
+      // toutes les minutes, un appel par arrêt, seulement quand l’écran est allumé
+      if ((!dernierTram || millis() - dernierTram > 60000) && !enVeille(millis())) {
+        for (int i = 0; i < S.nbArrets; i++) if (pointStib[i][0]) chargerTram(i, cle);
+        dernierTram = millis();
+      }
+    } else if (!cle.length()) for (int i = 0; i < NB_TRAMS; i++) strcpy(S.trams[i].etat, "CLÉ STIB À ENVOYER DEPUIS L’APPLI");
   }
 }
 
 void reseauDemarrer() {
-  String memo = secretLire("stibpt"); (void)memo;
   xTaskCreatePinnedToCore(tache, "reseau", 12288, nullptr, 1, nullptr, 0);
 }

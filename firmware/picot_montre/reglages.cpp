@@ -1,6 +1,7 @@
 // Réglages : lecture et écriture du JSON de compagnon/PROTOCOLE.md, sauvegarde en flash (NVS).
 #include "reglages.h"
 #include "ecrans.h"
+#include "reseau.h"
 #include <ArduinoJson.h>
 #include <Preferences.h>
 
@@ -39,8 +40,12 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   r.rappelMin = lireHeure(doc["rappelH"], r.rappelMin);
   if (!doc["seuil"].isNull()) r.seuil = constrain((int)doc["seuil"], 5, 80);
   if (!doc["tramActif"].isNull()) r.tramActif = doc["tramActif"];
-  copier(r.tramArret, doc["tramArret"]); copier(r.tramLigne, doc["tramLigne"]); copier(r.tramSens, doc["tramSens"]);
-  if (!doc["tramMarche"].isNull()) r.tramMarche = constrain((int)doc["tramMarche"], 0, 30);
+  // ancienne appli (un seul arrêt) : on le reprend comme premier arrêt
+  if (!S.nbArrets && doc["tramArret"].is<const char *>() && doc["tramLigne"].is<const char *>() && ((const char *)doc["tramArret"])[0]) {
+    JsonDocument l; JsonObject a = l.to<JsonArray>().add<JsonObject>();
+    a["arret"] = doc["tramArret"]; a["ligne"] = doc["tramLigne"]; a["sens"] = doc["tramSens"]; a["marche"] = doc["tramMarche"] | 5;
+    tramsDepuisJson(l.as<JsonVariantConst>());
+  }
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
   return true;
@@ -59,7 +64,7 @@ size_t reglagesVersJson(char *out, size_t max) {
   JsonArray j = doc["jours"].to<JsonArray>(); for (int i = 0; i < 7; i++) j.add(r.jours[i]);
   doc["repousser"] = r.repousser; doc["rappel"] = r.rappel;
   ecrireHeure(b, r.rappelMin); doc["rappelH"] = String(b); doc["seuil"] = r.seuil;
-  doc["tramActif"] = r.tramActif; doc["tramArret"] = r.tramArret; doc["tramLigne"] = r.tramLigne; doc["tramSens"] = r.tramSens; doc["tramMarche"] = r.tramMarche;
+  doc["tramActif"] = r.tramActif;
   doc["iphone"] = r.iphone; doc["wifi"] = r.wifi;
   return serializeJson(doc, out, max);
 }
@@ -77,3 +82,26 @@ void reglagesSauver() {
 
 String secretLire(const char *cle) { prefs.begin("picot", true); String v = prefs.getString(cle, ""); prefs.end(); return v; }
 void secretEcrire(const char *cle, const String &v) { prefs.begin("picot", false); prefs.putString(cle, v); prefs.end(); }
+
+// ---------- arrêts de tram (jusqu’à NB_TRAMS), gardés en flash sous « trams » ----------
+static void copierArret(char *d, size_t n, JsonVariantConst v) { const char *s = v | ""; strncpy(d, s, n - 1); d[n - 1] = 0; }
+bool tramsDepuisJson(JsonVariantConst liste, bool garder) {
+  if (!liste.is<JsonArrayConst>()) return false;
+  uint8_t n = 0;
+  for (JsonVariantConst a : liste.as<JsonArrayConst>()) {
+    if (n >= NB_TRAMS) break;
+    ArretTram t;
+    copierArret(t.arret, sizeof t.arret, a["arret"]); copierArret(t.ligne, sizeof t.ligne, a["ligne"]); copierArret(t.sens, sizeof t.sens, a["sens"]);
+    t.marche = constrain((int)(a["marche"] | 5), 0, 30);
+    if (!t.arret[0] || !t.ligne[0]) continue;
+    S.arrets[n] = t; S.trams[n] = Tram(); n++;
+  }
+  for (uint8_t i = n; i < NB_TRAMS; i++) { S.arrets[i] = ArretTram(); S.trams[i] = Tram(); }
+  S.nbArrets = n;
+  if (garder) { String j; serializeJson(liste, j); secretEcrire("trams", j); reseauTramOublier(); }
+  return true;
+}
+void tramsCharger() {
+  String j = secretLire("trams"); if (!j.length()) return;
+  JsonDocument doc; if (!deserializeJson(doc, j)) tramsDepuisJson(doc.as<JsonVariantConst>(), false);
+}

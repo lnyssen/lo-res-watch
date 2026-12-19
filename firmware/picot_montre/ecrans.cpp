@@ -361,20 +361,21 @@ static void ecranMeteo() {
   const char *rows[4][2] = {{"VENT", vent}, {"PLUIE MAX", pl}, {"SOLEIL", sol}, {"MISE À JOUR", maj}};
   for (int i = 0; i < 4; i++) { int y = 376 + i * 30; ligneH(36, 374, y - 20); monoTxt(rows[i][0], 36, y, 12, GRIS); monoTxt(rows[i][1], 374, y, 14, BLANC, DROITE); }
 }
-static void ecranTram() {
-  barre(E_TRAM);
-  const Tram &T = S.tram; char b[64];
-  monoTxt(S.r.tramArret[0] ? S.r.tramArret : "TON ARRÊT", 36, 92, 15, BLANC);
-  if (!T.valide) {
-    monoTxt(T.etat, 36, 140, 13, GRIS);
-    monoTxt("ARRÊT, LIGNE ET SENS : APPLI PICOT, RUBRIQUE TRAM", 36, 470, 12, GRIS);
-    return;
-  }
+// prochains passages encore à venir (minutes), corrigés du temps écoulé depuis la dernière réponse STIB
+static int passages(const Tram &T, int p[3]) {
+  int ecoule = (int)((time(nullptr) - T.maj) / 60), n = 0;
+  for (int i = 0; i < 3; i++) if (T.minutes[i] >= 0 && T.minutes[i] - ecoule >= 0) p[n++] = T.minutes[i] - ecoule;
+  return n;
+}
+static void ecranTramSeul(const ArretTram &A, const Tram &T) {   // un seul arrêt : grand format
+  char b[64];
+  monoTxt(A.arret, 36, 92, 15, BLANC);
+  if (!T.valide) { monoTxt(T.etat, 36, 140, 15, GRIS); return; }
   int ecoule = (int)((time(nullptr) - T.maj) / 60);
   int y = 124; ligneH(36, 374, y);
-  cadre(36, y + 18, 56, 40, BLANC); monoTxt(S.r.tramLigne, 64, y + 45, 20, BLANC, CENTRE);
-  snprintf(b, sizeof b, "VERS %s", T.destination); monoTxt(b, 106, y + 44, 15, BLANC);
-  int p[3], np = 0; for (int i = 0; i < 3; i++) if (T.minutes[i] >= 0 && T.minutes[i] - ecoule >= 0) p[np++] = T.minutes[i] - ecoule;
+  cadre(36, y + 18, 56, 40, BLANC); monoTxt(A.ligne, 64, y + 45, 20, BLANC, CENTRE);
+  snprintf(b, sizeof b, "VERS %s", T.destination[0] ? T.destination : A.sens); monoTxt(b, 106, y + 44, 15, BLANC);
+  int p[3], np = passages(T, p);
   if (!np) { monoTxt("PLUS DE PASSAGE PRÉVU", 36, y + 110, 15, GRIS); return; }
   snprintf(b, sizeof b, "%d", p[0]); chiffres(b, 36, y + 76, 12, BLANC);
   monoTxt(p[0] <= 1 ? "À QUAI" : "MIN", 36 + largeurChiffres(b, 12) + 12, y + 136, 15, BLANC);
@@ -382,12 +383,55 @@ static void ecranTram() {
   monoTxt(np > 1 ? b : "-", 374, y + 136, 15, GRIS, DROITE);
   // « Pars maintenant » : le premier tram qu’on peut encore attraper à pied
   ligneH(36, 374, y + 170);
-  int marche = S.r.tramMarche, cible = -1; for (int i = 0; i < np; i++) if (p[i] >= marche) { cible = p[i]; break; }
+  int cible = -1; for (int i = 0; i < np; i++) if (p[i] >= A.marche) { cible = p[i]; break; }
   if (cible < 0) monoTxt("TROP TARD POUR CES PASSAGES", 36, y + 210, 15, GRIS);
-  else if (cible - marche <= 1) monoTxt("PARS MAINTENANT", 36, y + 210, 22, accent());
-  else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - marche); monoTxt(b, 36, y + 210, 22, BLANC); }
-  snprintf(b, sizeof b, "%d MIN DE MARCHE", marche); monoTxt(b, 36, y + 238, 12, GRIS);
-  snprintf(b, sizeof b, "STIB · IL Y A %d MIN", ecoule); monoTxt(b, 36, 470, 12, GRIS);
+  else if (cible - A.marche <= 1) monoTxt("PARS MAINTENANT", 36, y + 210, 22, accent());
+  else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - A.marche); monoTxt(b, 36, y + 210, 22, BLANC); }
+  snprintf(b, sizeof b, "%d MIN DE MARCHE", A.marche); monoTxt(b, 36, y + 238, 15, GRIS);
+}
+static void ecranTramListe() {   // plusieurs arrêts : une ligne chacun
+  char b[64];
+  const int h = 92, y0 = 64;
+  for (int i = 0; i < S.nbArrets; i++) {
+    const ArretTram &A = S.arrets[i]; const Tram &T = S.trams[i];
+    int y = y0 + i * h;
+    if (i) ligneH(36, 374, y);
+    cadre(36, y + 14, 56, 40, BLANC); monoTxt(A.ligne, 64, y + 41, 20, BLANC, CENTRE);
+    // nom de l’arrêt et sens, coupés pour laisser la place aux minutes
+    char l[1][96];
+    couper(mono(15), A.arret, 170, l, 1); monoTxt(l[0], 106, y + 30, 15, BLANC);
+    snprintf(b, sizeof b, "VERS %s", T.destination[0] ? T.destination : A.sens);
+    couper(mono(15), b, 170, l, 1); monoTxt(l[0], 106, y + 52, 15, GRIS);
+    int p[3], np = T.valide ? passages(T, p) : 0;
+    if (!T.valide || !np) {
+      couper(mono(15), T.valide ? "PLUS DE PASSAGE" : T.etat, 268, l, 1); monoTxt(l[0], 106, y + 78, 15, GRIS);
+      continue;
+    }
+    // prochain passage, en grand à droite
+    if (p[0] <= 1) monoTxt("À QUAI", 374, y + 46, 22, BLANC, DROITE);
+    else { snprintf(b, sizeof b, "%d", p[0]); int w = monoTxt("MIN", 374, y + 46, 15, BLANC, DROITE); monoTxt(b, 374 - w - 8, y + 46, 44, BLANC, DROITE); }
+    // départ conseillé et passages suivants
+    int cible = -1; for (int k = 0; k < np; k++) if (p[k] >= A.marche) { cible = p[k]; break; }
+    if (cible < 0) monoTxt("TROP TARD", 106, y + 78, 15, GRIS);
+    else if (cible - A.marche <= 1) monoTxt("PARS MAINTENANT", 106, y + 78, 15, accent());
+    else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - A.marche); monoTxt(b, 106, y + 78, 15, BLANC); }
+    b[0] = 0; for (int k = 1; k < np; k++) { char m[8]; snprintf(m, sizeof m, "%s%d", k > 1 ? " · " : "", p[k]); strncat(b, m, sizeof b - strlen(b) - 1); }
+    if (np > 1) monoTxt(b, 374, y + 78, 15, GRIS, DROITE);
+  }
+}
+static void ecranTram() {
+  barre(E_TRAM);
+  if (!S.nbArrets) {
+    monoTxt("AUCUN ARRÊT RÉGLÉ", 36, 100, 15, GRIS);
+    monoTxt("AJOUTE TES ARRÊTS DANS L’APPLI,", 36, 140, 15, GRIS);
+    monoTxt("RUBRIQUE TRAM.", 36, 162, 15, GRIS);
+    return;
+  }
+  if (S.nbArrets == 1) ecranTramSeul(S.arrets[0], S.trams[0]); else ecranTramListe();
+  time_t maj = 0; for (int i = 0; i < S.nbArrets; i++) if (S.trams[i].maj > maj) maj = S.trams[i].maj;
+  char b[40];
+  if (maj) snprintf(b, sizeof b, "STIB · IL Y A %d MIN", (int)((time(nullptr) - maj) / 60)); else strcpy(b, "STIB");
+  monoTxt(b, 36, 470, 15, GRIS);
 }
 static void ecranAgendaAlertes() {   // sans lien iCal : les alertes du Calendrier de l’iPhone
   if (!S.nbAgenda) {
