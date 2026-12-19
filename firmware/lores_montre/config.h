@@ -1,15 +1,15 @@
-// Picot – montre glitch. Broches et constantes de la carte
+// Lo-Res – montre glitch. Broches et constantes de la carte
 // Waveshare ESP32-S3-Touch-AMOLED-2.06.
 // Source des broches : https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.06
 // et examples/arduino/libraries/board_config/pin_config.h du dépôt Waveshare.
 #pragma once
-#ifdef PICOT_HOTE
+#ifdef LORES_HOTE
 #include <stdint.h>
 #else
 #include <Arduino.h>
 #endif
 
-#define PICOT_VERSION "0.1"
+#define LORES_VERSION "0.1"
 
 // Écran AMOLED 410 × 502, puce CO5300, bus QSPI
 #define LCD_SDIO0 4

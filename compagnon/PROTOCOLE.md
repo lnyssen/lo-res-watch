@@ -1,12 +1,12 @@
-# Protocole Bluetooth Picot (appli ↔ montre)
+# Protocole Bluetooth Lo-Res (appli ↔ montre)
 
 Contrat entre cette page (Web Bluetooth) et le firmware de la montre Waveshare ESP32-S3-Touch-AMOLED-2.06.
-La montre s’annonce sous un nom qui commence par `Picot` et expose un service GATT perso.
+La montre s’annonce sous un nom qui commence par `Lo-Res` et expose un service GATT perso.
 Tous les messages sont du **JSON en UTF-8**, au plus **512 octets** par écriture.
 
 | Rôle | UUID | Propriétés |
 |---|---|---|
-| Service Picot | `9e1bab22-832b-4165-b176-a4951e955fcd` | |
+| Service Lo-Res | `9e1bab22-832b-4165-b176-a4951e955fcd` | |
 | Réglages | `bf46b159-deb2-4730-88ae-6d73b72f8374` | lecture, écriture, notification |
 | État | `4a215933-d78a-4874-bb04-81dd7dbbe64b` | lecture, notification |
 | Commande | `ddcae8ec-9d02-4263-a91b-2236eda968b8` | écriture |

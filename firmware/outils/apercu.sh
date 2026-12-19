@@ -4,7 +4,7 @@
 set -e
 ICI="$(cd "$(dirname "$0")" && pwd)"
 TMP="$(mktemp -d)"
-g++ -std=c++17 -O1 -DPICOT_HOTE -I"$ICI/../picot_montre" "$ICI/apercu.cpp" "$ICI/../picot_montre/ecrans.cpp" "$ICI/../picot_montre/dessin.cpp" "$ICI/../picot_montre/ical.cpp" -o "$TMP/apercu"
+g++ -std=c++17 -O1 -DLORES_HOTE -I"$ICI/../lores_montre" "$ICI/apercu.cpp" "$ICI/../lores_montre/ecrans.cpp" "$ICI/../lores_montre/dessin.cpp" "$ICI/../lores_montre/ical.cpp" -o "$TMP/apercu"
 "$TMP/apercu" "$TMP"
 python3 - "$TMP" "$ICI/../apercu.png" <<'PY'
 import sys, glob

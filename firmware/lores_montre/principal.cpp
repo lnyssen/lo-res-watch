@@ -22,7 +22,7 @@ static void appliquerLuminosite() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("Picot " PICOT_VERSION);
+  Serial.println("Lo-Res " LORES_VERSION);
   reglagesCharger(); tramsCharger();
   if (!dessinDemarrer()) Serial.println("Écran : échec de l’initialisation");
   appliquerLuminosite();

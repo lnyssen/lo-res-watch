@@ -1,7 +1,7 @@
 {
-  "name": "Picot",
-  "short_name": "Picot",
-  "description": "Appli compagnon de la montre Picot",
+  "name": "Lo-Res",
+  "short_name": "Lo-Res",
+  "description": "Appli compagnon de la montre Lo-Res",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

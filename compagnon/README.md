@@ -1,6 +1,6 @@
-# Picot, appli compagnon
+# Lo-Res, appli compagnon
 
-Page web qui règle la montre Picot (Waveshare ESP32-S3-Touch-AMOLED-2.06) en Bluetooth : cadran, réglages, réveil, filtres de notifications, Wi-Fi et météo.
+Page web qui règle la montre Lo-Res (Waveshare ESP32-S3-Touch-AMOLED-2.06) en Bluetooth : cadran, réglages, réveil, filtres de notifications, Wi-Fi et météo.
 
 - Fonctionne dans **Chrome** ou **Edge** (Web Bluetooth). Safari et l’iPhone ne le permettent pas.
 - S’installe comme une appli depuis Chrome (bouton « Installer comme appli sur ce Mac »).

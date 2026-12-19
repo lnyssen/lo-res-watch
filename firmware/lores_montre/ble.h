@@ -1,4 +1,4 @@
-// Bluetooth : service Picot (appli compagnon), notifications iPhone (ANCS),
+// Bluetooth : service Lo-Res (appli compagnon), notifications iPhone (ANCS),
 // musique (AMS) et heure de l’iPhone (Current Time Service).
 #pragma once
 #include <Arduino.h>

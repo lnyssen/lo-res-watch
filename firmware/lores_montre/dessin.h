@@ -1,7 +1,7 @@
 // Dessin dans une image en mémoire (PSRAM), envoyée d’un bloc à l’écran.
 // Uniquement des rectangles pleins et du texte lissé : aucune lueur, aucun dégradé.
 #pragma once
-#ifdef PICOT_HOTE
+#ifdef LORES_HOTE
 #include <stdint.h>
 #else
 #include <Arduino.h>
