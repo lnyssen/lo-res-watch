@@ -11,8 +11,8 @@
 #include <ArduinoJson.h>
 
 // API STIB sur le portail Belgian Mobility (compte gratuit + clé).
-// Adresse et en-tête repris de l’intégration Home Assistant danito/hacs-stib-mivb (const.py) :
-// à confirmer avec la vraie clé de Laurent.
+// Adresse et en-tête repris de l’intégration Home Assistant danito/hacs-stib-mivb (const.py),
+// essayés le 19/12/2026 avec la clé de Laurent : stopsByLine, StopDetails et WaitingTimes répondent.
 #define STIB_BASE "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
 #define STIB_ENTETE "bmc-partner-key"
 
@@ -122,6 +122,8 @@ static void chercherArret(int i, const String &cle) {   // retrouve l’identifi
       if (!lireJson(String(STIB_BASE "/static/StopDetails?where=id%3D") + pid, det, cle.c_str())) continue;
       JsonDocument t3; JsonVariantConst nom = champ(det["results"][0]["name"], t3);
       if (simplifier(nom["fr"] | "").indexOf(arret) >= 0 || simplifier(nom["nl"] | "").indexOf(arret) >= 0) {
+        // StopDetails dit « 3508F », WaitingTimes attend « 3508 » (vérifié le 19/12/2026 avec la clé de Laurent)
+        while (pid.length() && isalpha((unsigned char)pid[pid.length() - 1])) pid.remove(pid.length() - 1);
         strncpy(pointStib[i], pid.c_str(), sizeof pointStib[i] - 1);
         strncpy(T.destination, d, sizeof T.destination - 1);
         secretEcrire(k, id + "=" + pid + "|" + d);
