@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère firmware/picot_montre/polices.h à partir des TTF de firmware/polices/.
+"""Génère firmware/lores_montre/polices.h à partir des TTF de firmware/polices/.
 
 Chaque glyphe est stocké en niveaux de 4 bits (16 niveaux d’opacité) : les bords
 des lettres sont lissés, sans lueur ni dégradé ajouté. Sur fond noir, la montre
@@ -13,7 +13,7 @@ from fontTools.ttLib import TTFont
 
 RACINE = Path(__file__).resolve().parents[1]
 DOSSIER = RACINE / "polices"
-SORTIE = RACINE / "picot_montre" / "polices.h"
+SORTIE = RACINE / "lores_montre" / "polices.h"
 
 MONO = DOSSIER / "IBMPlexMono-Regular.ttf"
 INTER = DOSSIER / "InterTight.ttf"

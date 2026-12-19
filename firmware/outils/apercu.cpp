@@ -1,6 +1,6 @@
 // Aperçu sur ordinateur : dessine chaque écran du firmware avec le même code que la
 // montre et l’écrit en image PPM (convertie en PNG par apercu.sh).
-// g++ -DPICOT_HOTE -I../picot_montre apercu.cpp ../picot_montre/ecrans.cpp ../picot_montre/dessin.cpp
+// g++ -DLORES_HOTE -I../lores_montre apercu.cpp ../lores_montre/ecrans.cpp ../lores_montre/dessin.cpp
 #include "ecrans.h"
 #include "dessin.h"
 #include <stdio.h>

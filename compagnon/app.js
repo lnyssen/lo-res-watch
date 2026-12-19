@@ -1,4 +1,4 @@
-// Picot, appli compagnon de la montre (page web, Chrome ou Edge).
+// Lo-Res, appli compagnon de la montre (page web, Chrome ou Edge).
 // Liaison : Bluetooth LE via Web Bluetooth. Le contrat avec le firmware est dans PROTOCOLE.md.
 {
 const NB = '\u00a0';
@@ -39,7 +39,7 @@ const DEFAUT = {
   applis:{msg:{voir:1,bip:1},cal:{voir:1,bip:1},mail:{voir:1,bip:0},tel:{voir:1,bip:1},whatsapp:{voir:1,bip:0},colis:{voir:1,bip:0},insta:{voir:0,bip:0}}
 };
 let R;
-try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
+try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('lores')||localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
 // ancienne version : un seul arrêt dans tramArret, tramLigne…
 if(!Array.isArray(R.trams)) R.trams=[];
 if(R.tramArret && !R.trams.length) R.trams.push({arret:R.tramArret, ligne:R.tramLigne||'', sens:R.tramSens||'', marche:+R.tramMarche||5});
@@ -68,7 +68,7 @@ async function envoyer(quoi){
   }catch(e){ montrer('Envoi impossible : '+e.message) }
 }
 async function connecterBle(){
-  L.device = await navigator.bluetooth.requestDevice({filters:[{services:[BLE.SERVICE]},{namePrefix:'Picot'}], optionalServices:[BLE.SERVICE]});
+  L.device = await navigator.bluetooth.requestDevice({filters:[{services:[BLE.SERVICE]},{namePrefix:'Lo-Res'}], optionalServices:[BLE.SERVICE]});
   L.device.addEventListener('gattserverdisconnected', ()=>{ L.mode='aucun'; L.car={}; log('Montre déconnectée'); majTout() });
   const serveur = await L.device.gatt.connect();
   const svc = await serveur.getPrimaryService(BLE.SERVICE);
@@ -82,7 +82,7 @@ async function connecterBle(){
   // la montre reçoit l’heure du Mac, puis les réglages gardés ici
   await ecrire('COMMANDE', {c:'heure', t:Math.floor(Date.now()/1000), tz:-new Date().getTimezoneOffset()});
   await envoyer('reglages'); await envoyer('applis'); await envoyer('trams');
-  log('Connectée à '+(L.device.name||'Picot')+' · heure et réglages envoyés');
+  log('Connectée à '+(L.device.name||'Lo-Res')+' · heure et réglages envoyés');
 }
 async function commande(c){
   if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c}) }catch(e){ montrer('Commande impossible : '+e.message); return false } }
@@ -90,7 +90,7 @@ async function commande(c){
 }
 
 // ---------- état local et retours ----------
-function sauverLocal(){ try{ localStorage.setItem('picot-mac', JSON.stringify(R)) }catch(e){} }
+function sauverLocal(){ try{ localStorage.setItem('lores', JSON.stringify(R)); localStorage.removeItem('picot-mac') }catch(e){} }
 function sauver(quoi, canal='reglages'){
   sauverLocal();
   const h = new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -261,7 +261,7 @@ $('connecter').addEventListener('click',async ()=>{
   catch(e){
     L.mode='aucun';
     const annule = e.name==='NotFoundError';
-    montrer(annule ? 'Aucune montre choisie. Si elle n’apparaît pas, vérifie qu’elle est allumée avec le firmware Picot.' : 'Connexion impossible : '+e.message, true);
+    montrer(annule ? 'Aucune montre choisie. Si elle n’apparaît pas, vérifie qu’elle est allumée avec le firmware Lo-Res.' : 'Connexion impossible : '+e.message, true);
   }
   majTout();
 });
@@ -292,7 +292,7 @@ function majTout(){
   $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
   $('navRev').textContent=R.reveilActif?R.revH:'NON';
   $('etat').classList.toggle('co',co);
-  $('etatTxt').textContent = L.mode==='ble' ? (L.device?.name||'Picot')+' connectée' : L.mode==='demo' ? 'Montre simulée (démo)' : 'Montre non connectée';
+  $('etatTxt').textContent = L.mode==='ble' ? (L.device?.name||'Lo-Res')+' connectée' : L.mode==='demo' ? 'Montre simulée (démo)' : 'Montre non connectée';
   $('connecter').textContent = co ? 'Déconnecter' : 'Connecter';
   $('sonner').disabled = !co;
   const b = co && typeof et.batt==='number' ? et.batt : null;

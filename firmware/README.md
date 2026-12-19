@@ -1,6 +1,6 @@
-# Firmware de la montre Picot (version 0.1, pas encore essayé sur la montre)
+# Firmware de la montre Lo-Res (version 0.1, pas encore essayé sur la montre)
 
-Montre : **Waveshare ESP32-S3-Touch-AMOLED-2.06**. Maquette de référence : `montre/picot-montre-glitch.html` (dossier picot). Contrat Bluetooth avec l’appli : [`compagnon/PROTOCOLE.md`](../compagnon/PROTOCOLE.md).
+Montre : **Waveshare ESP32-S3-Touch-AMOLED-2.06**. Maquette de référence : `montre/picot-montre-glitch.html` (dossier du projet). Contrat Bluetooth avec l’appli : [`compagnon/PROTOCOLE.md`](../compagnon/PROTOCOLE.md).
 
 ![Les écrans rendus par le firmware](apercu.png)
 
@@ -62,20 +62,20 @@ Bibliothèques (gestionnaire de bibliothèques de l’Arduino IDE, versions avec
 En ligne de commande (ce que Claude utilise) :
 
 ```sh
-arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRAM=opi,PartitionScheme=app5M_fat24M_32MB" firmware/picot_montre
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRAM=opi,PartitionScheme=app5M_fat24M_32MB" firmware/lores_montre
 ```
 
 ## Organisation du code
 
 | Fichier | Rôle |
 |---|---|
-| `picot_montre.ino` | point d’entrée Arduino (vide) |
+| `lores_montre.ino` | point d’entrée Arduino (vide) |
 | `principal.cpp` | `setup()` et `loop()` : allumage, veille, rythme d’affichage |
 | `ecrans.cpp` | tous les écrans et les gestes, portés de la maquette (compile aussi sur ordinateur) |
 | `dessin.cpp` | image en PSRAM, rectangles, texte lissé, gros chiffres |
 | `polices.h` | polices générées par `outils/polices.py` (IBM Plex Mono, Inter Tight, licence OFL) |
 | `materiel.cpp` | tactile, boutons, batterie, accéléromètre, RTC, bips |
-| `ble.cpp` | service Picot, ANCS, AMS, heure de l’iPhone |
+| `ble.cpp` | service Lo-Res, ANCS, AMS, heure de l’iPhone |
 | `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, STIB, agendas iCal |
 | `ical.cpp` | lecture des agendas iCal ligne par ligne, rendez-vous du jour (compile aussi sur ordinateur) |
 | `reglages.cpp` | JSON des réglages, sauvegarde en flash |

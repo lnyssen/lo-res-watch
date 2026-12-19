@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <math.h>
 
-#ifdef PICOT_HOTE
+#ifdef LORES_HOTE
 // Compilation sur ordinateur (aperçus PNG) : l’image vit dans un simple tableau.
 #include <stdlib.h>
 uint16_t *fb = nullptr;

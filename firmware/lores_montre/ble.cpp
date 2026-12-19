@@ -9,8 +9,8 @@
 #include <ArduinoJson.h>
 
 // ---------- UUID ----------
-// Service Picot : compagnon/PROTOCOLE.md
-#define UUID_PICOT "9e1bab22-832b-4165-b176-a4951e955fcd"
+// Service Lo-Res : compagnon/PROTOCOLE.md
+#define UUID_LORES "9e1bab22-832b-4165-b176-a4951e955fcd"
 #define UUID_REGLAGES "bf46b159-deb2-4730-88ae-6d73b72f8374"
 #define UUID_ETAT "4a215933-d78a-4874-bb04-81dd7dbbe64b"
 #define UUID_COMMANDE "ddcae8ec-9d02-4263-a91b-2236eda968b8"
@@ -55,7 +55,7 @@ class RappelsEcriture : public NimBLECharacteristicCallbacks {
 };
 
 static void majEtat(bool notifier) {
-  char b[96]; snprintf(b, sizeof b, "{\"batt\":%d,\"charge\":%s,\"iphone\":%s,\"version\":\"%s\"}", S.batt, S.charge ? "true" : "false", S.iphoneRelie ? "true" : "false", PICOT_VERSION);
+  char b[96]; snprintf(b, sizeof b, "{\"batt\":%d,\"charge\":%s,\"iphone\":%s,\"version\":\"%s\"}", S.batt, S.charge ? "true" : "false", S.iphoneRelie ? "true" : "false", LORES_VERSION);
   cEtat->setValue((uint8_t *)b, strlen(b)); if (notifier) cEtat->notify();
 }
 void bleEtatChange() { if (cEtat) majEtat(true); }
@@ -223,14 +223,14 @@ void bleTick() {
 void bleDemarrer() {
   file = xQueueCreate(8, sizeof(Msg));
   applisCharger();
-  NimBLEDevice::init("Picot");
+  NimBLEDevice::init("Lo-Res");
   NimBLEDevice::setMTU(247);
   NimBLEDevice::setSecurityAuth(true, false, true);              // liaison mémorisée, sans code (« Just Works »)
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
   serveur = NimBLEDevice::createServer();
   serveur->setCallbacks(new RappelsServeur());
   serveur->advertiseOnDisconnect(true);
-  NimBLEService *svc = serveur->createService(UUID_PICOT);
+  NimBLEService *svc = serveur->createService(UUID_LORES);
   cReglages = svc->createCharacteristic(UUID_REGLAGES, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY, 700);
   cEtat = svc->createCharacteristic(UUID_ETAT, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
   NimBLECharacteristic *cCommande = svc->createCharacteristic(UUID_COMMANDE, NIMBLE_PROPERTY::WRITE, 512);
@@ -243,13 +243,13 @@ void bleDemarrer() {
   majEtat(false);
   svc->start();
 
-  // Annonce : nom + service Picot ; en réponse au scan, la demande du service ANCS
+  // Annonce : nom + service Lo-Res ; en réponse au scan, la demande du service ANCS
   // (« solicitation ») pour que l’iPhone propose la montre dans Réglages > Bluetooth.
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
   NimBLEAdvertisementData a, r;
   a.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
-  a.setName("Picot");
-  a.addServiceUUID(NimBLEUUID(UUID_PICOT));
+  a.setName("Lo-Res");
+  a.addServiceUUID(NimBLEUUID(UUID_LORES));
   const uint8_t *u = ANCS.getValue();
   uint8_t sol[18] = {17, 0x15}; memcpy(sol + 2, u, 16);           // type 0x15 : liste d’UUID 128 bits sollicités
   r.addData(sol, sizeof sol);

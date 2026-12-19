@@ -70,18 +70,18 @@ size_t reglagesVersJson(char *out, size_t max) {
 }
 
 void reglagesCharger() {
-  prefs.begin("picot", true);
+  prefs.begin("lores", true);
   String j = prefs.getString("reglages", "");
   prefs.end();
   if (j.length()) reglagesDepuisJson(j.c_str(), j.length());
 }
 void reglagesSauver() {
   char b[700]; size_t n = reglagesVersJson(b, sizeof b);
-  prefs.begin("picot", false); prefs.putString("reglages", String(b).substring(0, n)); prefs.end();
+  prefs.begin("lores", false); prefs.putString("reglages", String(b).substring(0, n)); prefs.end();
 }
 
-String secretLire(const char *cle) { prefs.begin("picot", true); String v = prefs.getString(cle, ""); prefs.end(); return v; }
-void secretEcrire(const char *cle, const String &v) { prefs.begin("picot", false); prefs.putString(cle, v); prefs.end(); }
+String secretLire(const char *cle) { prefs.begin("lores", true); String v = prefs.getString(cle, ""); prefs.end(); return v; }
+void secretEcrire(const char *cle, const String &v) { prefs.begin("lores", false); prefs.putString(cle, v); prefs.end(); }
 
 // ---------- arrêts de tram (jusqu’à NB_TRAMS), gardés en flash sous « trams » ----------
 static void copierArret(char *d, size_t n, JsonVariantConst v) { const char *s = v | ""; strncpy(d, s, n - 1); d[n - 1] = 0; }

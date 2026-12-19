@@ -1,6 +1,6 @@
-# Picot watch
+# Lo-Res watch
 
-Montre Picot sur Waveshare ESP32-S3-Touch-AMOLED-2.06 : concept « glitch », noir et blanc, sans personnage.
+Montre Lo-Res sur Waveshare ESP32-S3-Touch-AMOLED-2.06 : concept « glitch », noir et blanc, sans personnage.
 
 | Dossier | Quoi |
 |---|---|
