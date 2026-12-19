@@ -49,6 +49,11 @@ h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .ligne .lib{display:grid}
 .ligne .lib small{color:var(--mute);font-size:13px}
 .ligne input[type=range]{width:200px;accent-color:#fff}
+.sous-titre{font-size:15px;font-weight:600;margin:22px 0 4px;display:flex;gap:10px;align-items:baseline}
+.sous-titre .m{font-size:12px;color:var(--mute);font-weight:400}
+.arret{flex-wrap:wrap}
+.arret .champs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.arret .num{font:500 12px "IBM Plex Mono",monospace;color:var(--mute);width:18px}
 .val{font:500 14px "IBM Plex Mono",monospace;min-width:52px;text-align:right}
 
 /* interrupteur carré, sans dégradé */
@@ -185,13 +190,14 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-tram">
         <h2>Tram</h2>
-        <p class="sous">L’heure des prochains passages à ton arrêt, sur la montre. Elle les demande elle-même à la STIB par le Wi-Fi, toutes les minutes quand l’écran est allumé.</p>
+        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. La montre les demande elle-même à la STIB par le Wi-Fi, toutes les minutes quand l’écran est allumé.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Afficher le tram</div><button class="inter" role="switch" data-r="tramActif"></button></div>
-          <div class="ligne"><div class="lib">Arrêt<small>Le nom affiché à l’arrêt</small></div><input class="champ" id="tramArret" aria-label="Arrêt" placeholder="Ex. Flagey" style="width:220px"></div>
-          <div class="ligne"><div class="lib">Ligne</div><input class="champ" id="tramLigne" aria-label="Ligne" placeholder="Ex. 81" inputmode="numeric" style="width:100px"></div>
-          <div class="ligne"><div class="lib">Sens<small>Le terminus vers lequel tu vas</small></div><input class="champ" id="tramSens" aria-label="Sens" placeholder="Ex. Montgomery" style="width:220px"></div>
-          <div class="ligne"><div class="lib">Temps de marche jusqu’à l’arrêt<small>La montre affiche « Pars maintenant » au bon moment</small></div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="0" max="15" step="1" id="tramMarche" aria-label="Temps de marche"><span class="val" id="tramMarcheVal"></span></div></div>
+        </div>
+        <h3 class="sous-titre">Arrêts <span class="m" id="nbArrets"></span></h3>
+        <div class="liste" id="arrets"></div>
+        <div style="margin-top:12px"><button class="btn" id="ajoutArret">Ajouter un arrêt</button></div>
+        <div class="liste" style="margin-top:20px">
           <div class="ligne"><div class="lib">Clé STIB<small>Gratuite, sur le portail open data. Envoyée une fois à la montre, jamais gardée ici.</small></div><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="••••••••" style="width:220px" autocomplete="off"></div>
         </div>
         <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>

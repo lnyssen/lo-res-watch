@@ -34,12 +34,16 @@ const DEFAUT = {
   lum:80, sons:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  tramActif:true, tramArret:'', tramLigne:'', tramSens:'', tramMarche:5,
+  tramActif:true, trams:[],
   ssid:'', ville:'Bruxelles', freqMeteo:'30',
   applis:{msg:{voir:1,bip:1},cal:{voir:1,bip:1},mail:{voir:1,bip:0},tel:{voir:1,bip:1},whatsapp:{voir:1,bip:0},colis:{voir:1,bip:0},insta:{voir:0,bip:0}}
 };
 let R;
 try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
+// ancienne version : un seul arrêt dans tramArret, tramLigne…
+if(!Array.isArray(R.trams)) R.trams=[];
+if(R.tramArret && !R.trams.length) R.trams.push({arret:R.tramArret, ligne:R.tramLigne||'', sens:R.tramSens||'', marche:+R.tramMarche||5});
+['tramArret','tramLigne','tramSens','tramMarche'].forEach(k=>delete R[k]);
 
 // mode : 'aucun' | 'demo' | 'ble'
 const L = {mode:'aucun', device:null, car:{}, etat:null};
@@ -47,7 +51,7 @@ const $ = id => document.getElementById(id);
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- liaison Bluetooth ----------
-const reglagesMontre = () => { const {applis, ssid, ville, freqMeteo, agendas, ...r} = R; return r };
+const reglagesMontre = () => { const {applis, ssid, ville, freqMeteo, agendas, trams, ...r} = R; return r };
 async function ecrire(car, obj){
   const c = L.car[car]; if(!c) return;
   const data = enc.encode(JSON.stringify(obj));
@@ -58,6 +62,7 @@ async function envoyer(quoi){
   if(L.mode!=='ble') return;
   try{
     if(quoi==='applis') await ecrire('APPLIS', R.applis);
+    else if(quoi==='trams') await ecrire('COMMANDE', {c:'trams', l:R.trams.filter(t=>t.arret&&t.ligne)});
     else if(quoi==='wifi') await ecrire('COMMANDE', {c:'meteo', ville:R.ville, freq:+R.freqMeteo});
     else await ecrire('REGLAGES', reglagesMontre());
   }catch(e){ montrer('Envoi impossible : '+e.message) }
@@ -76,7 +81,7 @@ async function connecterBle(){
   L.mode = 'ble';
   // la montre reçoit l’heure du Mac, puis les réglages gardés ici
   await ecrire('COMMANDE', {c:'heure', t:Math.floor(Date.now()/1000), tz:-new Date().getTimezoneOffset()});
-  await envoyer('reglages'); await envoyer('applis');
+  await envoyer('reglages'); await envoyer('applis'); await envoyer('trams');
   log('Connectée à '+(L.device.name||'Picot')+' · heure et réglages envoyés');
 }
 async function commande(c){
@@ -156,10 +161,10 @@ document.addEventListener('click',e=>{
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
 document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
-const CHAMPS = ['tramArret','tramLigne','tramSens','tramMarche','lum','seuil','nddDe','nddA','revH','rappelH','ssid','ville'];
+const CHAMPS = ['lum','seuil','nddDe','nddA','revH','rappelH','ssid','ville'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
-    sauver(id.startsWith('tram')?'Tram':id==='revH'?'Réveil':id==='ville'||id==='ssid'?'Météo':'Réglage', id==='ville'?'wifi':'reglages')});
+    sauver(id==='revH'?'Réveil':id==='ville'||id==='ssid'?'Météo':'Réglage', id==='ville'?'wifi':'reglages')});
   if($(id).type==='range') $(id).addEventListener('input',e=>{R[id]=+e.target.value; majTout()});
 });
 // le mot de passe Wi-Fi part une fois vers la montre et n’est jamais gardé ici
@@ -175,6 +180,38 @@ $('tramCle').addEventListener('change',async e=>{
   if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'stib-cle', cle}); $('envoi').textContent='Clé STIB envoyée à la montre' }catch(err){ montrer('Envoi de la clé impossible : '+err.message) } }
   else $('envoi').textContent = L.mode==='demo' ? 'Clé STIB envoyée (démo)' : 'Connecte la montre, puis colle la clé : elle n’est jamais gardée ici.';
 });
+
+// arrêts de tram : jusqu’à NB_TRAMS, gardés ici et renvoyés à chaque connexion
+const NB_TRAMS = 4;
+const echap = v => String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dessinerArrets(){
+  $('arrets').innerHTML = R.trams.length ? R.trams.map((t,i)=>`<div class="ligne arret"><div class="champs">
+    <span class="num">${i+1}</span>
+    <input class="champ" data-t="${i}" data-k="arret" aria-label="Arrêt ${i+1}" placeholder="Arrêt, ex. Flagey" value="${echap(t.arret)}" style="width:170px">
+    <input class="champ" data-t="${i}" data-k="ligne" aria-label="Ligne de l’arrêt ${i+1}" placeholder="Ligne" inputmode="numeric" value="${echap(t.ligne)}" style="width:70px">
+    <input class="champ" data-t="${i}" data-k="sens" aria-label="Sens de l’arrêt ${i+1}" placeholder="Vers, ex. Montgomery" value="${echap(t.sens)}" style="width:170px">
+    <input class="champ m" type="number" min="0" max="30" data-t="${i}" data-k="marche" aria-label="Minutes de marche jusqu’à l’arrêt ${i+1}" value="${t.marche}" style="width:64px"><span class="m" style="color:var(--mute)">min à pied</span>
+  </div><button class="btn" data-retirer="${i}">Retirer</button></div>`).join('')
+  : '<div class="ligne"><div class="lib"><span style="color:var(--mute)">Aucun arrêt</span></div></div>';
+  $('ajoutArret').disabled = R.trams.length >= NB_TRAMS;
+  $('nbArrets').textContent = R.trams.length+' / '+NB_TRAMS;
+}
+$('arrets').addEventListener('change', e=>{
+  const c=e.target.closest('[data-t]'); if(!c) return;
+  const t=R.trams[+c.dataset.t], k=c.dataset.k;
+  t[k] = k==='marche' ? Math.max(0, Math.min(30, +c.value||0)) : c.value.trim().slice(0, k==='ligne'?6:38);
+  sauver(t.arret&&t.ligne ? `Arrêt ${t.arret} (${t.ligne})` : 'Arrêt', 'trams');
+});
+$('arrets').addEventListener('click', e=>{
+  const b=e.target.closest('[data-retirer]'); if(!b) return;
+  const [t]=R.trams.splice(+b.dataset.retirer,1); dessinerArrets(); sauver(`Arrêt ${t.arret||''} retiré`.replace('  ',' '), 'trams');
+});
+$('ajoutArret').addEventListener('click', ()=>{
+  if(R.trams.length>=NB_TRAMS) return;
+  R.trams.push({arret:'', ligne:'', sens:'', marche:5}); sauverLocal(); dessinerArrets(); majTout();
+  document.querySelector(`[data-t="${R.trams.length-1}"][data-k="arret"]`).focus();
+});
+dessinerArrets();
 
 // agendas (liens iCal) : le lien part une fois vers la montre, seul le nom est gardé ici
 const NB_AGENDAS = 8;
@@ -250,8 +287,8 @@ function majTout(){
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
   document.querySelectorAll('#jours button').forEach(b=>b.setAttribute('aria-pressed', !!R.jours[b.dataset.i]));
   CHAMPS.forEach(id=>{ if(document.activeElement!==$(id)) $(id).value=R[id] });
-  $('lumVal').textContent=R.lum+NB+'%'; $('tramMarcheVal').textContent=R.tramMarche+NB+'min';
-  $('navTram').textContent = R.tramActif && R.tramLigne ? R.tramLigne : '—'; $('seuilVal').textContent=R.seuil+NB+'%';
+  $('lumVal').textContent=R.lum+NB+'%';
+  $('navTram').textContent = R.tramActif && R.trams.length ? R.trams.map(t=>t.ligne).filter(Boolean).join(' · ')||'—' : '—'; $('seuilVal').textContent=R.seuil+NB+'%';
   $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
   $('navRev').textContent=R.reveilActif?R.revH:'NON';
   $('etat').classList.toggle('co',co);

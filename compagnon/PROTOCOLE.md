@@ -21,11 +21,11 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
  "rappel":true,"rappelH":"21:00","seuil":30,
- "tramActif":true,"tramArret":"Flagey","tramLigne":"81","tramSens":"Montgomery","tramMarche":5}
+ "tramActif":true}
 ```
 - `cadran` : `signal` | `binaire` | `journee` | `lissajous`
 - `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
-- `tram*` : arrêt, ligne et sens tels qu’écrits par Laurent ; le firmware retrouve l’identifiant d’arrêt STIB. `tramMarche` = minutes de marche, pour afficher « Pars maintenant ».
+- `tramActif` : affiche ou non l’écran Tram. Les arrêts passent par la commande `trams` (ci-dessous). Une ancienne appli qui envoie encore `tramArret`, `tramLigne`, `tramSens`, `tramMarche` voit cet arrêt repris comme premier arrêt, si la montre n’en a aucun.
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
 - `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
 - `jours` : lundi → dimanche, 1 = le réveil sonne
@@ -45,6 +45,7 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 | `wifi` | `ssid`, `mdp` | enregistre le réseau ; le mot de passe n’est jamais renvoyé |
 | `stib-cle` | `cle` | enregistre la clé de l’API STIB (portail Belgian Mobility) ; jamais renvoyée |
 | `meteo` | `ville`, `freq` (minutes) | ville et fréquence de la météo |
+| `trams` | `l` : liste d’au plus 4 `{arret, ligne, sens, marche}` | arrêts de tram tels qu’écrits par Laurent ; la montre retrouve chaque identifiant d’arrêt STIB et le garde ; `marche` = minutes à pied, pour « Pars maintenant » ; l’appli renvoie la liste à chaque connexion |
 | `agenda` | `n` (0 à 7), `nom`, `url` | lien privé iCal (https) d’un agenda et son nom court ; `url` vide = retirer cet agenda ; le lien n’est jamais renvoyé |
 
 ## Applis

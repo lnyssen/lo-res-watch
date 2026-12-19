@@ -179,6 +179,7 @@ static void traiterCommande(const uint8_t *d, size_t n) {
   else if (!strcmp(c, "sonner")) sonSerie(3, 1320, 80, 100);
   else if (!strcmp(c, "essai-reveil")) sonSerie(3, 1100, 80, 100);
   else if (!strcmp(c, "wifi")) { secretEcrire("ssid", doc["ssid"] | ""); secretEcrire("mdp", doc["mdp"] | ""); reseauRelancer(); }
+  else if (!strcmp(c, "trams")) tramsDepuisJson(doc["l"]);
   else if (!strcmp(c, "stib-cle")) { secretEcrire("stib", doc["cle"] | ""); reseauTramOublier(); }
   else if (!strcmp(c, "agenda")) {
     int n = doc["n"] | -1;

@@ -13,7 +13,7 @@ L’image ci-dessus est dessinée **par le code du firmware lui-même**, compil�
 | Cadran (Signal, Binaire, Journée, Lissajous, économie, toujours allumé) | horloge sur pile PCF85063, heure de l’iPhone, NTP |
 | Notifications, bannière, bip | iPhone en Bluetooth (ANCS), filtres de l’appli |
 | Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
-| Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli) |
+| Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli), jusqu’à 4 arrêts : un appel STIB par arrêt et par minute, écran allumé |
 | Agenda | Wi-Fi, liens privés iCal (Google, Outlook), jusqu’à 8 agendas ; sinon alertes du Calendrier de l’iPhone (ANCS) |
 | Minuteur, Chrono, Réveil | sur la montre ; réveil réglable aussi depuis l’appli |
 | Musique | iPhone en Bluetooth (AMS) : titre, artiste, lecture, pause, suivant |
