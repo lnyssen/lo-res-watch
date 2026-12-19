@@ -236,9 +236,6 @@ $('essaiReveil').addEventListener('click',async ()=>{
 });
 
 // installation comme appli (Chrome et Edge)
-let invite=null;
-addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); invite=e; $('installer').classList.add('on') });
-$('installer').addEventListener('click',async ()=>{ if(!invite) return; invite.prompt(); await invite.userChoice; invite=null; $('installer').classList.remove('on') });
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 // ---------- affichage ----------
