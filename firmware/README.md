@@ -54,7 +54,7 @@ Bibliothèques (gestionnaire de bibliothèques de l’Arduino IDE, versions avec
 
 | Bibliothèque | Version |
 |---|---|
-| GFX Library for Arduino | 1.6.0 (copie du dépôt Waveshare) |
+| GFX Library for Arduino | 1.6.9 (la 1.6.0 ne compile plus avec le cœur 3.3.11) |
 | SensorLib | 0.3.1 |
 | XPowersLib | 0.3.0 |
 | NimBLE-Arduino | 2.6.0 |

@@ -98,7 +98,7 @@ static void boutonsTick() {
 
 // ---------- gestes au poignet (QMI8658) ----------
 // Axe Z supposé sortant de l’écran ; IMU_SIGNE_Z = -1 si la montre réagit à l’envers.
-#define IMU_SIGNE_Z 1
+#define IMU_SIGNE_Z -1   // vérifié sur la montre le 21/12 : à plat écran vers le haut, +1 éteignait l’écran
 static void gestesTick(bool allume) {
   if (!imuOk) return;
   static uint32_t dernier = 0, basDepuis = 0, faceDessousDepuis = 0, horsVueDepuis = 0; static bool retourne = false;

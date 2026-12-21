@@ -65,24 +65,37 @@ uint32_t delaiVeille() { return economie() || nuitActive() ? 5000 : (uint32_t)S.
 bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > delaiVeille(); }
 
 // ---------- barre du haut et batterie ----------
-static void batterie(int xd, int y) {
+// En-tête en 18 px : à 15 px, date et batterie étaient trop petites sur la vraie montre (essai du 21/12).
+static const int T_ENTETE = 18, Y_ENTETE = 45, Y_LIGNE_ENTETE = 60;
+static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est dessiné
   char b[8]; snprintf(b, sizeof b, "%d %%", S.batt);
   uint16_t c = battFaible() ? ROUGE : BLANC;
-  int tw = monoTxt(b, xd, y, 15, c, DROITE);
+  int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
   int x0 = xd - tw - 12 - 58;
   int on = (S.batt + 9) / 10;
   for (int i = 0; i < 10; i++) {
-    if (i < on) rect(x0 + i * 6, y - 11, 4, 11, c); else rect(x0 + i * 6, y - 1, 4, 1, FONCE);
+    if (i < on) rect(x0 + i * 6, y - 13, 4, 13, c); else rect(x0 + i * 6, y - 1, 4, 1, FONCE);
   }
-  if (S.charge) monoTxt("+", x0 - 6, y, 15, c, DROITE);
+  if (S.charge) return x0 - 6 - monoTxt("+", x0 - 6, y, T_ENTETE, c, DROITE);
+  return x0;
+}
+// NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
+static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
+  const char *m[3] = {nuit ? "NUIT" : npd ? "NPD" : nullptr, eco ? "ÉCO" : nullptr, nullptr};
+  for (int i = 0; i < 2; i++) {
+    if (!m[i]) continue;
+    int w = largeur(mono(T_ENTETE), m[i]);
+    if (x + w > xMax - 10) return;
+    monoTxt(m[i], x, Y_ENTETE, T_ENTETE, i == 1 && battFaible() ? ROUGE : BLANC); x += w + 12;
+  }
 }
 static void barre(Ecran e) {
   char b[40]; snprintf(b, sizeof b, "%02d / %s", (int)e + 1, NOMS_ECRANS[e]);
-  monoTxt(b, 36, 42, 13, GRIS);
+  int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, GRIS);
   struct tm t = maintenant();
-  if (nuitActive()) monoTxt("NUIT", 186, 42, 13, BLANC); else if (nddActif(t)) monoTxt("NPD", 196, 42, 13, BLANC);
-  if (economie()) monoTxt("ÉCO", 236, 42, 13, battFaible() ? ROUGE : BLANC);
-  batterie(374, 43); ligneH(36, 374, 56);
+  int xb = batterie(374, Y_ENTETE);
+  drapeaux(36 + tw + 14, xb, nuitActive(), nddActif(t), economie());
+  ligneH(36, 374, Y_LIGNE_ENTETE);
 }
 
 // ---------- le signal : ce que l’onde raconte ----------
@@ -122,18 +135,18 @@ static void barres24(const struct tm &d, int y) {
     else rect(x, y + 21, 10, 1, FONCE);
   }
   const char *l[] = {"00", "06", "12", "18", "24"};
-  for (int i = 0; i < 5; i++) monoTxt(l[i], 36 + i * 84 - (i == 4 ? 14 : 0), y + 38, 12, GRIS);
+  for (int i = 0; i < 5; i++) monoTxt(l[i], 36 + i * 84 - (i == 4 ? 22 : 0), y + 44, 18, GRIS);
 }
 static void notifBloc(int xd, int y) {
   int n = nbNonLues();
-  if (!S.r.iphone) { monoTxt("IPHONE", xd, y + 22, 15, GRIS, DROITE); monoTxt("COUPÉ", xd, y + 44, 15, GRIS, DROITE); return; }
-  if (!S.iphoneRelie && !n) { monoTxt("IPHONE", xd, y + 22, 15, GRIS, DROITE); monoTxt("PAS RELIÉ", xd, y + 44, 15, GRIS, DROITE); return; }
+  if (!S.r.iphone) { monoTxt("IPHONE", xd, y + 22, 18, GRIS, DROITE); monoTxt("COUPÉ", xd, y + 44, 18, GRIS, DROITE); return; }
+  if (!S.iphoneRelie && !n) { monoTxt("IPHONE", xd, y + 22, 18, GRIS, DROITE); monoTxt("PAS RELIÉ", xd, y + 44, 18, GRIS, DROITE); return; }
   if (n) {
     char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
     int lc = monoTxt(c, xd, y + 44, 44, BLANC, DROITE);
-    monoTxt(n == 1 ? "NOTIF." : "NOTIFS", xd - lc - 10, y + 22, 15, BLANC, DROITE);
-    monoTxt("À LIRE", xd - lc - 10, y + 44, 15, GRIS, DROITE);
-  } else { monoTxt("RIEN", xd, y + 22, 15, GRIS, DROITE); monoTxt("DE NEUF", xd, y + 44, 15, GRIS, DROITE); }
+    monoTxt(n == 1 ? "NOTIF." : "NOTIFS", xd - lc - 10, y + 22, 18, BLANC, DROITE);
+    monoTxt("À LIRE", xd - lc - 10, y + 44, 18, GRIS, DROITE);
+  } else { monoTxt("RIEN", xd, y + 22, 18, GRIS, DROITE); monoTxt("DE NEUF", xd, y + 44, 18, GRIS, DROITE); }
 }
 static const char *ciel(int code) {
   if (code == 0) return "Ciel clair"; if (code == 1) return "Peu nuageux"; if (code == 2) return "Nuageux"; if (code == 3) return "Couvert";
@@ -145,7 +158,7 @@ static void infos(int y, uint32_t ta, bool avecOnde = true) {
   TypeSignal s = signalType(millisMontre());
   int yy = y;
   if (avecOnde) {
-    monoTxt(signalNom(s), 36, y + 22, 12, s == FAIBLE ? ROUGE : GRIS);
+    monoTxt(signalNom(s), 36, y + 22, 18, s == FAIBLE ? ROUGE : GRIS);
     Forme f{s, ta / 600.0f, 1}; onde(36, 374, y + 44, 9, forme, &f, couleurOnde());
     yy = y + 56;
   }
@@ -159,8 +172,8 @@ static void infos(int y, uint32_t ta, bool avecOnde = true) {
       char l[40]; float p = pluieProchaine();
       if (p >= .1f) { snprintf(l, sizeof l, "PLUIE %.1f MM/H", p); virgule(l); }
       else snprintf(l, sizeof l, "MAX %d · MIN %d", S.meteo.tmax, S.meteo.tmin);
-      monoTxt(l, xt, yy + 58, 15, GRIS);
-    } else monoTxt("MÉTÉO…", 36, yy + 40, 15, GRIS);
+      monoTxt(l, xt, yy + 58, 18, GRIS);
+    } else monoTxt("MÉTÉO…", 36, yy + 40, 18, GRIS);
   }
   if (S.r.notifCadran) notifBloc(374, yy + 14);
 }
@@ -177,9 +190,10 @@ static int semaineISO(const struct tm &d) {
 static void cadranEco(const struct tm &d) {
   char b[48];
   snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);
-  monoTxt(b, 36, 43, 15, BLANC);
-  monoTxt("ÉCO", 196, 43, 15, battFaible() ? ROUGE : BLANC);
-  batterie(374, 43); ligneH(36, 374, 56);
+  int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
+  int xb = batterie(374, Y_ENTETE);
+  drapeaux(36 + tw + 14, xb, false, false, true);
+  ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min); chiffres(h, (W - largeurChiffres(h, 20)) / 2, 140, 20, BLANC);
   ligneH(36, 374, 330);
   monoTxt("MODE ÉCONOMIE", 36, 362, 13, battFaible() ? ROUGE : GRIS);
@@ -230,8 +244,8 @@ static void cadranJournee(const struct tm &d, uint32_t t, uint32_t ta, const cha
     }
     if ((r % 6 == 0 && abs(r - hh) > 1) || cour) { snprintf(b, sizeof b, "%02d", r); monoTxt(b, 30, y + 5, 12, cour ? BLANC : GRIS, DROITE); }
   }
-  ligneH(36, 374, 326);
-  infos(330, ta);
+  ligneH(36, 374, 342);
+  infos(346, ta);
 }
 static void cadranLissajous(const struct tm &d, uint32_t ta, const char *h) {
   int a = d.tm_hour % 12 ? d.tm_hour % 12 : 12, b = d.tm_min / 5 + 1;
@@ -243,39 +257,41 @@ static void cadranLissajous(const struct tm &d, uint32_t ta, const char *h) {
   monoTxt(h, 36, 316, 30, BLANC);
   char l[40]; snprintf(l, sizeof l, "A %d · B %d · Δ %.1f", a, b, dl); virgule(l);
   monoTxt(l, 374, 312, 12, GRIS, DROITE);
-  ligneH(36, 374, 326);
-  infos(330, ta);
+  ligneH(36, 374, 342);
+  infos(346, ta);
 }
 static void cadran(uint32_t t, uint32_t ta) {
   struct tm d = maintenant();
   if (economie()) { cadranEco(d); return; }
   char b[48];
   snprintf(b, sizeof b, "%s %02d.%02d.%04d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1, d.tm_year + 1900);
-  monoTxt(b, 36, 43, 15, BLANC);
-  if (nuitActive()) monoTxt("NUIT", 206, 43, 13, BLANC); else if (nddActif(d)) monoTxt("NPD", 216, 43, 13, BLANC);
-  batterie(374, 43); ligneH(36, 374, 56);
+  int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
+  int xb = batterie(374, Y_ENTETE);
+  drapeaux(36 + tw + 14, xb, nuitActive(), nddActif(d), false);
+  ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min);
-  if (!strcmp(S.r.cadran, "binaire")) { heureBinaire(d, 72, t < S.actifJusqua); barres24(d, 274); ligneH(36, 374, 326); infos(330, ta); return; }
+  if (!strcmp(S.r.cadran, "binaire")) { heureBinaire(d, 72, t < S.actifJusqua); barres24(d, 278); ligneH(36, 374, 342); infos(346, ta); return; }
   if (!strcmp(S.r.cadran, "journee")) { cadranJournee(d, t, ta, h); return; }
   if (!strcmp(S.r.cadran, "lissajous")) { cadranLissajous(d, ta, h); return; }
   // Signal
-  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 84, 20, BLANC);
+  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 90, 20, BLANC);
   float frac = (d.tm_hour * 3600 + d.tm_min * 60 + d.tm_sec) / 86400.0f;
   TypeSignal sg = signalType(t);
-  snprintf(b, sizeof b, "J %d · S %d · %.4f", jourAnnee(d), semaineISO(d), frac); virgule(b);
-  monoTxt(b, 36, 222, 12, GRIS);
-  monoTxt(signalNom(sg), 374, 222, 12, sg == FAIBLE ? ROUGE : GRIS, DROITE);
+  (void)frac;
+  snprintf(b, sizeof b, "J %d · S %d", jourAnnee(d), semaineISO(d));   // en 18 px, la fraction du jour ne tient plus
+  monoTxt(b, 36, 236, 18, GRIS);
+  monoTxt(signalNom(sg), 374, 236, 18, sg == FAIBLE ? ROUGE : GRIS, DROITE);
   Forme f{sg, ta / 600.0f, 1};
   if (t < S.actifJusqua && S.r.secondes) {   // secondes visibles 4 s après un geste, puis image figée
     float sec = d.tm_sec + (t % 1000) / 1000.0f; int xc = 36 + (int)lroundf(sec / 60 * 338);
-    for (int x = 36; x <= 374; x += 6) rect(x, 258, 2, 1, rgb565(0x333333));
+    for (int x = 36; x <= 374; x += 6) rect(x, 278, 2, 1, rgb565(0x333333));
     f.echelle = (xc - 36) / 338.0f;
-    if (xc > 38) onde(36, xc, 258, 18, forme, &f, couleurOnde());
-    rect(xc, 232, 1, 52, accent());
-    snprintf(b, sizeof b, "%02d", (int)sec); monoTxt(b, xc + 5, 240, 12, accent());
-  } else onde(36, 374, 258, 18, forme, &f, couleurOnde());
-  barres24(d, 300); ligneH(36, 374, 358);
-  infos(368, ta, false);
+    if (xc > 38) onde(36, xc, 278, 18, forme, &f, couleurOnde());
+    rect(xc, 252, 1, 52, accent());
+    snprintf(b, sizeof b, "%02d", (int)sec); monoTxt(b, xc + 5, 266, 18, accent());
+  } else onde(36, 374, 278, 18, forme, &f, couleurOnde());
+  barres24(d, 318); ligneH(36, 374, 390);
+  infos(400, ta, false);
 }
 static void cadranRepos() {
   // toujours allumé : gris, léger décalage chaque minute contre le marquage
