@@ -67,6 +67,14 @@ bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > del
 // ---------- barre du haut et batterie ----------
 // En-tête en 18 px : à 15 px, date et batterie étaient trop petites sur la vraie montre (essai du 21/12).
 static const int T_ENTETE = 24, Y_ENTETE = 48, Y_LIGNE_ENTETE = 64;   // 24 px depuis le 2e essai (18 encore trop petit)
+// Wi-Fi dans l’en-tête, à gauche de la batterie (demandé le 21/12) : blanc si relié, gris et barré sinon
+static int wifi(int xd, int y) {
+  static const char *const I[] = {"..#####..", ".#.....#.", "#..###..#", "..#...#..", "....#....", "....#...."};
+  int x = xd - 18, y0 = y - 16; bool ok = S.wifiRelie; uint16_t c = ok ? BLANC : rgb565(0x6A6A6A);
+  for (int r = 0; r < 6; r++) for (int k = 0; k < 9; k++) if (I[r][k] == '#') rect(x + k * 2, y0 + 2 + r * 2, 2, 2, c);
+  if (!ok) for (int k = 0; k < 9; k++) rect(x + k * 2, y0 + k * 2, 2, 2, GRIS);
+  return x;
+}
 static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est dessiné
   char b[8]; snprintf(b, sizeof b, "%d %%", S.batt);
   uint16_t c = battFaible() ? ROUGE : BLANC;
@@ -79,9 +87,9 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
     static const char *E[] = {"....##", "...##.", "..##..", ".#####", "...##.", "..##..", ".##...", "##...."};
     int xe = x0 - 8 - 12, ye = y - 16;
     for (int r = 0; r < 8; r++) for (int k = 0; k < 6; k++) if (E[r][k] == '#') rect(xe + k * 2, ye + r * 2, 2, 2, c);
-    return xe;
+    x0 = xe;
   }
-  return x0;
+  return wifi(x0 - 8, y);
 }
 // NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
 static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
@@ -89,7 +97,7 @@ static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
   for (int i = 0; i < 2; i++) {
     if (!m[i]) continue;
     int w = largeur(mono(T_ENTETE), m[i]);
-    if (x + w > xMax - 10) return;
+    if (x + w > xMax - 4) return;
     monoTxt(m[i], x, Y_ENTETE, T_ENTETE, i == 1 && battFaible() ? ROUGE : BLANC); x += w + 12;
   }
 }
@@ -97,7 +105,7 @@ static void barre(Ecran e) {
   int tw = monoTxt(NOMS_ECRANS[e], 36, Y_ENTETE, T_ENTETE, GRIS);   // sans numéro : en 24 px, « 02 / NOTIFICATIONS » touchait la batterie
   struct tm t = maintenant();
   int xb = batterie(374, Y_ENTETE);
-  drapeaux(36 + tw + 14, xb, nuitActive(), nddActif(t), economie());
+  drapeaux(36 + tw + 10, xb, nuitActive(), nddActif(t), economie());
   ligneH(36, 374, Y_LIGNE_ENTETE);
 }
 
@@ -195,7 +203,7 @@ static void cadranEco(const struct tm &d) {
   snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);
   int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
   int xb = batterie(374, Y_ENTETE);
-  drapeaux(36 + tw + 14, xb, false, false, true);
+  drapeaux(36 + tw + 10, xb, false, false, true);
   ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min); chiffres(h, (W - largeurChiffres(h, 20)) / 2, 140, 20, BLANC);
   ligneH(36, 374, 330);
@@ -329,7 +337,7 @@ static void cadran(uint32_t t, uint32_t ta) {
   snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);   // sans l’année : en 24 px elle touchait la batterie
   int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
   int xb = batterie(374, Y_ENTETE);
-  drapeaux(36 + tw + 14, xb, nuitActive(), nddActif(d), false);
+  drapeaux(36 + tw + 10, xb, nuitActive(), nddActif(d), false);
   ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min);
   if (!strcmp(S.r.cadran, "binaire")) { heureBinaire(d, 72, t < S.actifJusqua); barres24(d, 278); ligneH(36, 374, 342); infos(346, ta); return; }
@@ -360,16 +368,16 @@ static void cadran(uint32_t t, uint32_t ta) {
   basSignal(406);
 }
 static void cadranRepos() {
-  // toujours allumé : gris, léger décalage chaque minute contre le marquage
+  // toujours allumé : gris plus clair qu’avant (9A → C8, 7A → A0, 21/12), léger décalage chaque minute contre le marquage
   struct tm d = maintenant();
   int dx = (d.tm_min % 5 - 2) * 3, dy = (d.tm_min % 3 - 1) * 3;
   char h[6]; hm(h, d.tm_hour, d.tm_min);
-  chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0x9A9A9A));
+  chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0xC8C8C8));
   char b[24];
-  snprintf(b, sizeof b, "%s %d", JOURS[d.tm_wday], d.tm_mday); monoTxt(b, 50 + dx, 320 + dy, 14, rgb565(0x7A7A7A));
-  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, W / 2 + dx, 320 + dy, 14, rgb565(0x7A7A7A), CENTRE); }
-  snprintf(b, sizeof b, "%d %%", S.batt); monoTxt(b, 360 + dx, 320 + dy, 14, battFaible() ? rgb565(0xA33B34) : rgb565(0x7A7A7A), DROITE);
-  if (nbNonLues()) rect(W / 2 - 3 + dx, 340 + dy, 6, 6, rgb565(0x6A6A6A));
+  snprintf(b, sizeof b, "%s %d", JOURS[d.tm_wday], d.tm_mday); monoTxt(b, 50 + dx, 320 + dy, 18, rgb565(0xA0A0A0));
+  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, W / 2 + dx, 320 + dy, 18, rgb565(0xA0A0A0), CENTRE); }
+  snprintf(b, sizeof b, "%d %%", S.batt); monoTxt(b, 360 + dx, 320 + dy, 18, battFaible() ? rgb565(0xA33B34) : rgb565(0xA0A0A0), DROITE);
+  if (nbNonLues()) rect(W / 2 - 3 + dx, 340 + dy, 6, 6, rgb565(0x8A8A8A));
 }
 
 // ---------- écrans secondaires ----------

@@ -50,8 +50,8 @@ void loop() {
     dernierDessin = 0;
   }
   if (allume) {
-    // toujours allumé : 10 % de luminosité, une image par minute
-    if (veille && aodEffectif()) ecranLuminosite(10); else appliquerLuminosite();
+    // toujours allumé : 20 % de luminosité (10 % était trop faible, essai du 21/12), une image par minute
+    if (veille && aodEffectif()) ecranLuminosite(20); else appliquerLuminosite();
     time_t s = time(nullptr);
     bool anim = animationEnCours(t);
     bool aRedessiner = anim ? (t - dernierDessin >= 40)                       // ~25 images/s pendant 4 s
