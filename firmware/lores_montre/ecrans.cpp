@@ -7,6 +7,11 @@
 #include <math.h>
 #include <stdlib.h>
 #include <ctype.h>
+#ifdef LORES_HOTE   // aperçu sur l’ordinateur : pas de port série
+#define JOURNAL(...) ((void)0)
+#else
+#define JOURNAL(...) Serial.printf(__VA_ARGS__)
+#endif
 
 #ifndef PI
 #define PI 3.14159265358979f
@@ -76,7 +81,7 @@ static int wifi(int xd, int y) {
   return x;
 }
 static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est dessiné
-  char b[8]; snprintf(b, sizeof b, "%d %%", S.batt);
+  char b[8]; snprintf(b, sizeof b, "%d%%", S.batt);   // sans espace (demandé le 21/12)
   uint16_t c = battFaible() ? ROUGE : BLANC;
   int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
   // 5 barres, une par tranche de 20 % (1–20 % = 1 barre … 81–100 % = 5), demandé le 21/12
@@ -93,13 +98,17 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
   return wifi(x0 - 8, y);
 }
 // NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
+// Ne pas déranger et heures de nuit : un croissant de lune dessiné (à la place de « NPD » / « NUIT », 21/12)
+static void lune(int x, int yBase, uint16_t c) {
+  static const char *const I[] = {"...####.", ".###....", ".##.....", "##......", "##......", "##......", ".##.....", ".###...#", "...####."};
+  for (int r = 0; r < 9; r++) for (int k = 0; I[r][k]; k++) if (I[r][k] == '#') rect(x + k * 2, yBase - 18 + r * 2, 2, 2, c);
+}
 static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
-  const char *m[3] = {nuit ? "NUIT" : npd ? "NPD" : nullptr, eco ? "ÉCO" : nullptr, nullptr};
-  for (int i = 0; i < 2; i++) {
-    if (!m[i]) continue;
-    int w = largeur(mono(T_ENTETE), m[i]);
+  if (nuit || npd) { if (x + 16 > xMax - 4) return; lune(x, Y_ENTETE, BLANC); x += 16 + 12; }
+  if (eco) {
+    int w = largeur(mono(T_ENTETE), "ÉCO");
     if (x + w > xMax - 4) return;
-    monoTxt(m[i], x, Y_ENTETE, T_ENTETE, i == 1 && battFaible() ? ROUGE : BLANC); x += w + 12;
+    monoTxt("ÉCO", x, Y_ENTETE, T_ENTETE, battFaible() ? ROUGE : BLANC);
   }
 }
 static void barre(Ecran e) {
@@ -374,11 +383,11 @@ static void cadranRepos() {
   int dx = (d.tm_min % 5 - 2) * 3, dy = (d.tm_min % 3 - 1) * 3;
   char h[6]; hm(h, d.tm_hour, d.tm_min);
   chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0xC8C8C8));
+  // date « LUN.21.12 » et batterie en 24 px (demandé le 21/12) ; température retirée faute de place
   char b[24];
-  snprintf(b, sizeof b, "%s %d", JOURS[d.tm_wday], d.tm_mday); monoTxt(b, 50 + dx, 320 + dy, 18, rgb565(0xA0A0A0));
-  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, W / 2 + dx, 320 + dy, 18, rgb565(0xA0A0A0), CENTRE); }
-  snprintf(b, sizeof b, "%d %%", S.batt); monoTxt(b, 360 + dx, 320 + dy, 18, battFaible() ? rgb565(0xA33B34) : rgb565(0xA0A0A0), DROITE);
-  if (nbNonLues()) rect(W / 2 - 3 + dx, 340 + dy, 6, 6, rgb565(0x8A8A8A));
+  snprintf(b, sizeof b, "%s.%02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1); monoTxt(b, 50 + dx, 324 + dy, 24, rgb565(0xA0A0A0));
+  snprintf(b, sizeof b, "%d%%", S.batt); monoTxt(b, 360 + dx, 324 + dy, 24, battFaible() ? rgb565(0xA33B34) : rgb565(0xA0A0A0), DROITE);
+  if (nbNonLues()) rect(W / 2 - 4 + dx, 348 + dy, 8, 8, rgb565(0x8A8A8A));
 }
 
 // ---------- écrans secondaires ----------
@@ -802,6 +811,11 @@ void dessinerEcran(uint32_t t) {
     }
     banniere(t);
   }
+  if (S.message && t - S.messageT < 1500) {   // message bref (montre retournée…)
+    int w = largeur(mono(30), S.message) + 48;
+    rect((W - w) / 2, 200, w, 70, NOIR); cadre((W - w) / 2, 200, w, 70, BLANC);
+    monoTxt(S.message, W / 2, 246, 30, BLANC, CENTRE);
+  } else S.message = nullptr;
   if (S.reveil.sonne) ecranReveilSonne();
 }
 
@@ -836,6 +850,10 @@ void retourner() {
   if (!S.r.retourner) return;
   S.silence = !S.silence;
   if (S.reveil.sonne) S.reveil.sonne = false;
+  // retour visible et sensible : on retournait la montre sans le vouloir et « NPD » apparaissait sans explication (21/12)
+  S.message = S.silence ? "SILENCE" : "SONS ACTIFS"; S.messageT = millisMontre();
+  JOURNAL("%s\n", S.message);
+  if (S.silence) vibrer(60); else vibrerSerie(2, 60, 80);
   contact();
 }
 
@@ -923,6 +941,7 @@ void toucher(int x, int y, int dx, int dy) {
 
 // ---------- vie de la montre ----------
 void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
+  JOURNAL("notif %lu ms : %s « %s » bip %d écran %d\n", (unsigned long)millisMontre(), n.cle, n.titre, bip, allumer);
   bool agenda = !strcmp(n.cle, "cal");
   Notif *liste = agenda ? S.agenda : S.notifs; uint8_t &nb = agenda ? S.nbAgenda : S.nbNotifs;
   for (int i = (nb < NB_NOTIFS ? nb : NB_NOTIFS - 1); i > 0; i--) liste[i] = liste[i - 1];
@@ -934,7 +953,10 @@ void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
   struct tm t = maintenant();
   if (nddActif(t) || nuitActive() || !allumer) return;      // listée, sans allumer l’écran ni biper
   S.banniere = 0; S.banniereT = millisMontre(); S.notifImpulsion = millisMontre() + 4000; contact();
+  // une courte vibration par défaut, même sans « bip » pour l’appli : sans elle, la notification passait inaperçue
+  // (« ça manque de réactivité », 21/12). Bip + double vibration pour les applis réglées sur « bip ».
   if (bip) { if (S.r.sons) sonSerie(2, 1320, 60, 50); if (S.r.vib) vibrerSerie(2, 120, 120); }
+  else if (S.r.vib) vibrer(90);
 }
 void vie() {
   uint32_t t = millisMontre();

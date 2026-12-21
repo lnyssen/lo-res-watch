@@ -204,7 +204,7 @@ static void bleRythme(bool nuit) {
   if (adv->isAdvertising()) { adv->stop(); adv->start(); }
   for (uint16_t h : serveur->getPeerDevices()) {
     if (nuit) serveur->updateConnParams(h, 720, 960, 0, 600);   // 900 à 1 200 ms, supervision 6 s
-    else serveur->updateConnParams(h, 72, 144, 4, 400);         // 90 à 180 ms, 4 événements sautables, 4 s
+    else serveur->updateConnParams(h, 72, 144, 1, 400);         // 90 à 180 ms, 1 événement sautable (4 avant : jusqu’à ~0,9 s de retard), 4 s
   }
 }
 static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après une nouvelle connexion
@@ -238,7 +238,7 @@ void bleTick() {
         break;
       case M_COMMANDE: traiterCommande(m.data, m.n); break;
       case M_APPLIS: { String j((const char *)m.data, m.n); if (!deserializeJson(applis, j)) { secretEcrire("applis", j); cApplis->setValue(m.data, m.n); } break; }
-      case M_ANCS_SOURCE: ancsSource(m.data, m.n); break;
+      case M_ANCS_SOURCE: Serial.printf("ancs source %lu ms\n", (unsigned long)millis()); ancsSource(m.data, m.n); break;
       case M_ANCS_DONNEES: ancsDonnees(m.data, m.n); break;
       case M_AMS: amsMaj(m.data, m.n); break;
     }

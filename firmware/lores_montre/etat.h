@@ -95,6 +95,7 @@ struct Etat {
   bool iphoneRelie = false, macRelie = false, wifiRelie = false;
   bool heureValide = false;
   bool silence = false;                 // montre retournée
+  const char *message = nullptr; uint32_t messageT = 0;   // message bref au centre de l’écran (« SILENCE »…)
   Ecran ecran = E_CADRAN; uint8_t pageReglages = 0;
   uint32_t actifJusqua = 0;             // millis : animation pendant 4 s après un geste
   uint32_t dernierContact = 0;
