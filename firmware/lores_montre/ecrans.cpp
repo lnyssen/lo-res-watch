@@ -368,16 +368,16 @@ static void cadran(uint32_t t, uint32_t ta) {
   basSignal(406);
 }
 static void cadranRepos() {
-  // toujours allumé : gris, léger décalage chaque minute contre le marquage
+  // toujours allumé : gris plus clair qu’avant (9A → C8, 7A → A0, 21/12), léger décalage chaque minute contre le marquage
   struct tm d = maintenant();
   int dx = (d.tm_min % 5 - 2) * 3, dy = (d.tm_min % 3 - 1) * 3;
   char h[6]; hm(h, d.tm_hour, d.tm_min);
-  chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0x9A9A9A));
+  chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0xC8C8C8));
   char b[24];
-  snprintf(b, sizeof b, "%s %d", JOURS[d.tm_wday], d.tm_mday); monoTxt(b, 50 + dx, 320 + dy, 14, rgb565(0x7A7A7A));
-  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, W / 2 + dx, 320 + dy, 14, rgb565(0x7A7A7A), CENTRE); }
-  snprintf(b, sizeof b, "%d %%", S.batt); monoTxt(b, 360 + dx, 320 + dy, 14, battFaible() ? rgb565(0xA33B34) : rgb565(0x7A7A7A), DROITE);
-  if (nbNonLues()) rect(W / 2 - 3 + dx, 340 + dy, 6, 6, rgb565(0x6A6A6A));
+  snprintf(b, sizeof b, "%s %d", JOURS[d.tm_wday], d.tm_mday); monoTxt(b, 50 + dx, 320 + dy, 18, rgb565(0xA0A0A0));
+  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, W / 2 + dx, 320 + dy, 18, rgb565(0xA0A0A0), CENTRE); }
+  snprintf(b, sizeof b, "%d %%", S.batt); monoTxt(b, 360 + dx, 320 + dy, 18, battFaible() ? rgb565(0xA33B34) : rgb565(0xA0A0A0), DROITE);
+  if (nbNonLues()) rect(W / 2 - 3 + dx, 340 + dy, 6, 6, rgb565(0x8A8A8A));
 }
 
 // ---------- écrans secondaires ----------
