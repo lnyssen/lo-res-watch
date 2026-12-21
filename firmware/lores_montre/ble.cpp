@@ -105,6 +105,7 @@ static void ancsDonnees(const uint8_t *d, size_t n) {
   }
   if (lus < 3) return;
   lgTampon = 0;
+  Serial.printf("ancs données : %s « %s »\n", bundle, titre);
   uint8_t cat = 0; for (int i = 0; i < nbCat; i++) if (uidsCategorie[i] == uid) cat = categorieEnCours[i];
   Notif nf; nf.uid = uid; cleApplication(bundle, cat, nf);
   if (!filtre(nf.cle, "voir")) return;
@@ -116,7 +117,10 @@ static void ancsDonnees(const uint8_t *d, size_t n) {
 static void ancsSource(const uint8_t *d, size_t n) {
   if (n < 8 || !S.r.iphone) return;
   uint8_t evt = d[0], flags = d[1], cat = d[2]; uint32_t uid = d[4] | d[5] << 8 | d[6] << 16 | (uint32_t)d[7] << 24;
-  if (evt == 0 && !(flags & 0x04) && !(flags & 0x01)) {   // ajoutée, pas ancienne, pas silencieuse
+  Serial.printf("ancs évènement %u, drapeaux 0x%02x, catégorie %u, uid %lu\n", evt, flags, cat, (unsigned long)uid);
+  // ajoutée et pas ancienne. Les notifications « silencieuses » (0x01) ne sont plus écartées : l’iPhone en mode
+  // silencieux ou sous Concentration marque ainsi tous ses messages, et rien n’arrivait sur la montre (21/12).
+  if (evt == 0 && !(flags & 0x04)) {
     uint8_t i = nbCat++ % 64; uidsCategorie[i] = uid; categorieEnCours[i] = cat;
     demanderAttributs(uid);
   } else if (evt == 2) {                                   // retirée sur l’iPhone : lue
@@ -238,7 +242,7 @@ void bleTick() {
         break;
       case M_COMMANDE: traiterCommande(m.data, m.n); break;
       case M_APPLIS: { String j((const char *)m.data, m.n); if (!deserializeJson(applis, j)) { secretEcrire("applis", j); cApplis->setValue(m.data, m.n); } break; }
-      case M_ANCS_SOURCE: Serial.printf("ancs source %lu ms\n", (unsigned long)millis()); ancsSource(m.data, m.n); break;
+      case M_ANCS_SOURCE: Serial.printf("ancs source %lu ms : ", (unsigned long)millis()); ancsSource(m.data, m.n); break;
       case M_ANCS_DONNEES: ancsDonnees(m.data, m.n); break;
       case M_AMS: amsMaj(m.data, m.n); break;
     }
