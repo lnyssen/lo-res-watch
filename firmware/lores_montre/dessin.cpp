@@ -36,12 +36,30 @@ bool dessinDemarrer() {
   toile->flush();
   return true;
 }
+// Envoyer l’image entière prend ~54 ms (410 × 502 × 2 octets en QSPI) : on garde une copie de
+// la dernière image envoyée et on n’envoie que la bande de lignes qui a changé (17 ms mesurés sur la montre).
+static uint16_t *envoye = nullptr;
+static bool toutRenvoyer = true;
 void dessinEnvoyer() {
-  if (allume) toile->flush();
+  if (!allume) return;
+  if (!envoye) envoye = (uint16_t *)ps_malloc(LCD_W * LCD_H * 2);
+  if (!envoye) { toile->flush(); return; }                 // pas de mémoire : envoi complet
+  int y0 = 0, y1 = LCD_H - 1;
+  if (!toutRenvoyer) {
+    const size_t ligne = LCD_W * 2;
+    while (y0 < LCD_H && !memcmp(fb + y0 * LCD_W, envoye + y0 * LCD_W, ligne)) y0++;
+    if (y0 == LCD_H) return;                                // rien n’a changé
+    while (y1 > y0 && !memcmp(fb + y1 * LCD_W, envoye + y1 * LCD_W, ligne)) y1--;
+    y0 &= ~1; if (!(y1 & 1)) y1++; if (y1 >= LCD_H) y1 = LCD_H - 1;   // la dalle CO5300 veut des fenêtres paires
+  }
+  toutRenvoyer = false;
+  dalle->draw16bitRGBBitmap(0, y0, fb + y0 * LCD_W, LCD_W, y1 - y0 + 1);
+  memcpy(envoye + y0 * LCD_W, fb + y0 * LCD_W, (y1 - y0 + 1) * LCD_W * 2);
 }
 void ecranAllumer(bool oui) {
   if (oui == allume) return;
   allume = oui;
+  if (oui) toutRenvoyer = true;
   if (oui) dalle->displayOn(); else dalle->displayOff();
 }
 void ecranLuminosite(uint8_t pourcent) {
