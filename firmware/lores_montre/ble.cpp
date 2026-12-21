@@ -67,7 +67,7 @@ void bleReglagesChanges() {
 // ---------- filtres de notifications ----------
 static JsonDocument applis;
 static void applisCharger() { String j = secretLire("applis"); if (j.length()) deserializeJson(applis, j); }
-static bool filtre(const char *cle, const char *k) { JsonVariantConst v = applis[cle][k]; return v.isNull() ? (strcmp(k, "voir") == 0) : v.as<int>() != 0; }
+static bool filtre(const char *cle, const char *k) { JsonVariantConst v = applis[cle][k]; return v.isNull() ? (strcmp(k, "bip") != 0) : v.as<int>() != 0; }   // sans réglage : afficher et allumer, sans bip
 
 // ---------- ANCS ----------
 static uint8_t categorieEnCours[64]; static uint32_t uidsCategorie[64]; static uint8_t nbCat = 0;
@@ -111,7 +111,7 @@ static void ancsDonnees(const uint8_t *d, size_t n) {
   strncpy(nf.titre, titre, sizeof nf.titre - 1); strncpy(nf.texte, msg, sizeof nf.texte - 1);
   for (char *c = nf.texte; *c; c++) if (*c == '\n' || *c == '\r') *c = ' ';
   nf.quand = time(nullptr);
-  nouvelleNotif(nf, filtre(nf.cle, "bip"));
+  nouvelleNotif(nf, filtre(nf.cle, "bip"), filtre(nf.cle, "ecran"));
 }
 static void ancsSource(const uint8_t *d, size_t n) {
   if (n < 8 || !S.r.iphone) return;
@@ -189,7 +189,27 @@ static void traiterCommande(const uint8_t *d, size_t n) {
   contact();
 }
 
+// ---------- Bluetooth au ralenti la nuit ----------
+// Valeurs prises dans les règles d’Apple pour les accessoires (QA1931) :
+// intervalle min ≥ 15 ms, max × (latence + 1) ≤ 2 s, délai de supervision entre 2 et 6 s,
+// intervalles d’annonce dans la liste d’Apple (211,25 ms le jour, 1 285 ms la nuit).
+static void bleRythme(bool nuit) {
+  NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
+  uint16_t ia = nuit ? 2056 : 338;                     // unités de 0,625 ms
+  adv->setMinInterval(ia); adv->setMaxInterval(ia);
+  if (adv->isAdvertising()) { adv->stop(); adv->start(); }
+  for (uint16_t h : serveur->getPeerDevices()) {
+    if (nuit) serveur->updateConnParams(h, 720, 960, 0, 600);   // 900 à 1 200 ms, supervision 6 s
+    else serveur->updateConnParams(h, 72, 144, 4, 400);         // 90 à 180 ms, 4 événements sautables, 4 s
+  }
+}
+static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après une nouvelle connexion
 void bleTick() {
+  static uint32_t verif = 0;
+  if (millis() - verif > 10000 || nuitAvant < 0) {
+    verif = millis(); int n = nuitActive();
+    if (n != nuitAvant) { nuitAvant = n; bleRythme(n); }
+  }
   static Msg m;
   while (xQueueReceive(file, &m, 0) == pdTRUE) {
     switch (m.type) {
@@ -201,6 +221,7 @@ void bleTick() {
           iphone = cl; iphoneHandle = m.handle;
           if (info.isEncrypted()) iphoneAbonner(); else NimBLEDevice::startSecurity(m.handle);
         } else S.macRelie = true;
+        nuitAvant = -1;   // appliquer le rythme du moment à cette connexion
         break;
       }
       case M_AUTH: if (m.handle == iphoneHandle && iphone) iphoneAbonner(); break;

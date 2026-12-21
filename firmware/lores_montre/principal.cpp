@@ -17,6 +17,9 @@ void reglagesChanges() { reglagesSauver(); bleReglagesChanges(); }
 static void appliquerLuminosite() {
   uint8_t l = S.r.lum;
   if (economie() && l > 40) l = 40;
+  // pas de capteur de lumière sur la carte : après le coucher du soleil, un tiers de la luminosité réglée
+  if (S.r.lumAuto && !faitJour()) l = l / 3 < 10 ? 10 : l / 3;
+  if (nuitActive() && l > 20) l = 20;
   ecranLuminosite(l);
 }
 

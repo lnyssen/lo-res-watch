@@ -69,7 +69,8 @@ h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .seg button:last-child{border-right:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:#000}
 .champ{min-height:36px;padding:0 10px;border:1px solid #444;background:#111;border-radius:0}
-input[type=time].champ{font-family:"IBM Plex Mono",monospace}
+input[type=time].champ{font-family:"IBM Plex Mono",monospace;min-width:118px}
+.ligne>div:not(.lib){flex:none}
 .btn{min-height:40px;padding:0 16px;border:1px solid #444;background:var(--card);cursor:pointer;border-radius:0}
 .btn:hover{border-color:var(--ink)}
 .btn:disabled{opacity:.35;cursor:default}
@@ -152,12 +153,14 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <p class="sous">Les mêmes réglages que sur la montre, en plus confortable. Une modification faite sur la montre remonte ici.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Luminosité</div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="10" max="100" step="10" id="lum" aria-label="Luminosité"><span class="val" id="lumVal"></span></div></div>
+          <div class="ligne"><div class="lib">Luminosité auto<small>La montre n’a pas de capteur de lumière : après le coucher du soleil, elle passe au tiers de la luminosité réglée</small></div><button class="inter" role="switch" data-r="lumAuto"></button></div>
           <div class="ligne"><div class="lib">Sons<small>Bips des notifications, du réveil et du minuteur</small></div><button class="inter" role="switch" data-r="sons"></button></div>
           <div class="ligne"><div class="lib">Toujours allumé<small>Cadran minimal quand le poignet est baissé</small></div><button class="inter" role="switch" data-r="aod"></button></div>
           <div class="ligne"><div class="lib">Lever pour allumer</div><button class="inter" role="switch" data-r="lever"></button></div>
           <div class="ligne"><div class="lib">Extinction de l’écran<small>Après le dernier geste</small></div><div class="seg" data-seg="veille"><button data-v="5">5&nbsp;s</button><button data-v="8">8&nbsp;s</button><button data-v="15">15&nbsp;s</button></div></div>
           <div class="ligne"><div class="lib">Retourner la montre = silence</div><button class="inter" role="switch" data-r="retourner"></button></div>
           <div class="ligne"><div class="lib">Ne pas déranger<small>Plage horaire, aucun bip</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nddDe" aria-label="Début"><span class="m">→</span><input type="time" class="champ" id="nddA" aria-label="Fin"><button class="inter" role="switch" data-r="ndd"></button></div></div>
+          <div class="ligne"><div class="lib">Heures de nuit<small>Écran au minimum, ni poignet levé ni toujours allumé, notifications en silence, Wi-Fi coupé, Bluetooth au ralenti. Le réveil sonne quand même.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
           <div class="ligne"><div class="lib">Mode économie<small>Cadran minimal, pas de secondes, météo toutes les 2&nbsp;h</small></div><div class="seg" data-seg="eco"><button data-v="auto">Auto 20&nbsp;%</button><button data-v="oui">Oui</button><button data-v="non">Non</button></div></div>
         </div>
       </section>
@@ -176,7 +179,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-notifs">
         <h2>Notifications</h2>
-        <p class="sous">L’iPhone envoie ses notifications directement à la montre. Ici, on choisit lesquelles passent et lesquelles bipent. La liste se remplit avec les applis vues par la montre.</p>
+        <p class="sous">L’iPhone envoie ses notifications directement à la montre. Ici, on choisit lesquelles passent, lesquelles allument l’écran et lesquelles bipent. Une notification qui n’allume pas l’écran reste dans la liste, sans dépenser de batterie. La liste se remplit avec les applis vues par la montre.</p>
         <div class="liste" id="applis"></div>
       </section>
 
@@ -184,6 +187,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <h2>Batterie</h2>
         <p class="sous">Le rappel du soir prévient si la montre ne tiendra pas la nuit.</p>
         <div class="liste">
+          <div class="ligne"><div class="lib">Autonomie<small id="autoDetail">Mesurée quand la montre est connectée</small></div><span class="val" id="autoVal">—</span></div>
           <div class="ligne"><div class="lib">Rappel de recharge</div><button class="inter" role="switch" data-r="rappel"></button></div>
           <div class="ligne"><div class="lib">Heure du rappel</div><input type="time" class="champ" id="rappelH" aria-label="Heure du rappel"></div>
           <div class="ligne"><div class="lib">Seuil<small>Rappel seulement sous ce niveau</small></div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="10" max="60" step="5" id="seuil" aria-label="Seuil"><span class="val" id="seuilVal"></span></div></div>
@@ -192,9 +196,11 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-tram">
         <h2>Tram</h2>
-        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. La montre les demande elle-même à la STIB par le Wi-Fi, toutes les minutes quand l’écran est allumé.</p>
+        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. La montre les demande elle-même à la STIB par le Wi-Fi, seulement écran Tram ouvert et aux heures choisies ci-dessous, puis toutes les minutes tant que l’écran reste ouvert.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Afficher le tram</div><button class="inter" role="switch" data-r="tramActif"></button></div>
+          <div class="ligne"><div class="lib">Heures du matin<small>La montre ne demande les horaires que quand tu ouvres l’écran Tram, et seulement pendant ces heures</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram1De" aria-label="Début, matin"><span class="m">→</span><input type="time" class="champ" id="tram1A" aria-label="Fin, matin"><button class="inter" role="switch" data-r="tram1On" aria-label="Heures du matin"></button></div></div>
+          <div class="ligne"><div class="lib">Heures du soir</div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram2De" aria-label="Début, soir"><span class="m">→</span><input type="time" class="champ" id="tram2A" aria-label="Fin, soir"><button class="inter" role="switch" data-r="tram2On" aria-label="Heures du soir"></button></div></div>
         </div>
         <h3 class="sous-titre">Arrêts <span class="m" id="nbArrets"></span></h3>
         <div class="liste" id="arrets"></div>

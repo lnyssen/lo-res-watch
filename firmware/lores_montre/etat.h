@@ -19,6 +19,11 @@ struct Reglages {
   bool reveilActif = true; uint16_t revMin = 7 * 60 + 30; uint8_t jours[7] = {1, 1, 1, 1, 1, 0, 0}; bool repousser = true;
   bool rappel = true; uint16_t rappelMin = 21 * 60; uint8_t seuil = 30;
   bool tramActif = true;               // les arrêts eux-mêmes : S.arrets (commande « trams »)
+  // économie de batterie
+  bool nuit = true; uint16_t nuitDe = 23 * 60, nuitA = 7 * 60;   // heures de nuit : réveil seul actif
+  bool tramH[2] = {true, true};                                  // tram : deux plages horaires de mise à jour
+  uint16_t tramDe[2] = {7 * 60, 17 * 60}, tramA[2] = {9 * 60 + 30, 19 * 60 + 30};
+  bool lumAuto = true;                                           // luminosité baissée après le coucher du soleil
   // propres à la montre (pas dans le JSON de l’appli)
   bool iphone = true, wifi = true;
 };
@@ -97,6 +102,7 @@ struct Etat {
   bool poignetBaisse = false;
   int banniere = -1; uint32_t banniereT = 0;  // index de la notif affichée en haut
   int rappelJour = -1;
+  volatile bool tramVoulu = false;      // écran Tram ouvert : horaires à demander tout de suite
 };
 
 extern Etat S;
@@ -106,6 +112,9 @@ bool battFaible();
 bool economie();
 bool aodEffectif();
 bool nddActif(const struct tm &t);
+bool nuitActive();                 // heures de nuit en cours
+bool faitJour();                   // entre le lever et le coucher du soleil (Bruxelles)
+bool tramHeure();                  // dans une plage horaire du tram
 uint16_t accent();          // couleur d’accent en RGB565 (blanc si aucune)
 const char *nomAccent();
 uint32_t millisMontre();    // millis() sur la montre, horloge simulée sur ordinateur

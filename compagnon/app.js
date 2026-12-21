@@ -31,12 +31,12 @@ const JOURS = ['L','M','M','J','V','S','D'];
 const NOMS_JOURS = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 const DEFAUT = {
   cadran:'signal', accent:'aucun', accentPerso:'#8570ff', secondes:true, meteoCadran:true, notifCadran:true,
-  lum:80, sons:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
+  lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  tramActif:true, trams:[],
+  tramActif:true, trams:[], tram1On:true, tram1De:'07:00', tram1A:'09:30', tram2On:true, tram2De:'17:00', tram2A:'19:30',
   ssid:'', ville:'Bruxelles', freqMeteo:'30',
-  applis:{msg:{voir:1,bip:1},cal:{voir:1,bip:1},mail:{voir:1,bip:0},tel:{voir:1,bip:1},whatsapp:{voir:1,bip:0},colis:{voir:1,bip:0},insta:{voir:0,bip:0}}
+  applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
 let R;
 try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('lores')||localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
@@ -44,6 +44,9 @@ try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem
 if(!Array.isArray(R.trams)) R.trams=[];
 if(R.tramArret && !R.trams.length) R.trams.push({arret:R.tramArret, ligne:R.tramLigne||'', sens:R.tramSens||'', marche:+R.tramMarche||5});
 ['tramArret','tramLigne','tramSens','tramMarche'].forEach(k=>delete R[k]);
+// filtres d’avant « Allume l’écran » : une appli affichée allumait l’écran
+Object.values(R.applis).forEach(a=>{ if(a.ecran===undefined) a.ecran=a.voir });
+if(!Array.isArray(R.mesures)) R.mesures=[];
 
 // mode : 'aucun' | 'demo' | 'ble'
 const L = {mode:'aucun', device:null, car:{}, etat:null};
@@ -51,7 +54,20 @@ const $ = id => document.getElementById(id);
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- liaison Bluetooth ----------
-const reglagesMontre = () => { const {applis, ssid, ville, freqMeteo, agendas, trams, ...r} = R; return r };
+// Le JSON des réglages doit rester sous 512 octets : heures de nuit et du tram en écriture courte
+const COURTS = ['nuitOn','nuitDe','nuitA','tram1On','tram1De','tram1A','tram2On','tram2De','tram2A','attente','stibEnvoyee','mdpEnvoye','mesures'];
+const reglagesMontre = () => {
+  const {applis, ssid, ville, freqMeteo, agendas, trams, ...r} = R;
+  COURTS.forEach(k=>delete r[k]);
+  r.nuit = R.nuitOn ? R.nuitDe+'-'+R.nuitA : '';
+  r.tramH = [R.tram1On ? R.tram1De+'-'+R.tram1A : '', R.tram2On ? R.tram2De+'-'+R.tram2A : ''];
+  return r;
+};
+function depuisMontre(j){   // réglages renvoyés par la montre → forme de l’appli
+  if(typeof j.nuit==='string'){ R.nuitOn=!!j.nuit; if(j.nuit){ [R.nuitDe,R.nuitA]=j.nuit.split('-') } delete j.nuit }
+  if(Array.isArray(j.tramH)){ j.tramH.slice(0,2).forEach((p,i)=>{ R['tram'+(i+1)+'On']=!!p; if(p){ [R['tram'+(i+1)+'De'],R['tram'+(i+1)+'A']]=p.split('-') } }); delete j.tramH }
+  Object.assign(R, j);
+}
 async function ecrire(car, obj){
   const c = L.car[car]; if(!c) return;
   const data = enc.encode(JSON.stringify(obj));
@@ -76,7 +92,7 @@ async function connecterBle(){
   const lire = async k => JSON.parse(dec.decode(await L.car[k].readValue()));
   L.etat = await lire('ETAT');
   L.car.ETAT.addEventListener('characteristicvaluechanged', e=>{ L.etat = JSON.parse(dec.decode(e.target.value)); majTout() });
-  L.car.REGLAGES.addEventListener('characteristicvaluechanged', e=>{ Object.assign(R, JSON.parse(dec.decode(e.target.value))); sauverLocal(); majTout() });
+  L.car.REGLAGES.addEventListener('characteristicvaluechanged', e=>{ depuisMontre(JSON.parse(dec.decode(e.target.value))); sauverLocal(); majTout() });
   await L.car.ETAT.startNotifications(); await L.car.REGLAGES.startNotifications();
   L.mode = 'ble';
   // la montre reçoit l’heure du Mac, puis les réglages gardés ici
@@ -146,7 +162,7 @@ function dessiner(cv, id, d, batt){
 // ---------- construction ----------
 $('cadrans').innerHTML = CADRANS.map(c=>`<button class="cad" data-id="${c.id}"><canvas width="410" height="502" aria-hidden="true"></canvas><b>${c.nom}</b><span>${c.desc}</span></button>`).join('');
 $('jours').innerHTML = JOURS.map((j,i)=>`<button data-i="${i}" aria-label="${NOMS_JOURS[i]}">${j}</button>`).join('');
-$('applis').innerHTML = APPLIS.map(a=>`<div class="ligne"><div class="lib">${a.nom}</div><div style="display:flex;gap:18px;align-items:center;font-size:13px;color:var(--mute)">Afficher <button class="inter" role="switch" data-app="${a.id}" data-k="voir" aria-label="Afficher ${a.nom}"></button> Bip <button class="inter" role="switch" data-app="${a.id}" data-k="bip" aria-label="Bip pour ${a.nom}"></button></div></div>`).join('');
+$('applis').innerHTML = APPLIS.map(a=>`<div class="ligne"><div class="lib">${a.nom}</div><div style="display:flex;gap:18px;align-items:center;font-size:13px;color:var(--mute)">Afficher <button class="inter" role="switch" data-app="${a.id}" data-k="voir" aria-label="Afficher ${a.nom}"></button> Allume l’écran <button class="inter" role="switch" data-app="${a.id}" data-k="ecran" aria-label="${a.nom} allume l’écran"></button> Bip <button class="inter" role="switch" data-app="${a.id}" data-k="bip" aria-label="Bip pour ${a.nom}"></button></div></div>`).join('');
 
 $('accents').innerHTML = ACCENTS.map(a=>`<button data-id="${a.id}"><span class="pastille" style="background:${a.c||'transparent'}"></span>${a.nom}</button>`).join('')
   + `<button data-id="perso"><span class="pastille" id="pastillePerso"></span><span class="m" id="accentV"></span></button><input type="color" id="accentPerso" aria-label="Autre couleur">`;
@@ -157,11 +173,11 @@ $('cadrans').addEventListener('click',e=>{const b=e.target.closest('.cad'); if(!
 $('jours').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.jours[b.dataset.i]=R.jours[b.dataset.i]?0:1; sauver('Réveil')});
 document.addEventListener('click',e=>{
   const s=e.target.closest('.inter'); if(!s) return;
-  if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir) a.bip=0; sauver('Filtre de notifications','applis')}
+  if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir){ a.bip=0; a.ecran=0 } sauver('Filtre de notifications','applis')}
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
 document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
-const CHAMPS = ['lum','seuil','nddDe','nddA','revH','rappelH'];
+const CHAMPS = ['lum','seuil','nddDe','nddA','nuitDe','nuitA','tram1De','tram1A','tram2De','tram2A','revH','rappelH'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
     sauver(id==='revH'?'Réveil':'Réglage')});
@@ -327,6 +343,26 @@ $('essaiReveil').addEventListener('click',async ()=>{
 // installation comme appli (Chrome et Edge)
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
+// ---------- autonomie mesurée ----------
+// Relevés de batterie pris quand la montre est connectée. Aucune estimation avant d’avoir
+// au moins 1 h de mesure hors charge et une baisse de 3 points : pas de chiffre inventé.
+function noterMesure(){
+  const e=L.etat; if(L.mode!=='ble' || !e || typeof e.batt!=='number') return;
+  const m=R.mesures, t=Date.now(), der=m[m.length-1];
+  if(e.charge){ if(!der || !der.c){ m.push({t, b:e.batt, c:1}); sauverLocal() } return }
+  if(der && !der.c && der.b===e.batt && t-der.t<15*60000) return;
+  m.push({t, b:e.batt}); if(m.length>300) m.splice(0, m.length-300); sauverLocal();
+}
+function autonomie(){
+  const m=R.mesures; let i=m.length-1; if(i<0) return null;
+  while(i>0 && !m[i-1].c) i--;            // depuis la dernière charge
+  const a=m[i], z=m[m.length-1]; if(!a || a.c || z.c) return null;
+  const h=(z.t-a.t)/3600000, baisse=a.b-z.b;
+  if(h<1 || baisse<3) return {h, baisse};
+  return {h, baisse, reste: z.b/(baisse/h)};
+}
+function dureeTxt(h){ const j=Math.floor(h/24), r=Math.round(h-j*24); return j ? `${j}${NB}j ${r}${NB}h` : `${Math.round(h)}${NB}h` }
+
 // ---------- affichage ----------
 function majTout(){
   const co = L.mode!=='aucun', et = L.etat||{};
@@ -339,6 +375,11 @@ function majTout(){
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
   document.querySelectorAll('#jours button').forEach(b=>b.setAttribute('aria-pressed', !!R.jours[b.dataset.i]));
   CHAMPS.forEach(id=>{ if(document.activeElement!==$(id)) $(id).value=R[id] });
+  noterMesure();
+  { const a=autonomie();
+    $('autoVal').textContent = a && a.reste ? '≈'+NB+dureeTxt(a.reste) : '—';
+    $('autoDetail').textContent = a && a.reste ? `Encore, au rythme mesuré : −${a.baisse}${NB}% en ${dureeTxt(a.h)} depuis la dernière charge`
+      : a ? `Mesure en cours : ${dureeTxt(a.h)}, −${a.baisse}${NB}% (il faut au moins 1${NB}h et 3${NB}%)` : 'Mesurée quand la montre est connectée, à partir de la dernière charge'; }
   $('lumVal').textContent=R.lum+NB+'%';
   $('navTram').textContent = R.tramActif && R.trams.length ? R.trams.map(t=>t.ligne).filter(Boolean).join(' · ')||'—' : '—'; $('seuilVal').textContent=R.seuil+NB+'%';
   $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();

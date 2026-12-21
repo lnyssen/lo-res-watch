@@ -46,6 +46,12 @@ bool reglagesDepuisJson(const char *json, size_t n) {
     a["arret"] = doc["tramArret"]; a["ligne"] = doc["tramLigne"]; a["sens"] = doc["tramSens"]; a["marche"] = doc["tramMarche"] | 5;
     tramsDepuisJson(l.as<JsonVariantConst>());
   }
+  // « nuit » : "23:00-07:00", "" = désactivé
+  if (doc["nuit"].is<const char *>()) { const char *p = doc["nuit"]; r.nuit = p[0]; if (p[0] && strlen(p) >= 11) { r.nuitDe = lireHeure(p, r.nuitDe); r.nuitA = lireHeure(p + 6, r.nuitA); } }
+  // « tramH » : ["07:00-09:30", "17:00-19:30"], "" = plage désactivée
+  if (doc["tramH"].is<JsonArrayConst>()) { int i = 0; for (JsonVariantConst v : doc["tramH"].as<JsonArrayConst>()) { if (i > 1) break; const char *p = v | "";
+      r.tramH[i] = p[0]; if (p[0] && strlen(p) >= 11) { r.tramDe[i] = lireHeure(p, r.tramDe[i]); r.tramA[i] = lireHeure(p + 6, r.tramA[i]); } i++; } }
+  if (!doc["lumAuto"].isNull()) r.lumAuto = doc["lumAuto"];
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
   return true;
@@ -65,6 +71,11 @@ size_t reglagesVersJson(char *out, size_t max) {
   doc["repousser"] = r.repousser; doc["rappel"] = r.rappel;
   ecrireHeure(b, r.rappelMin); doc["rappelH"] = String(b); doc["seuil"] = r.seuil;
   doc["tramActif"] = r.tramActif;
+  { char p[12];
+    if (r.nuit) { ecrireHeure(p, r.nuitDe); p[5] = '-'; ecrireHeure(p + 6, r.nuitA); doc["nuit"] = String(p); } else doc["nuit"] = "";
+    JsonArray th = doc["tramH"].to<JsonArray>();
+    for (int i = 0; i < 2; i++) { if (r.tramH[i]) { ecrireHeure(p, r.tramDe[i]); p[5] = '-'; ecrireHeure(p + 6, r.tramA[i]); th.add(String(p)); } else th.add(""); } }
+  doc["lumAuto"] = r.lumAuto;
   doc["iphone"] = r.iphone; doc["wifi"] = r.wifi;
   return serializeJson(doc, out, max);
 }
