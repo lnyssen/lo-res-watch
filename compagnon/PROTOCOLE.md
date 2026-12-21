@@ -21,12 +21,16 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
  "rappel":true,"rappelH":"21:00","seuil":30,
- "tramActif":true}
+ "tramActif":true,"nuit":"23:00-07:00","tramH":["07:00-09:30","17:00-19:30"],"lumAuto":true}
 ```
 - `cadran` : `signal` | `binaire` | `journee` | `lissajous`
 - `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
 - `tramActif` : affiche ou non l’écran Tram. Les arrêts passent par la commande `trams` (ci-dessous). Une ancienne appli qui envoie encore `tramArret`, `tramLigne`, `tramSens`, `tramMarche` voit cet arrêt repris comme premier arrêt, si la montre n’en a aucun.
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
+- Le JSON des réglages doit rester sous 512 octets (taille maximale d’une caractéristique BLE) : d’où l’écriture courte des heures.
+- `nuit` : heures de nuit `"HH:MM-HH:MM"`, `""` = désactivé. Écran au minimum (5 s, 20 %), ni poignet levé ni toujours allumé, notifications en silence, Wi-Fi coupé, Bluetooth au ralenti ; le réveil sonne.
+- `tramH` : deux plages `"HH:MM-HH:MM"` (`""` = plage désactivée). Les horaires STIB ne sont demandés que l’écran Tram ouvert, dans une de ces plages.
+- `lumAuto` : pas de capteur de lumière sur la carte ; après le coucher du soleil (Bruxelles), luminosité au tiers de `lum` (10 % au moins).
 - `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
 - `jours` : lundi → dimanche, 1 = le réveil sonne
 
@@ -50,6 +54,6 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 
 ## Applis
 ```json
-{"msg":{"voir":1,"bip":1},"cal":{"voir":1,"bip":1},"mail":{"voir":1,"bip":0}}
+{"msg":{"voir":1,"ecran":1,"bip":1},"cal":{"voir":1,"ecran":1,"bip":1},"mail":{"voir":1,"ecran":0,"bip":0}}
 ```
-Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifiant ANCS (par exemple `com.apple.MobileSMS` → `msg`).
+Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifiant ANCS (par exemple `com.apple.MobileSMS` → `msg`). `voir` = gardée dans la liste ; `ecran` = allume l’écran (bandeau) ; `bip` = bipe. Clé absente : afficher et allumer, sans bip.

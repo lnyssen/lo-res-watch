@@ -17,7 +17,7 @@ void retourner();
 
 // Vie : minuteur, réveil, rappel de recharge (appelé ~10 fois par seconde)
 void vie();
-void nouvelleNotif(const Notif &n, bool bip);
+void nouvelleNotif(const Notif &n, bool bip, bool allumer = true);   // allumer : l’appli peut allumer l’écran
 void lireToutesNotifs();
 
 // Fourni par la montre (materiel.cpp, ble.cpp, reseau.cpp) ou par l’aperçu sur ordinateur

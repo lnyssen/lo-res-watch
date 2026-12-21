@@ -13,7 +13,7 @@ L’image ci-dessus est dessinée **par le code du firmware lui-même**, compil�
 | Cadran (Signal, Binaire, Journée, Lissajous, économie, toujours allumé) | horloge sur pile PCF85063, heure de l’iPhone, NTP |
 | Notifications, bannière, bip | iPhone en Bluetooth (ANCS), filtres de l’appli |
 | Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
-| Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli), jusqu’à 4 arrêts : un appel STIB par arrêt et par minute, écran allumé |
+| Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli), jusqu’à 4 arrêts : un appel par arrêt à l’ouverture de l’écran Tram puis par minute, seulement aux heures choisies |
 | Agenda | Wi-Fi, liens privés iCal (Google, Outlook), jusqu’à 8 agendas ; sinon alertes du Calendrier de l’iPhone (ANCS) |
 | Minuteur, Chrono, Réveil | sur la montre ; réveil réglable aussi depuis l’appli |
 | Musique | iPhone en Bluetooth (AMS) : titre, artiste, lecture, pause, suivant |
@@ -80,6 +80,13 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRA
 | `ical.cpp` | lecture des agendas iCal ligne par ligne, rendez-vous du jour (compile aussi sur ordinateur) |
 | `reglages.cpp` | JSON des réglages, sauvegarde en flash |
 | `es8311.*` | pilote du codec audio (Espressif, Apache 2.0, copié de l’exemple Waveshare 08_ES8311) |
+
+## Économie de batterie
+
+- Heures de nuit (23 h – 7 h par défaut) : écran 5 s et 20 % au plus, pas de poignet levé ni de toujours allumé, notifications listées en silence, Wi-Fi coupé, Bluetooth au ralenti (annonce toutes les 1 285 ms, connexion à 900–1 200 ms). Le réveil sonne.
+- Le jour, connexion Bluetooth à 90–180 ms avec 4 événements sautables. Valeurs choisies dans les règles d’Apple pour les accessoires ([QA1931](https://developer.apple.com/library/archive/qa/qa1931/_index.html)) ; l’iPhone peut les refuser, à vérifier sur la montre.
+- Tram à la demande, notifications qui n’allument pas l’écran (réglable par appli), luminosité auto selon le soleil (pas de capteur de lumière sur la carte : absent de la fiche Waveshare).
+- Autonomie : estimée dans l’appli à partir des relevés de batterie réels, après au moins 1 h et 3 % de baisse.
 
 ## À faire
 

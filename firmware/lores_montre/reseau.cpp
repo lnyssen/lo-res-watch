@@ -196,7 +196,8 @@ static void tache(void *) {
   uint32_t derniereMeteo = 0, dernierTram = 0, essaiWifi = 0;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
-    if (!S.r.wifi) { if (WiFi.getMode() != WIFI_OFF) WiFi.mode(WIFI_OFF); S.wifiRelie = false; continue; }
+    // Wi-Fi coupé : réglage, ou heures de nuit (rien à aller chercher pendant qu’on dort)
+    if (!S.r.wifi || nuitActive()) { if (WiFi.getMode() != WIFI_OFF) WiFi.mode(WIFI_OFF); S.wifiRelie = false; relancer = true; continue; }
     String ssid = secretLire("ssid");
     if (!ssid.length()) { S.wifiRelie = false; continue; }
     if (relancer || (WiFi.status() != WL_CONNECTED && millis() - essaiWifi > 60000)) {
@@ -224,11 +225,15 @@ static void tache(void *) {
       static uint32_t essaiArrets = 0;   // arrêt pas trouvé (STIB injoignable, nom mal écrit) : nouvel essai toutes les 30 min
       if (essaiArrets && millis() - essaiArrets > 30 * 60000UL) for (int i = 0; i < S.nbArrets; i++) if (!pointStib[i][0]) { tramAChercher = true; break; }
       if (tramAChercher) { essaiArrets = millis(); tramAChercher = false; for (int i = 0; i < NB_TRAMS; i++) arretCherche[i] = false; dernierTram = 0; }
-      for (int i = 0; i < S.nbArrets; i++) if (!arretCherche[i]) chercherArret(i, cle);
-      // toutes les minutes, un appel par arrêt, seulement quand l’écran est allumé
-      if ((!dernierTram || millis() - dernierTram > 60000) && !enVeille(millis())) {
-        for (int i = 0; i < S.nbArrets; i++) if (pointStib[i][0]) chargerTram(i, cle);
-        dernierTram = millis();
+      // Tram à la demande : seulement écran Tram ouvert, et seulement aux heures choisies dans l’appli
+      bool ouvert = S.ecran == E_TRAM && !enVeille(millis());
+      if (ouvert && tramHeure()) {
+        for (int i = 0; i < S.nbArrets; i++) if (!arretCherche[i]) chercherArret(i, cle);
+        if (S.tramVoulu || !dernierTram || millis() - dernierTram > 60000) {
+          S.tramVoulu = false;
+          for (int i = 0; i < S.nbArrets; i++) if (pointStib[i][0]) chargerTram(i, cle);
+          dernierTram = millis();
+        }
       }
     } else if (!cle.length()) for (int i = 0; i < NB_TRAMS; i++) strcpy(S.trams[i].etat, "CLÉ STIB À ENVOYER DEPUIS L’APPLI");
   }
