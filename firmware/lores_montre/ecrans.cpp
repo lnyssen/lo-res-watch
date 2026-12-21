@@ -283,7 +283,12 @@ static void cadran(uint32_t t, uint32_t ta) {
   monoTxt(signalNom(sg), 374, 236, 18, sg == FAIBLE ? ROUGE : GRIS, DROITE);
   Forme f{sg, ta / 600.0f, 1};
   if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
-    float sec = d.tm_sec + (t < S.actifJusqua ? (t % 1000) / 1000.0f : 0); int xc = 36 + (int)lroundf(sec / 60 * 338);
+    // fraction de seconde mesurée depuis le dernier changement de tm_sec : avec t % 1000, les deux horloges
+    // n’étant pas calées, la trotteuse reculait puis sautait (« saccadé bizarre », essai du 21/12)
+    static int secPrec = -1; static uint32_t tSec = 0;
+    if (d.tm_sec != secPrec) { secPrec = d.tm_sec; tSec = t; }
+    float fr = t < S.actifJusqua ? fminf(.999f, (t - tSec) / 1000.0f) : 0;
+    float sec = d.tm_sec + fr; int xc = 36 + (int)lroundf(sec / 60 * 338);
     for (int x = 36; x <= 374; x += 6) rect(x, 278, 2, 1, rgb565(0x333333));
     f.echelle = (xc - 36) / 338.0f;
     if (xc > 38) onde(36, xc, 278, 18, forme, &f, couleurOnde());
