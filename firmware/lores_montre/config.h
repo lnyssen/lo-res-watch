@@ -9,7 +9,7 @@
 #include <Arduino.h>
 #endif
 
-#define LORES_VERSION "0.1"
+#define LORES_VERSION "1.1"
 
 // Écran AMOLED 410 × 502, puce CO5300, bus QSPI
 #define LCD_SDIO0 4
@@ -43,14 +43,18 @@
 #define I2S_DIN 42
 #define AMPLI_ACTIF 46
 
+// Moteur de vibration (schéma Waveshare V1.0) : GPIO18 → transistor MMBT3904, moteur alimenté par ALDO3 de l’AXP2101
+#define MOTEUR 18
+#define MOTEUR_MV 3000
+
 // Couleurs (RGB565). Noir pur : pixel éteint sur l’AMOLED.
 constexpr uint16_t rgb565(uint32_t c) {
   return (uint16_t)(((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F));
 }
 constexpr uint16_t NOIR = 0x0000;
 constexpr uint16_t BLANC = rgb565(0xF4F4F4);
-constexpr uint16_t GRIS = rgb565(0x8A8A8A);
-constexpr uint16_t GRIS_CLAIR = rgb565(0xA0A0A0);
+constexpr uint16_t GRIS = rgb565(0xB4B4B4);      // plus clair : 0x8A8A8A manquait de contraste au soleil (essai du 21/12)
+constexpr uint16_t GRIS_CLAIR = rgb565(0xC8C8C8);
 constexpr uint16_t GRIS_PALE = rgb565(0xCFCFCF);
 constexpr uint16_t FONCE = rgb565(0x3A3A3A);
 constexpr uint16_t TRAIT = rgb565(0x262626);

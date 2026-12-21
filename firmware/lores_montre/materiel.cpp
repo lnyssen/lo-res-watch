@@ -51,6 +51,15 @@ void sonBip(int freq, int ms) {
 }
 void sonSerie(int nb, int freq, int ms, int pause) { for (int i = 0; i < nb; i++) { sonBip(freq, ms); if (i + 1 < nb) delay(pause); } }
 
+// ---------- vibreur ----------
+static bool vibOk = false;
+static void vibDemarrer() {
+  pinMode(MOTEUR, OUTPUT); digitalWrite(MOTEUR, LOW);
+  if (pmuOk) { pmu.setALDO3Voltage(MOTEUR_MV); vibOk = pmu.enableALDO3(); }
+}
+void vibrer(int ms) { if (!vibOk) return; digitalWrite(MOTEUR, HIGH); delay(ms); digitalWrite(MOTEUR, LOW); }
+void vibrerSerie(int nb, int ms, int pause) { for (int i = 0; i < nb; i++) { vibrer(ms); if (i + 1 < nb) delay(pause); } }
+
 // ---------- heure ----------
 void heureRegler(time_t utc) {
   struct timeval tv = {utc, 0}; settimeofday(&tv, nullptr);
@@ -79,10 +88,17 @@ static bool lireToucher(int &x, int &y) {
   return true;
 }
 static void tactileTick() {
-  int x, y;
+  // doigt levé seulement après 60 ms sans contact : une lecture manquée au milieu d’un glissé le coupait
+  // en deux petits gestes sous le seuil (« je dois remonter deux fois », essai du 21/12)
+  static uint32_t vuDernier = 0;
+  int x, y; uint32_t t = millis();
   bool doigt = (digitalRead(TP_INT) == LOW || appui) && lireToucher(x, y);
-  if (doigt) { if (!appui) { appui = true; tx0 = x; ty0 = y; } txd = x; tyd = y; }
-  else if (appui) { appui = false; toucher(txd, tyd, txd - tx0, tyd - ty0); }
+  if (doigt) { if (!appui) { appui = true; tx0 = x; ty0 = y; } txd = x; tyd = y; vuDernier = t; }
+  else if (appui && t - vuDernier > 60) {
+    appui = false;
+    Serial.printf("toucher %d,%d -> %d,%d (dx %d, dy %d) écran %d\n", tx0, ty0, txd, tyd, txd - tx0, tyd - ty0, (int)S.ecran);
+    toucher(txd, tyd, txd - tx0, tyd - ty0);
+  }
 }
 
 // ---------- boutons ----------
@@ -98,7 +114,7 @@ static void boutonsTick() {
 
 // ---------- gestes au poignet (QMI8658) ----------
 // Axe Z supposé sortant de l’écran ; IMU_SIGNE_Z = -1 si la montre réagit à l’envers.
-#define IMU_SIGNE_Z 1
+#define IMU_SIGNE_Z -1   // vérifié sur la montre le 21/12 : à plat écran vers le haut, +1 éteignait l’écran
 static void gestesTick(bool allume) {
   if (!imuOk) return;
   static uint32_t dernier = 0, basDepuis = 0, faceDessousDepuis = 0, horsVueDepuis = 0; static bool retourne = false;
@@ -109,7 +125,10 @@ static void gestesTick(bool allume) {
   if (!allume && az > 0.75f && t - basDepuis < 1500 && basDepuis) { basDepuis = 0; leverPoignet(); }
   if (az < -0.8f) { if (!faceDessousDepuis) faceDessousDepuis = t; if (!retourne && t - faceDessousDepuis > 1000) { retourne = true; retourner(); } }
   else { faceDessousDepuis = 0; retourne = false; }
-  if (allume && az < 0.3f) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 1200) S.poignetBaisse = true; } else horsVueDepuis = 0;
+  // Poignet baissé : montre presque verticale ou au-delà, au moins 1,5 s, et pas touchée depuis 3 s.
+  // (Essai du 21/12 : avec « az < 0,3 » sans délai, l’écran s’éteignait en tenant la montre droite pour la regarder.)
+  bool toucheeRecemment = millisMontre() - S.dernierContact < 3000;
+  if (allume && az < 0.15f && !toucheeRecemment) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 1500) S.poignetBaisse = true; } else horsVueDepuis = 0;
 }
 
 // ---------- batterie ----------
@@ -131,8 +150,8 @@ void materielDemarrer() {
   rtcOk = rtc.begin(Wire, I2C_SDA, I2C_SCL);
   setenv("TZ", FUSEAU_BRUXELLES, 1); tzset();
   heureDepuisRtc();
-  sonDemarrer();
-  Serial.printf("PMU %d, IMU %d, RTC %d, son %d\n", pmuOk, imuOk, rtcOk, sonOk);
+  sonDemarrer(); vibDemarrer();
+  Serial.printf("PMU %d, IMU %d, RTC %d, son %d, vibreur %d\n", pmuOk, imuOk, rtcOk, sonOk, vibOk);
   batterieTick();
 }
 void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(allume); batterieTick(); }

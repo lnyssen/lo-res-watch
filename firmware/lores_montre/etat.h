@@ -11,7 +11,7 @@ struct Reglages {
   uint32_t accentPerso = 0x8570FF;
   bool secondes = true, meteoCadran = true, notifCadran = true;
   uint8_t lum = 80;                    // %
-  bool sons = true, aod = false, lever = true;
+  bool sons = true, vib = true, aod = false, lever = true;
   uint8_t veille = 8;                  // secondes avant extinction
   bool retourner = true;
   bool ndd = true; uint16_t nddDe = 22 * 60 + 30, nddA = 7 * 60;  // minutes depuis minuit

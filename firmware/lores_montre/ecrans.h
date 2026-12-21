@@ -23,6 +23,8 @@ void lireToutesNotifs();
 // Fourni par la montre (materiel.cpp, ble.cpp, reseau.cpp) ou par l’aperçu sur ordinateur
 void sonBip(int freq, int ms);
 void sonSerie(int nb, int freq, int ms, int pause);
+void vibrer(int ms);
+void vibrerSerie(int nb, int ms, int pause);
 void amsCommande(uint8_t commande);       // 0 lecture, 1 pause, 2 bascule, 3 suivant, 4 précédent
 void reglagesChanges();                   // sauver en flash + prévenir l’appli
 void meteoDemander();

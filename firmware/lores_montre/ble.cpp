@@ -176,8 +176,8 @@ static void traiterCommande(const uint8_t *d, size_t n) {
   JsonDocument doc; if (deserializeJson(doc, (const char *)d, n)) return;
   const char *c = doc["c"] | "";
   if (!strcmp(c, "heure")) heureRegler((time_t)doc["t"].as<long long>());
-  else if (!strcmp(c, "sonner")) sonSerie(3, 1320, 80, 100);
-  else if (!strcmp(c, "essai-reveil")) sonSerie(3, 1100, 80, 100);
+  else if (!strcmp(c, "sonner")) { sonSerie(3, 1320, 80, 100); vibrerSerie(3, 250, 150); }
+  else if (!strcmp(c, "essai-reveil")) { sonSerie(3, 1100, 80, 100); vibrerSerie(3, 400, 200); }
   else if (!strcmp(c, "wifi-choix")) reseauChoisir(doc["n"] | -1);   // -1 = automatique
   else if (!strcmp(c, "wifi")) {   // n : emplacement 0 à 4 (absent = 0, ancienne appli) ; ssid vide = retirer ce réseau
     int n = doc["n"] | 0;
@@ -268,16 +268,18 @@ void bleDemarrer() {
   majEtat(false);
   svc->start();
 
-  // Annonce : nom + service Lo-Res ; en réponse au scan, la demande du service ANCS
-  // (« solicitation ») pour que l’iPhone propose la montre dans Réglages > Bluetooth.
+  // Annonce : la demande du service ANCS (« solicitation ») dans le paquet principal, pour que l’iPhone
+  // propose la montre dans Réglages > Bluetooth ; nom et service Lo-Res en réponse au scan.
+  // (essai du 21/12 : avec la demande seulement dans la réponse au scan, la montre n’apparaissait pas)
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
   NimBLEAdvertisementData a, r;
   a.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
-  a.setName("Lo-Res");
-  a.addServiceUUID(NimBLEUUID(UUID_LORES));
   const uint8_t *u = ANCS.getValue();
   uint8_t sol[18] = {17, 0x15}; memcpy(sol + 2, u, 16);           // type 0x15 : liste d’UUID 128 bits sollicités
-  r.addData(sol, sizeof sol);
+  a.addData(sol, sizeof sol);
+  a.setAppearance(0x00C0);                                        // apparence « montre » (Generic Watch)
+  r.setName("Lo-Res");
+  r.addServiceUUID(NimBLEUUID(UUID_LORES));
   adv->setAdvertisementData(a); adv->setScanResponseData(r);
   adv->start();
 }

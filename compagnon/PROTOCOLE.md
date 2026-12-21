@@ -17,7 +17,7 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
 
 ```json
 {"cadran":"signal","accent":"aucun","accentPerso":"#8570ff","secondes":true,"meteoCadran":true,"notifCadran":true,
- "lum":80,"sons":true,"aod":false,"lever":true,"veille":"8","retourner":true,
+ "lum":80,"sons":true,"vib":true,"aod":false,"lever":true,"veille":"8","retourner":true,
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
  "rappel":true,"rappelH":"21:00","seuil":30,

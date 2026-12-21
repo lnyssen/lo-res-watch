@@ -25,6 +25,7 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["notifCadran"].isNull()) r.notifCadran = doc["notifCadran"];
   if (!doc["lum"].isNull()) r.lum = constrain((int)doc["lum"], 5, 100);
   if (!doc["sons"].isNull()) r.sons = doc["sons"];
+  if (!doc["vib"].isNull()) r.vib = doc["vib"];
   if (!doc["aod"].isNull()) r.aod = doc["aod"];
   if (!doc["lever"].isNull()) r.lever = doc["lever"];
   if (!doc["veille"].isNull()) r.veille = constrain(atoi(doc["veille"].as<String>().c_str()), 3, 60);
@@ -62,7 +63,7 @@ size_t reglagesVersJson(char *out, size_t max) {
   doc["cadran"] = r.cadran; doc["accent"] = r.accent;
   snprintf(b, sizeof b, "#%06lx", (unsigned long)r.accentPerso); doc["accentPerso"] = b;
   doc["secondes"] = r.secondes; doc["meteoCadran"] = r.meteoCadran; doc["notifCadran"] = r.notifCadran;
-  doc["lum"] = r.lum; doc["sons"] = r.sons; doc["aod"] = r.aod; doc["lever"] = r.lever;
+  doc["lum"] = r.lum; doc["sons"] = r.sons; doc["vib"] = r.vib; doc["aod"] = r.aod; doc["lever"] = r.lever;
   doc["veille"] = String(r.veille); doc["retourner"] = r.retourner; doc["ndd"] = r.ndd;
   ecrireHeure(b, r.nddDe); doc["nddDe"] = String(b); ecrireHeure(b, r.nddA); doc["nddA"] = String(b);
   doc["eco"] = r.eco; doc["reveilActif"] = r.reveilActif;
