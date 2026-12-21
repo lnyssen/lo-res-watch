@@ -53,8 +53,8 @@ constexpr uint16_t rgb565(uint32_t c) {
 }
 constexpr uint16_t NOIR = 0x0000;
 constexpr uint16_t BLANC = rgb565(0xF4F4F4);
-constexpr uint16_t GRIS = rgb565(0x8A8A8A);
-constexpr uint16_t GRIS_CLAIR = rgb565(0xA0A0A0);
+constexpr uint16_t GRIS = rgb565(0xB4B4B4);      // plus clair : 0x8A8A8A manquait de contraste au soleil (essai du 21/12)
+constexpr uint16_t GRIS_CLAIR = rgb565(0xC8C8C8);
 constexpr uint16_t GRIS_PALE = rgb565(0xCFCFCF);
 constexpr uint16_t FONCE = rgb565(0x3A3A3A);
 constexpr uint16_t TRAIT = rgb565(0x262626);

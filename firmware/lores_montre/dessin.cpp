@@ -189,11 +189,11 @@ int couper(const Police &p, const char *s, int largeurMax, char lignes[][96], in
 }
 
 const Police &mono(int t) {
-  if (t <= 16) return M15;   // 15 px minimum : en dessous, illisible au poignet (≈ 315 ppp)
+  // 18 px minimum : 15 px restait trop petit au poignet (essai du 21/12)
   if (t <= 20) return M18; if (t <= 26) return M24; if (t <= 36) return M30; return M44;
 }
 const Police &inter(int t) {
-  if (t <= 18) return I17; if (t <= 20) return I20; if (t <= 26) return I22; return I34;
+  if (t <= 20) return I20; if (t <= 26) return I22; return I34;
 }
 int monoTxt(const char *s, int x, int y, int t, uint16_t c, Alignement a) { return texte(mono(t), s, x, y, c, a); }
 int interTxt(const char *s, int x, int y, int t, uint16_t c, Alignement a) { return texte(inter(t), s, x, y, c, a); }
