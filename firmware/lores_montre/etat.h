@@ -18,7 +18,7 @@ struct Reglages {
   char eco[5] = "auto";                // auto | oui | non
   bool reveilActif = true; uint16_t revMin = 7 * 60 + 30; uint8_t jours[7] = {1, 1, 1, 1, 1, 0, 0}; bool repousser = true;
   bool rappel = true; uint16_t rappelMin = 21 * 60; uint8_t seuil = 30;
-  char ordre[8] = "245678";
+  char ordre[8] = "24578";
   uint16_t masques = 0; // un bit par écran facultatif
   // économie de batterie
   bool nuit = true; uint16_t nuitDe = 23 * 60, nuitA = 7 * 60;   // heures de nuit : réveil seul actif
@@ -57,18 +57,12 @@ struct RendezVous {
   char titre[48] = "", lieu[32] = "", agenda[16] = "";
 };
 
-struct Musique {
-  bool connue = false, joue = false;
-  char titre[64] = "", artiste[48] = "";
-  float duree = 0, ecoule = 0;        // secondes
-  uint32_t recuA = 0;                 // millis() de la dernière info
-};
 
 struct Minuteur { uint32_t duree = 600, reste = 600; bool marche = false; uint32_t finMs = 0; };
 struct Chrono { bool marche = false; uint32_t debutMs = 0, cumul = 0; uint32_t tours[3] = {0, 0, 0}; uint8_t nbTours = 0; };
 struct Reveil { bool sonne = false; uint32_t debutMs = 0; uint8_t bips = 0; int dernierJour = -1; uint32_t repousseJusqua = 0; };
 
-enum Ecran : uint8_t { E_CADRAN, E_NOTIFS, E_METEO, E_RESERVE, E_AGENDA, E_MINUTEUR, E_MUSIQUE, E_CHRONO, E_REVEIL, E_REGLAGES, NB_ECRANS };
+enum Ecran : uint8_t { E_CADRAN, E_NOTIFS, E_METEO, E_RESERVE, E_AGENDA, E_MINUTEUR, E_RESERVE_6, E_CHRONO, E_REVEIL, E_REGLAGES, NB_ECRANS };
 
 struct Etat {
   Reglages r;
@@ -76,9 +70,9 @@ struct Etat {
   Notif agenda[NB_NOTIFS]; uint8_t nbAgenda = 0;   // notifications du calendrier
   RendezVous rdv[NB_RDV]; uint8_t nbRdv = 0;        // agendas Google / Outlook (iCal), aujourd’hui
   bool agendaRelie = false; time_t agendaMaj = 0;
-  bool wifiEchec = false, amsPret = false, amsErreur = false;
+  bool wifiEchec = false;
   int autonomieMin = -1;
-  Meteo meteo; Musique musique;
+  Meteo meteo;
   Minuteur minuteur; Chrono chrono; Reveil reveil;
   uint8_t batt = 100; bool charge = false;
   bool iphoneRelie = false, macRelie = false, wifiRelie = false;

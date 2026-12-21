@@ -135,7 +135,7 @@ static void gestesTick(bool allume) {
 
 // ---------- batterie ----------
 static void batterieTick() {
-  static uint32_t dernier = 0; if (!pmuOk || millis() - dernier < 5000) return; dernier = millis();
+  static uint32_t dernier = 0; if (!pmuOk || millis() - dernier < (enVeille(millis()) ? 20000u : 5000u)) return; dernier = millis();
   int p = pmu.getBatteryPercent(); bool c = pmu.isCharging() || pmu.isVbusIn();
   if (p < 0 || p > 100) return;
   static int initial = -1;

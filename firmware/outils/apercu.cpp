@@ -14,7 +14,6 @@ void sonBip(int, int) {}
 void sonSerie(int, int, int, int) {}
 void vibrer(int) {}
 void vibrerSerie(int, int, int) {}
-void amsCommande(uint8_t) {}
 void reglagesChanges() {}
 void meteoDemander() {}
 const char *reseauNom(int i) { static const char *N[] = {"Maison", "Boulot", "", "", "Mon iPhone"}; return i >= 0 && i < 5 ? N[i] : ""; }
@@ -54,8 +53,6 @@ int main(int argc, char **argv) {
       strcpy(S.rdv[i + 1].titre, T[i][0]); strcpy(S.rdv[i + 1].lieu, T[i][1]); strcpy(S.rdv[i + 1].agenda, T[i][2]); }
     S.rdv[0].journee = true; strcpy(S.rdv[0].titre, "Anniversaire de Julie"); strcpy(S.rdv[0].agenda, "Famille");
     S.nbRdv = 5; S.agendaRelie = true; S.agendaMaj = q - 4 * 60; }
-  S.musique.connue = true; S.musique.joue = true; strcpy(S.musique.titre, "Lignes de nuit"); strcpy(S.musique.artiste, "Studio Nord");
-  S.musique.duree = 214; S.musique.ecoule = 62; S.musique.recuA = horloge;
   S.chrono.cumul = 83400; S.chrono.nbTours = 2; S.chrono.tours[0] = 61200; S.chrono.tours[1] = 30100;
 
   char nom[256];
@@ -65,9 +62,9 @@ int main(int argc, char **argv) {
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/cadran-%s.ppm", dossier, c); ecrire(nom);
   }
   strcpy(S.r.cadran, "signal");
-  const char *noms[] = {"cadran", "notifications", "meteo", "", "agenda", "minuteur", "musique", "chrono", "reveil", "reglages"};
+  const char *noms[] = {"cadran", "notifications", "meteo", "", "agenda", "minuteur", "", "chrono", "reveil", "reglages"};
   for (int e = 1; e < NB_ECRANS; e++) {
-    if (e==E_RESERVE) continue;
+    if (e==E_RESERVE || e==E_RESERVE_6) continue;
     S.ecran = (Ecran)e; contact(); S.notifs[0].lu = S.notifs[1].lu = false;
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/%02d-%s.ppm", dossier, e + 1, noms[e]); ecrire(nom);
   }

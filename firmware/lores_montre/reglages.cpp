@@ -41,12 +41,16 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   r.rappelMin = lireHeure(doc["rappelH"], r.rappelMin);
   if (!doc["seuil"].isNull()) r.seuil = constrain((int)doc["seuil"], 5, 80);
   const char *ordre = doc["o"] | "";
-  if (strlen(ordre)==6 && strspn(ordre,"245678")==6) {
-    unsigned bits=0;
-    for(int i=0;i<6;i++) bits |= 1u << (ordre[i]-'0');
-    if(bits==0x1f4) strcpy(r.ordre,ordre);
+  // Conserver l’ordre mémorisé par les versions précédentes.
+  char cycle[6]={};
+  unsigned bits=0, compte=0;
+  for (; *ordre && compte<5; ++ordre) {
+    if (!strchr("24578",*ordre)) continue;
+    bits |= 1u << (*ordre-'0');
+    cycle[compte++]=*ordre;
   }
-  if (doc["m"].is<uint16_t>()) r.masques = doc["m"].as<uint16_t>() & 0x1f6;
+  if(bits==0x1b4) strcpy(r.ordre,cycle);
+  if (doc["m"].is<uint16_t>()) r.masques = doc["m"].as<uint16_t>() & 0x1b6;
   // « nuit » : "23:00-07:00", "" = désactivé
   if (doc["nuit"].is<const char *>()) { const char *p = doc["nuit"]; r.nuit = p[0]; if (p[0] && strlen(p) >= 11) { r.nuitDe = lireHeure(p, r.nuitDe); r.nuitA = lireHeure(p + 6, r.nuitA); } }
   if (!doc["lumAuto"].isNull()) r.lumAuto = doc["lumAuto"];

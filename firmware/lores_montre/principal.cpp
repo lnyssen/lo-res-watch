@@ -9,6 +9,12 @@
 #include "reseau.h"
 
 static bool allume = true;
+static SemaphoreHandle_t reveilEntree;
+static void ARDUINO_ISR_ATTR entreeActive() {
+  BaseType_t prioritaire=pdFALSE;
+  xSemaphoreGiveFromISR(reveilEntree,&prioritaire);
+  if (prioritaire) portYIELD_FROM_ISR();
+}
 static uint32_t dernierDessin = 0;
 static time_t derniereSeconde = 0;
 
@@ -30,6 +36,12 @@ void setup() {
   if (!dessinDemarrer()) Serial.println("Écran : échec de l’initialisation");
   appliquerLuminosite();
   materielDemarrer();
+  reveilEntree=xSemaphoreCreateBinary();
+  if (reveilEntree) {
+    attachInterrupt(TP_INT, entreeActive, FALLING);
+    attachInterrupt(BOUTON_BOOT, entreeActive, CHANGE);
+    attachInterrupt(BOUTON_PWR, entreeActive, CHANGE);
+  }
   bleDemarrer();
   reseauDemarrer();
   contact();
@@ -50,12 +62,12 @@ void loop() {
     dernierDessin = 0;
   }
   static bool ralenti = false;
-  if (veille != ralenti) { ralenti = veille; materielEconomie(veille); }
+  if (veille != ralenti) { dernierDessin=0; ralenti = veille; materielEconomie(veille); }
   if (allume) {
     // toujours allumé : 20 % de luminosité (10 % était trop faible, essai du 21/12), une image par minute
 
     time_t s = time(nullptr);
-    bool anim = animationEnCours(t);
+    bool anim = !veille && animationEnCours(t);
     bool aRedessiner = anim ? (t - dernierDessin >= 40)                       // ~25 images/s pendant 4 s
                             : (veille ? (s / 60 != derniereSeconde / 60) : (s != derniereSeconde)) || !dernierDessin;
     if (aRedessiner) {
@@ -65,5 +77,8 @@ void loop() {
       dernierDessin = t ? t : 1; derniereSeconde = s;
     }
   }
-  delay(allume && !veille ? 10 : 40);
+  // En veille, les entrées réveillent la boucle sans attendre le prochain relevé.
+  if (veille && !S.reveil.sonne && reveilEntree && digitalRead(TP_INT) == HIGH)
+    xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(160));
+  else delay(veille ? 40 : 10);
 }

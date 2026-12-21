@@ -1,4 +1,4 @@
-# Firmware de la montre Lo-Res 1.2.1
+# Firmware de la montre Lo-Res 1.3
 
 Montre : **Waveshare ESP32-S3-Touch-AMOLED-2.06**. Maquette de référence : `montre/picot-montre-glitch.html` (dossier du projet). Contrat Bluetooth avec l’appli : [`compagnon/PROTOCOLE.md`](../compagnon/PROTOCOLE.md).
 
@@ -16,7 +16,6 @@ L’image ci-dessus est dessinée **par le code du firmware lui-même**, compil�
 | Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
 | Agenda | Wi-Fi, liens privés iCal (Google, Outlook), jusqu’à 8 agendas ; sinon alertes du Calendrier de l’iPhone (ANCS) |
 | Minuteur, Chrono, Réveil | sur la montre ; réveil réglable aussi depuis l’appli |
-| Musique | iPhone en Bluetooth (AMS) : titre, artiste, lecture, pause, suivant |
 | Réglages | 12 réglages, gardés en flash et renvoyés à l’appli |
 
 Aussi : poignet levé (accéléromètre QMI8658), montre retournée = silence, mode économie (auto sous 20 %), rappel de recharge, batterie visible partout et rouge sous 20 %, accent couleur réglable. Aucune lueur, aucun dégradé, aucune bande glitch, pas de voix.
@@ -34,7 +33,6 @@ Tout vient du [wiki Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-
 - boutons : BOOT = GPIO0 (bas = appuyé), PWR lu sur GPIO10 (haut = appuyé), 6 s sur PWR = arrêt ;
 - 8 Mo de PSRAM, 32 Mo de flash.
 
-Pour ANCS et AMS, les identifiants viennent des spécifications Apple, recoupés avec la bibliothèque [Bumble de Google](https://github.com/google/bumble) (`bumble/gatt.py`, `profiles/ancs.py`, `profiles/ams.py`).
 
 ## À vérifier sur la vraie montre
 
@@ -74,7 +72,7 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRA
 | `dessin.cpp` | image en PSRAM, rectangles, texte lissé, gros chiffres |
 | `polices.h` | polices générées par `outils/polices.py` (IBM Plex Mono, Inter Tight, licence OFL) |
 | `materiel.cpp` | tactile, boutons, batterie, accéléromètre, RTC, bips |
-| `ble.cpp` | service Lo-Res, ANCS, AMS, heure de l’iPhone |
+| `ble.cpp` | service Lo-Res, ANCS, heure de l’iPhone |
 | `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, agendas iCal |
 | `ical.cpp` | lecture des agendas iCal ligne par ligne, rendez-vous du jour (compile aussi sur ordinateur) |
 | `reglages.cpp` | JSON des réglages, sauvegarde en flash |

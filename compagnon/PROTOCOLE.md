@@ -21,7 +21,7 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
  "rappel":true,"rappelH":"21:00","seuil":30,
- "o":"245678","m":0,"nuit":"23:00-07:00","lumAuto":true}
+ "o":"24578","m":0,"nuit":"23:00-07:00","lumAuto":true}
 ```
 - `cadran` : `signal` | `binaire` | `journee` | `lissajous`
 - `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
@@ -57,6 +57,6 @@ Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifi
 
 ## Écrans visibles
 
-Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Les valeurs à additionner sont 2 (notifications), 4 (météo), 16 (agenda), 32 (minuteur), 64 (musique), 128 (chronomètre) et 256 (réveil). Le cadran et les réglages restent accessibles. Si le message dépasse 512 octets, les booléens sont transmis en 0 ou 1.
+Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Les valeurs à additionner sont 2 (notifications), 4 (météo), 16 (agenda), 32 (minuteur), 128 (chronomètre) et 256 (réveil). Le cadran et les réglages restent accessibles. Si le message dépasse 512 octets, les booléens sont transmis en 0 ou 1.
 
-Le champ `o` est une permutation de `245678`. Chaque chiffre désigne un écran dans le cycle entre le cadran et les réglages. Le numéro 3 est réservé. Les notifications restent accessibles par un glissement vertical.
+Le champ `o` est une permutation de `24578`. Chaque chiffre désigne un écran dans le cycle entre le cadran et les réglages. Les numéros 3 et 6 sont réservés. Les notifications restent accessibles par un glissement vertical.

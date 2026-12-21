@@ -34,7 +34,7 @@ const DEFAUT = {
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  o:'245678', m:0,
+  o:'24578', m:0,
   ville:'Bruxelles', freqMeteo:'30',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
@@ -137,23 +137,20 @@ function cacher(){ $('bandeau').classList.remove('on') }
 function log(t){const j=$('journal'); if(j.textContent==='En attente.') j.textContent=''; j.textContent += new Date().toLocaleTimeString('fr-BE')+'  '+t+'\n'; j.scrollTop=1e9}
 
 // ---------- dessin des cadrans (rectangles pleins, comme sur la montre) ----------
-const CH = {0:["111","101","101","101","111"],1:["010","110","010","010","111"],2:["111","001","111","100","111"],3:["111","001","111","001","111"],4:["101","101","111","001","001"],5:["111","100","111","001","111"],6:["111","100","111","101","111"],7:["111","001","010","010","010"],8:["111","101","111","101","111"],9:["111","101","111","001","111"]};
-const BLANC='#f4f4f4', GRIS='#8a8a8a', FONCE='#3a3a3a', ROUGE='#ff5a4f';
+const BLANC='#f4f4f4', GRIS='#c6c6c6', FONCE='#3a3a3a', ROUGE='#ff5a4f';
 function ACC(){ if(R.accent==='perso') return HEXA.test(R.accentPerso)?R.accentPerso:BLANC; return ACCENTS.find(a=>a.id===R.accent)?.c || BLANC }
 function dessiner(cv, id, d, batt){
   const c = cv.getContext('2d'), W=410, H=502;
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
   const raye=(x,y,w,h,col)=>{for(let k=0;k<h;k+=4) r(x,y+k,w,Math.min(2,h-k),col)};
   const mono=(t,x,y,s,col,al='left')=>{c.font=`400 ${s}px "IBM Plex Mono",monospace`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
-  const chiffres=(str,x,y,s,col)=>{for(const ch of str){ if(ch===':'){raye(x,y+s,s,s,col);raye(x,y+3*s,s,s,col);x+=2*s;continue}
-    CH[ch].forEach((l,j)=>[...l].forEach((b,i)=>{if(b==='1')raye(x+i*s,y+j*s,s,s,col)})); x+=4*s }};
   r(0,0,W,H,'#000');
   const A = ACC();
   const hh=d.getHours(), mm=d.getMinutes(), ss=d.getSeconds();
   const hs=String(hh).padStart(2,'0'), ms=String(mm).padStart(2,'0');
   const date=d.toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
   if(id==='signal'){
-    chiffres(hs+':'+ms,46,120,18,BLANC);
+    mono(hs+':'+ms,205,186,108,BLANC,'center');
     mono(date,48,250,22,GRIS);
     for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,x/318<=ss/60?A:FONCE)}
     for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i===hh?A:i<hh?BLANC:FONCE);
@@ -404,13 +401,13 @@ for(const ligne of $('ordre').children){
 }
 $('sobre').onclick=()=>{ R.aod=false; R.veille='5'; sauver('Veille courte') };
 function majTout(){
-  if(typeof R.o==='string')R.o=R.o.replace('3','');
-  if(typeof R.o!=='string'||[...R.o].sort().join('')!=='245678')R.o='245678';
+  if(typeof R.o==='string')R.o=R.o.replace(/[36]/g,'');
+  if(typeof R.o!=='string'||[...R.o].sort().join('')!=='24578')R.o='24578';
   if($('ordre').dataset.ordre!==R.o){
     $('ordre').dataset.ordre=R.o;
     [...R.o].forEach((id,i)=>{
       const ligne=lignesOrdre.get(id), boutons=ligne.querySelectorAll('.deplacer');
-      boutons[0].disabled=i===0; boutons[1].disabled=i===5;
+      boutons[0].disabled=i===0; boutons[1].disabled=i===4;
       $('ordre').append(ligne);
     });
   }
