@@ -35,7 +35,7 @@ const DEFAUT = {
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
   tramActif:true, trams:[], tram1On:true, tram1De:'07:00', tram1A:'09:30', tram2On:true, tram2De:'17:00', tram2A:'19:30',
-  ssid:'', ville:'Bruxelles', freqMeteo:'30',
+  ville:'Bruxelles', freqMeteo:'30',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
 let R;
@@ -55,7 +55,7 @@ const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- liaison Bluetooth ----------
 // Le JSON des réglages doit rester sous 512 octets : heures de nuit et du tram en écriture courte
-const COURTS = ['nuitOn','nuitDe','nuitA','tram1On','tram1De','tram1A','tram2On','tram2De','tram2A','attente','stibEnvoyee','mdpEnvoye','mesures'];
+const COURTS = ['reseaux','wifiChoix','wifiChoixAttente','nuitOn','nuitDe','nuitA','tram1On','tram1De','tram1A','tram2On','tram2De','tram2A','attente','stibEnvoyee','mdpEnvoye','mesures'];
 const reglagesMontre = () => {
   const {applis, ssid, ville, freqMeteo, agendas, trams, ...r} = R;
   COURTS.forEach(k=>delete r[k]);
@@ -176,7 +176,7 @@ document.addEventListener('click',e=>{
   if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir){ a.bip=0; a.ecran=0 } sauver('Filtre de notifications','applis')}
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
-document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
+document.querySelectorAll('.seg[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
 const CHAMPS = ['lum','seuil','nddDe','nddA','nuitDe','nuitA','tram1De','tram1A','tram2De','tram2A','revH','rappelH'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
@@ -191,8 +191,6 @@ function etat(id, txt, ok){ const e=$(id); if(e){ e.textContent=txt; e.classList
 function majEtats(){
   const a=R.attente;
   etat('tramCleEtat', a.stib ? 'Clé gardée ici, envoyée à la prochaine connexion' : R.stibEnvoyee ? 'Clé envoyée à la montre' : 'Gratuite, sur le portail open data', a.stib||R.stibEnvoyee);
-  etat('mdpEtat', a.mdp!=null ? 'Gardé ici, envoyé à la prochaine connexion' : R.mdpEnvoye ? 'Envoyé à la montre' : 'Jamais affiché', a.mdp!=null||R.mdpEnvoye);
-  etat('ssidEtat', R.ssid ? 'Enregistré' : '', !!R.ssid);
   etat('villeEtat', R.ville ? 'Enregistrée' : '', !!R.ville);
 }
 async function envoyerSecret(cle){   // true si parti vers la montre
@@ -200,13 +198,13 @@ async function envoyerSecret(cle){   // true si parti vers la montre
   const a=R.attente;
   try{
     if(cle==='stib'){ await ecrire('COMMANDE',{c:'stib-cle', cle:a.stib}); delete a.stib; R.stibEnvoyee=true }
-    if(cle==='mdp'){ await ecrire('COMMANDE',{c:'wifi', ssid:R.ssid, mdp:a.mdp}); delete a.mdp; R.mdpEnvoye=true }
     sauverLocal(); return true;
   }catch(err){ montrer('Envoi impossible : '+err.message); return false }
 }
 async function envoyerAttente(){   // à la connexion : tout ce qui attendait
   if(R.attente.stib) await envoyerSecret('stib');
-  if(R.attente.mdp!=null) await envoyerSecret('mdp');
+  for(let i=0;i<NB_RESEAUX;i++) await envoyerReseau(i);
+  if(R.wifiChoixAttente){ await envoyerChoix() }
   for(let i=0;i<R.agendas.length;i++){ const g=R.agendas[i]; if(g && g.url) await envoyerAgendaGarde(i) }
   majEtats(); dessinerAgendas();
 }
@@ -217,26 +215,79 @@ const VALIDER = {
     $('envoi').textContent = await envoyerSecret('stib') ? 'Clé STIB envoyée à la montre' : 'Clé STIB gardée, envoyée à la prochaine connexion';
     majEtats();
   },
-  mdp: async ()=>{
-    R.attente.mdp=$('mdp').value; $('mdp').value=''; sauverLocal();
-    $('envoi').textContent = await envoyerSecret('mdp') ? 'Wi-Fi envoyé à la montre' : 'Mot de passe gardé, envoyé à la prochaine connexion';
-    majEtats();
-  },
-  ssid: ()=>{ R.ssid=$('ssid').value.trim(); if(R.attente.mdp==null && R.mdpEnvoye) R.mdpEnvoye=false; sauver('Réseau Wi-Fi'); majEtats() },
   ville: ()=>{ R.ville=$('ville').value.trim()||'Bruxelles'; sauver('Ville '+R.ville, 'wifi'); majEtats() },
 };
 document.addEventListener('click', e=>{ const b=e.target.closest('[data-valider]'); if(b && VALIDER[b.dataset.valider]) VALIDER[b.dataset.valider]() });
 // Entrée = Valider, dans toute saisie qui a un bouton Valider à côté
 document.addEventListener('keydown', e=>{
   if(e.key!=='Enter' || e.target.tagName!=='INPUT') return;
-  const b=e.target.closest('.saisie, .ligne')?.querySelector('[data-valider], [data-t-valider], [data-ag-valider]');
+  const b=e.target.closest('.saisie, .ligne')?.querySelector('[data-valider], [data-t-valider], [data-ag-valider], [data-w-valider]');
   if(b){ e.preventDefault(); b.click() }
 });
-$('ssid').value=R.ssid; $('ville').value=R.ville; majEtats();
+$('ville').value=R.ville; majEtats();
+
+const echap = v => String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// réseaux Wi-Fi : jusqu’à 5, l’ordre = l’ordre de préférence de la montre en automatique.
+// R.reseaux[i] = null | {nom, mdp?, retirer?} ; mdp ou retirer présents = pas encore parti vers la montre.
+const NB_RESEAUX = 5;
+if(!Array.isArray(R.reseaux)){
+  R.reseaux = Array(NB_RESEAUX).fill(null);
+  if(R.ssid){ R.reseaux[0] = R.attente.mdp!=null ? {nom:R.ssid, mdp:R.attente.mdp} : {nom:R.ssid} }   // ancienne version : un seul réseau
+  delete R.attente.mdp; delete R.mdpEnvoye; delete R.ssid; sauverLocal();
+}
+if(R.wifiChoix==null) R.wifiChoix = -1;
+function dessinerReseaux(){
+  $('reseaux').innerHTML = R.reseaux.map((r,i)=>{
+    const etatTxt = !r ? 'Libre' : r.retirer ? 'Retrait envoyé à la prochaine connexion' : r.mdp!=null ? 'Gardé ici, envoyé à la prochaine connexion' : 'Enregistré sur la montre';
+    return `<div class="ligne"><div class="lib"><div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="num" style="width:12px">${i+1}</span><input class="champ" data-w-nom="${i}" aria-label="Nom du réseau ${i+1}" placeholder="${i===NB_RESEAUX-1?'Ex. iPhone (partage)':'Nom du réseau'}" style="width:200px"></div><small class="${r&&!r.retirer?'ok':''}">${etatTxt}</small></div>
+    <div class="saisie"><input class="champ" type="password" data-w-mdp="${i}" aria-label="Mot de passe du réseau ${i+1}" placeholder="${r&&!r.retirer?'Nouveau mot de passe':'Mot de passe'}" style="width:200px" autocomplete="off"><button class="btn" data-w-valider="${i}">Valider</button>${r&&!r.retirer?`<button class="btn" data-w-retirer="${i}">Retirer</button>`:''}</div></div>`}).join('');
+  document.querySelectorAll('[data-w-nom]').forEach(e=>{ const r=R.reseaux[+e.dataset.wNom]; e.value=r&&!r.retirer?r.nom:'' });
+  const choix=[[-1,'Auto'], ...R.reseaux.map((r,i)=>[i,r&&!r.retirer?r.nom:null]).filter(x=>x[1])];
+  if(!choix.some(c=>c[0]===R.wifiChoix)) R.wifiChoix=-1;
+  $('choixReseau').innerHTML = choix.map(([n,nom])=>`<button data-w-choix="${n}" aria-pressed="${n===R.wifiChoix}">${echap(nom)}</button>`).join('');
+  etat('choixEtat', R.wifiChoixAttente ? 'Choix gardé ici, envoyé à la prochaine connexion' : R.wifiChoix<0 ? 'Le premier réseau de la liste à portée. Change quand tu veux, ici ou sur la montre (Réglages › Réseau Wi-Fi)' : 'Seulement ce réseau, jusqu’à ce que tu remettes Auto', !R.wifiChoixAttente);
+}
+async function envoyerReseau(i){   // envoie ce qui attend pour l’emplacement i ; true si parti
+  const r=R.reseaux[i]; if(!r || (r.mdp==null && !r.retirer) || L.mode!=='ble') return false;
+  try{
+    await ecrire('COMMANDE', r.retirer ? {c:'wifi', n:i, ssid:'', mdp:''} : {c:'wifi', n:i, ssid:r.nom, mdp:r.mdp});
+    if(r.retirer) R.reseaux[i]=null; else delete r.mdp;
+    sauverLocal(); dessinerReseaux(); return true;
+  }catch(err){ montrer('Envoi impossible : '+err.message); return false }
+}
+async function envoyerChoix(){
+  if(L.mode!=='ble'){ R.wifiChoixAttente=true; sauverLocal(); return false }
+  try{ await ecrire('COMMANDE',{c:'wifi-choix', n:R.wifiChoix}); delete R.wifiChoixAttente; sauverLocal(); return true }
+  catch(err){ montrer('Envoi impossible : '+err.message); return false }
+}
+$('reseaux').addEventListener('click', async e=>{
+  const v=e.target.closest('[data-w-valider]'), x=e.target.closest('[data-w-retirer]');
+  if(v){
+    const i=+v.dataset.wValider, nom=document.querySelector(`[data-w-nom="${i}"]`).value.trim().slice(0,32), mdp=document.querySelector(`[data-w-mdp="${i}"]`).value;
+    if(!nom){ montrer('Il faut le nom du réseau, exactement comme sur l’iPhone.'); return }
+    const avant=R.reseaux[i];
+    if(avant && !avant.retirer && avant.nom===nom && !mdp){ montrer('Rien de changé : tape le mot de passe pour le remplacer.'); return }
+    cacher(); R.reseaux[i]={nom, mdp}; sauverLocal(); dessinerReseaux();
+    $('envoi').textContent = await envoyerReseau(i) ? `Réseau « ${nom} » envoyé à la montre` : `Réseau « ${nom} » gardé, envoyé à la prochaine connexion`;
+  }
+  if(x){
+    const i=+x.dataset.wRetirer, nom=R.reseaux[i].nom; R.reseaux[i]={nom, retirer:true};
+    if(R.wifiChoix===i) R.wifiChoix=-1;
+    sauverLocal(); dessinerReseaux();
+    $('envoi').textContent = await envoyerReseau(i) ? `Réseau « ${nom} » retiré de la montre` : `Retrait de « ${nom} » envoyé à la prochaine connexion`;
+  }
+});
+$('choixReseau').addEventListener('click', async e=>{
+  const b=e.target.closest('[data-w-choix]'); if(!b) return;
+  R.wifiChoix=+b.dataset.wChoix; sauverLocal();
+  const nom = R.wifiChoix<0 ? 'automatique' : R.reseaux[R.wifiChoix].nom;
+  $('envoi').textContent = await envoyerChoix() ? `Wi-Fi : ${nom}` : `Wi-Fi ${nom} : envoyé à la prochaine connexion`;
+  dessinerReseaux();
+});
+dessinerReseaux();
 
 // arrêts de tram : jusqu’à NB_TRAMS, gardés ici et renvoyés à chaque connexion
 const NB_TRAMS = 4;
-const echap = v => String(v??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function dessinerArrets(){
   $('arrets').innerHTML = R.trams.length ? R.trams.map((t,i)=>`<div class="ligne arret"><div class="champs">
     <span class="num">${i+1}</span>
@@ -372,7 +423,7 @@ function majTout(){
   if(document.activeElement!==$('accentPerso')) $('accentPerso').value=R.accentPerso;
   document.querySelectorAll('.inter[data-r]').forEach(s=>s.setAttribute('aria-checked', !!R[s.dataset.r]));
   document.querySelectorAll('.inter[data-app]').forEach(s=>s.setAttribute('aria-checked', !!R.applis[s.dataset.app][s.dataset.k]));
-  document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
+  document.querySelectorAll('.seg[data-seg]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
   document.querySelectorAll('#jours button').forEach(b=>b.setAttribute('aria-pressed', !!R.jours[b.dataset.i]));
   CHAMPS.forEach(id=>{ if(document.activeElement!==$(id)) $(id).value=R[id] });
   noterMesure();

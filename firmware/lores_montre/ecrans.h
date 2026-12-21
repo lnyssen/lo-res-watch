@@ -26,3 +26,8 @@ void sonSerie(int nb, int freq, int ms, int pause);
 void amsCommande(uint8_t commande);       // 0 lecture, 1 pause, 2 bascule, 3 suivant, 4 précédent
 void reglagesChanges();                   // sauver en flash + prévenir l’appli
 void meteoDemander();
+const char *reseauNom(int i);             // réseaux Wi-Fi enregistrés (reseau.cpp)
+int reseauChoix();                        // -1 = auto
+void reseauChoisir(int n);
+int reseauSuivant();
+int reseauActuel();

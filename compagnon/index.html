@@ -222,10 +222,13 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-wifi">
         <h2>Wi-Fi et météo</h2>
-        <p class="sous">Le Wi-Fi ne sert qu’à la météo : la montre se connecte, prend Open-Meteo, puis coupe le Wi-Fi pour économiser la batterie.</p>
+        <p class="sous">Le Wi-Fi sert à la météo, à l’agenda et au tram. Jusqu’à 5 réseaux (maison, boulot…) : en automatique, la montre prend le premier de la liste qui est à portée. L’ordre de la liste est donc l’ordre de préférence.</p>
         <div class="liste">
-          <div class="ligne"><div class="lib">Réseau<small id="ssidEtat"></small></div><div class="saisie"><input class="champ" id="ssid" aria-label="Nom du réseau" placeholder="Nom du réseau" style="width:220px"><button class="btn" data-valider="ssid">Valider</button></div></div>
-          <div class="ligne"><div class="lib">Mot de passe<small id="mdpEtat">Jamais affiché</small></div><div class="saisie"><input class="champ" type="password" id="mdp" aria-label="Mot de passe" placeholder="Mot de passe" style="width:220px" autocomplete="off"><button class="btn" data-valider="mdp">Valider</button></div></div>
+          <div class="ligne"><div class="lib">Réseau utilisé<small id="choixEtat">Change quand tu veux, ici ou sur la montre (Réglages › Réseau Wi-Fi)</small></div><div class="seg" id="choixReseau"></div></div>
+        </div>
+        <div class="liste" id="reseaux" style="margin-top:12px"></div>
+        <p class="sous" style="margin-top:14px">Partage de connexion de l’iPhone : mets-le en dernier (5), pour qu’il ne serve que hors de tes Wi-Fi. La montre ne capte que le Wi-Fi 2,4 GHz (ni 5 GHz, ni réseau mobile) : sur l’iPhone, active Réglages › Partage de connexion › « Maximiser la compatibilité » (<a href="https://support.apple.com/guide/platform-support/sup025284ac0" target="_blank" rel="noopener">aide Apple</a>). Les mots de passe attendent dans ce navigateur jusqu’à la connexion de la montre, puis sont effacés d’ici.</p>
+        <div class="liste" style="margin-top:12px">
           <div class="ligne"><div class="lib">Ville<small id="villeEtat"></small></div><div class="saisie"><input class="champ" id="ville" aria-label="Ville" style="width:220px"><button class="btn" data-valider="ville">Valider</button></div></div>
           <div class="ligne"><div class="lib">Mise à jour de la météo</div><div class="seg" data-seg="freqMeteo"><button data-v="30">30&nbsp;min</button><button data-v="60">1&nbsp;h</button><button data-v="120">2&nbsp;h</button></div></div>
         </div>

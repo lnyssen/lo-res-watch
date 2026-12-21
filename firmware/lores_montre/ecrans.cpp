@@ -602,9 +602,9 @@ static void ecranReveil() {
 }
 
 // Réglages sur la montre : 2 pages de 5 lignes
-enum IdReg { R_LUM, R_LUMAUTO, R_CADRAN, R_ACCENT, R_SONS, R_AOD, R_LEVER, R_RETOURNER, R_NDD, R_NUIT, R_ECO, R_RAPPEL, R_IPHONE, R_WIFI, NB_REG };
+enum IdReg { R_LUM, R_LUMAUTO, R_CADRAN, R_ACCENT, R_SONS, R_AOD, R_LEVER, R_RETOURNER, R_NDD, R_NUIT, R_ECO, R_RAPPEL, R_IPHONE, R_WIFI, R_RESEAU, NB_REG };
 static const char *NOMS_REG[] = {"Luminosité", "Luminosité auto", "Cadran", "Accent couleur", "Sons", "Toujours allumé", "Lever pour allumer",
-                                 "Retourner = silence", "Ne pas déranger", "Heures de nuit", "Mode économie", "Rappel recharge", "iPhone", "Wi-Fi"};
+                                 "Retourner = silence", "Ne pas déranger", "Heures de nuit", "Mode économie", "Rappel recharge", "iPhone", "Wi-Fi", "Réseau Wi-Fi"};
 static const int Y_REG0 = 62, H_REG = 76, PAR_PAGE = 5;
 static const char *valeurReg(int id, char *b) {
   const Reglages &r = S.r;
@@ -624,6 +624,10 @@ static const char *valeurReg(int id, char *b) {
     case R_RAPPEL: if (!r.rappel) return "NON"; snprintf(b, 12, "%d H", r.rappelMin / 60); return b;
     case R_IPHONE: return !r.iphone ? "COUPÉ" : S.iphoneRelie ? "RELIÉ" : "EN ATTENTE";
     case R_WIFI: return !r.wifi ? "NON" : S.wifiRelie ? "OUI" : "PAS RÉGLÉ";
+    case R_RESEAU: { int c = reseauChoix(); const char *nom = c < 0 ? (reseauActuel() >= 0 ? reseauNom(reseauActuel()) : "") : reseauNom(c);
+      if (c < 0 && !nom[0]) return "AUTO";
+      static char rb[24]; snprintf(rb, sizeof rb, c < 0 ? "AUTO · %.11s" : "%.16s", nom);
+      for (char *p = rb; *p; p++) *p = toupper((unsigned char)*p); return rb; }
   }
   return "";
 }
@@ -752,6 +756,7 @@ static void toucherReglage(int id) {
     case R_NUIT: r.nuit = !r.nuit; break;
     case R_IPHONE: r.iphone = !r.iphone; break;
     case R_WIFI: r.wifi = !r.wifi; if (r.wifi) meteoDemander(); break;
+    case R_RESEAU: reseauChoisir(reseauSuivant()); return;   // n’est pas un réglage JSON : rien à enregistrer
   }
   reglagesChanges();
 }

@@ -178,7 +178,11 @@ static void traiterCommande(const uint8_t *d, size_t n) {
   if (!strcmp(c, "heure")) heureRegler((time_t)doc["t"].as<long long>());
   else if (!strcmp(c, "sonner")) sonSerie(3, 1320, 80, 100);
   else if (!strcmp(c, "essai-reveil")) sonSerie(3, 1100, 80, 100);
-  else if (!strcmp(c, "wifi")) { secretEcrire("ssid", doc["ssid"] | ""); secretEcrire("mdp", doc["mdp"] | ""); reseauRelancer(); }
+  else if (!strcmp(c, "wifi-choix")) reseauChoisir(doc["n"] | -1);   // -1 = automatique
+  else if (!strcmp(c, "wifi")) {   // n : emplacement 0 à 4 (absent = 0, ancienne appli) ; ssid vide = retirer ce réseau
+    int n = doc["n"] | 0;
+    if (n >= 0 && n < NB_WIFI) { if (!(doc["ssid"] | "")[0] && reseauChoix() == n) secretEcrire("wifich", "-1"); char k[8]; snprintf(k, sizeof k, "wifi%d", n); secretEcrire(k, doc["ssid"] | ""); snprintf(k, sizeof k, "wifim%d", n); secretEcrire(k, doc["mdp"] | ""); reseauRelancer(); }
+  }
   else if (!strcmp(c, "trams")) tramsDepuisJson(doc["l"]);
   else if (!strcmp(c, "stib-cle")) { secretEcrire("stib", doc["cle"] | ""); reseauTramOublier(); }
   else if (!strcmp(c, "agenda")) {

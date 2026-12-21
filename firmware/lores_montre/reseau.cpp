@@ -23,7 +23,59 @@ static char pointStib[NB_TRAMS][16];
 static volatile bool meteoVoulue = true, agendaVoulu = true;
 void reseauAgendaRelire() { agendaVoulu = true; }
 
-void reseauRelancer() { relancer = true; }
+// ---------- réseaux Wi-Fi enregistrés ----------
+// Jusqu’à NB_WIFI réseaux, dans l’ordre de l’appli = ordre de préférence (mettre le partage de connexion
+// de l’iPhone en dernier). Choix « auto » : le premier de la liste qui est à portée. Sinon, un seul réseau imposé.
+static volatile bool listeChangee = true;
+static int nbReseaux = 0;
+static char nomsReseaux[NB_WIFI][33];
+static int8_t choix = -1;   // -1 = auto
+static void chargerReseaux() {
+  // ancienne version : un seul réseau sous « ssid » / « mdp » → emplacement 0
+  String ancien = secretLire("ssid");
+  if (ancien.length() && !secretLire("wifi0").length()) { secretEcrire("wifi0", ancien); secretEcrire("wifim0", secretLire("mdp")); secretEcrire("ssid", ""); secretEcrire("mdp", ""); }
+  nbReseaux = 0;
+  for (int i = 0; i < NB_WIFI; i++) {
+    char k[8]; snprintf(k, sizeof k, "wifi%d", i); String ssid = secretLire(k);
+    strlcpy(nomsReseaux[i], ssid.c_str(), sizeof nomsReseaux[i]); if (ssid.length()) nbReseaux++;
+  }
+  String c = secretLire("wifich"); choix = c.length() ? c.toInt() : -1;
+  if (choix >= NB_WIFI || (choix >= 0 && !nomsReseaux[choix][0])) choix = -1;
+}
+const char *reseauNom(int i) { return i >= 0 && i < NB_WIFI ? nomsReseaux[i] : ""; }
+int reseauChoix() { return choix; }
+void reseauChoisir(int n) {   // -1 = auto ; garde le choix après un redémarrage
+  if (n < -1 || n >= NB_WIFI) n = -1;
+  char v[4]; snprintf(v, sizeof v, "%d", n); secretEcrire("wifich", v); reseauRelancer();
+}
+int reseauSuivant() {          // pour le bouton de la montre : AUTO → 1er réseau → 2e… → AUTO
+  int n = choix;
+  for (int k = 0; k < NB_WIFI; k++) { n++; if (n >= NB_WIFI) return -1; if (nomsReseaux[n][0]) return n; }
+  return -1;
+}
+int reseauActuel() {           // emplacement du réseau relié, -1 sinon
+  if (WiFi.status() != WL_CONNECTED) return -1;
+  String s = WiFi.SSID(); for (int i = 0; i < NB_WIFI; i++) if (nomsReseaux[i][0] && s == nomsReseaux[i]) return i;
+  return -1;
+}
+static bool essayer(int i) {
+  char k[8]; snprintf(k, sizeof k, "wifim%d", i); String mdp = secretLire(k);
+  WiFi.begin(nomsReseaux[i], mdp.length() ? mdp.c_str() : nullptr);
+  for (int t = 0; t < 24 && WiFi.status() != WL_CONNECTED; t++) vTaskDelay(pdMS_TO_TICKS(500));
+  if (WiFi.status() == WL_CONNECTED) return true;
+  WiFi.disconnect(); return false;
+}
+static bool relier() {
+  if (choix >= 0) return essayer(choix);
+  // un seul balayage, puis on prend le premier réseau de la liste qui est visible
+  int n = WiFi.scanNetworks(false, false, false, 120);
+  bool vu[NB_WIFI] = {};
+  for (int j = 0; j < n; j++) { String s = WiFi.SSID(j); for (int i = 0; i < NB_WIFI; i++) if (nomsReseaux[i][0] && s == nomsReseaux[i]) vu[i] = true; }
+  WiFi.scanDelete();
+  for (int i = 0; i < NB_WIFI; i++) if (vu[i] && essayer(i)) return true;
+  return false;
+}
+void reseauRelancer() { listeChangee = true; relancer = true; }
 void reseauTramOublier() { tramAChercher = true; }   // l’arrêt déjà trouvé reste en mémoire (clé « stibptN »)
 void reseauMeteoOublierVille() { villeAChercher = true; meteoVoulue = true; }
 void meteoDemander() { meteoVoulue = true; }
@@ -198,16 +250,21 @@ static void tache(void *) {
     vTaskDelay(pdMS_TO_TICKS(1000));
     // Wi-Fi coupé : réglage, ou heures de nuit (rien à aller chercher pendant qu’on dort)
     if (!S.r.wifi || nuitActive()) { if (WiFi.getMode() != WIFI_OFF) WiFi.mode(WIFI_OFF); S.wifiRelie = false; relancer = true; continue; }
-    String ssid = secretLire("ssid");
-    if (!ssid.length()) { S.wifiRelie = false; continue; }
-    if (relancer || (WiFi.status() != WL_CONNECTED && millis() - essaiWifi > 60000)) {
+    if (listeChangee) { listeChangee = false; chargerReseaux(); }
+    if (!nbReseaux) { S.wifiRelie = false; continue; }
+    // Hors de portée de tous les réseaux : nouvel essai de plus en plus espacé (1, 2, 5, 10 puis 30 min),
+    // car chaque essai balaie les canaux et coûte de la batterie.
+    static const uint32_t ATTENTE[] = {60000, 120000, 300000, 600000, 1800000}; static uint8_t echecs = 0;
+    if (relancer || (WiFi.status() != WL_CONNECTED && millis() - essaiWifi > ATTENTE[echecs])) {
+      if (relancer) echecs = 0;
       relancer = false; essaiWifi = millis();
-      WiFi.mode(WIFI_STA); WiFi.setSleep(true); WiFi.begin(ssid.c_str(), secretLire("mdp").c_str());
-      for (int i = 0; i < 20 && WiFi.status() != WL_CONNECTED; i++) vTaskDelay(pdMS_TO_TICKS(500));
-      if (WiFi.status() == WL_CONNECTED) {
+      WiFi.mode(WIFI_STA); WiFi.setSleep(true);
+      WiFi.disconnect();
+      if (relier()) {
+        echecs = 0;
         configTzTime(FUSEAU_BRUXELLES, "pool.ntp.org", "time.google.com");
         struct tm t; if (getLocalTime(&t, 10000)) heureRegler(time(nullptr));
-      }
+      } else { if (echecs < 4) echecs++; WiFi.mode(WIFI_OFF); }
     }
     S.wifiRelie = WiFi.status() == WL_CONNECTED;
     if (!S.wifiRelie) continue;

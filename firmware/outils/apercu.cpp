@@ -15,6 +15,11 @@ void sonSerie(int, int, int, int) {}
 void amsCommande(uint8_t) {}
 void reglagesChanges() {}
 void meteoDemander() {}
+const char *reseauNom(int i) { static const char *N[] = {"Maison", "Boulot", "", "", "Mon iPhone"}; return i >= 0 && i < 5 ? N[i] : ""; }
+int reseauChoix() { return -1; }
+void reseauChoisir(int) {}
+int reseauSuivant() { return 0; }
+int reseauActuel() { return 0; }
 
 static void ecrire(const char *nom) {
   FILE *f = fopen(nom, "wb");
@@ -72,6 +77,7 @@ int main(int argc, char **argv) {
   }
   S.nbArrets = 1; S.ecran = E_TRAM; contact(); dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/04b-tram-un-arret.ppm", dossier); ecrire(nom);
   S.nbArrets = 4;
+  S.ecran = E_REGLAGES; S.pageReglages = 2; S.wifiRelie = true; contact(); dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/10c-reglages-page3.ppm", dossier); ecrire(nom); S.pageReglages = 0;
   // accent violet, économie, toujours allumé, bannière, batterie faible
   strcpy(S.r.accent, "violet"); S.ecran = E_CADRAN; contact();
   dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/cadran-accent-violet.ppm", dossier); ecrire(nom);
