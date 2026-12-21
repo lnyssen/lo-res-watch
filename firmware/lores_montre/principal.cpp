@@ -26,7 +26,7 @@ static void appliquerLuminosite() {
 void setup() {
   Serial.begin(115200);
   Serial.println("Lo-Res " LORES_VERSION);
-  reglagesCharger(); tramsCharger();
+  reglagesCharger();
   if (!dessinDemarrer()) Serial.println("Écran : échec de l’initialisation");
   appliquerLuminosite();
   materielDemarrer();
@@ -46,17 +46,20 @@ void loop() {
   if (voulu != allume) {
     allume = voulu;
     ecranAllumer(allume);
-    materielEconomie(!allume || (veille && aodEffectif()));
+
     dernierDessin = 0;
   }
+  static bool ralenti = false;
+  if (veille != ralenti) { ralenti = veille; materielEconomie(veille); }
   if (allume) {
     // toujours allumé : 20 % de luminosité (10 % était trop faible, essai du 21/12), une image par minute
-    if (veille && aodEffectif()) ecranLuminosite(20); else appliquerLuminosite();
+
     time_t s = time(nullptr);
     bool anim = animationEnCours(t);
     bool aRedessiner = anim ? (t - dernierDessin >= 40)                       // ~25 images/s pendant 4 s
                             : (veille ? (s / 60 != derniereSeconde / 60) : (s != derniereSeconde)) || !dernierDessin;
     if (aRedessiner) {
+      if (veille) ecranLuminosite(20); else appliquerLuminosite();
       dessinerEcran(t);
       dessinEnvoyer();
       dernierDessin = t ? t : 1; derniereSeconde = s;

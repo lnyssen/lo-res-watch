@@ -115,6 +115,27 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 .bandeau.on{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bandeau .btn{min-height:36px}
 @media(max-width:899px){aside{order:-1}nav button{flex:none}nav small,nav .sep{display:none}.montre{width:min(200px,60%)}.contenu{padding:20px 16px 28px}.ligne{flex-wrap:wrap}.ligne input[type=range]{width:150px}}
+.ligne:has(.accents){flex-direction:column;align-items:flex-start;gap:10px;padding-block:16px}
+.ligne>.accents{max-width:100%}
+.liste+h2{margin-top:28px}
+@media(max-width:500px){#applis .ligne>div:not(.lib){gap:8px!important;flex-wrap:wrap;max-width:100%}}
+#ordre .lib{flex:1}
+#ordre .ligne{gap:8px}
+.deplacer{width:40px;height:40px;background:#111;border:1px solid #555;color:white;font-size:20px;cursor:pointer}
+.deplacer:disabled{opacity:.3;cursor:default}
+#sobre{height:auto;white-space:normal;padding:12px}
+.sous,.ligne .lib small,.envoi{color:#bbb}
+button:focus-visible{outline:2px solid white;outline-offset:3px}
+@media(max-width:899px){
+aside{padding:12px 16px;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+aside .montre{width:80px;grid-column:1;grid-row:2}
+aside .infos{grid-column:2;grid-row:2}
+aside .etat,aside .envoi{grid-column:1/-1}
+aside .btn{min-width:0;height:auto;white-space:normal;padding:10px 4px}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px;padding:8px}
+nav button{padding:0 6px;justify-content:center;min-height:42px}
+.ligne .lib small{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -123,11 +144,11 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
   <div class="corps">
     <nav id="nav" aria-label="Rubriques">
       <button data-s="cadran" aria-current="true">Cadran <small id="navCad">SIGNAL</small></button>
+      <button data-s="ecrans">Écrans</button>
       <button data-s="reglages">Réglages</button>
       <button data-s="reveil">Réveil <small id="navRev">07:30</small></button>
       <button data-s="notifs">Notifications</button>
       <button data-s="batterie">Batterie</button>
-      <button data-s="tram">Tram <small id="navTram">—</small></button>
       <button data-s="agenda">Agenda</button>
       <div class="sep"></div>
       <button data-s="wifi">Wi-Fi et météo</button>
@@ -146,17 +167,20 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
           <div class="ligne"><div class="lib">Météo sur le cadran<small>Température et pluie dans l’heure</small></div><button class="inter" role="switch" data-r="meteoCadran"></button></div>
           <div class="ligne"><div class="lib">Nombre de notifications<small>En bas du cadran</small></div><button class="inter" role="switch" data-r="notifCadran"></button></div>
         </div>
+      </section>
+      <section id="s-ecrans">
         <h2>Écrans de la montre</h2>
-        <p class="sous">Choisis les écrans accessibles par glissement. Masquer un écran conserve tes réglages, tes alarmes et tes alertes. Masquer le tram suspend aussi les recherches STIB.</p>
+        <p class="sous">Utilise les flèches pour changer l’ordre après le cadran. Les réglages restent en dernier. Les notifications s’ouvrent en glissant vers le bas. Masquer un écran conserve tes réglages, tes alarmes et tes alertes.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Notifications</div><button class="inter" role="switch" aria-label="Afficher l’écran Notifications" data-ecran="1"></button></div>
+          <div id="ordre">
           <div class="ligne"><div class="lib">Météo</div><button class="inter" role="switch" aria-label="Afficher l’écran Météo" data-ecran="2"></button></div>
-          <div class="ligne"><div class="lib">Tram</div><button class="inter" role="switch" aria-label="Afficher l’écran Tram" data-r="tramActif"></button></div>
           <div class="ligne"><div class="lib">Agenda</div><button class="inter" role="switch" aria-label="Afficher l’écran Agenda" data-ecran="4"></button></div>
           <div class="ligne"><div class="lib">Minuteur</div><button class="inter" role="switch" aria-label="Afficher l’écran Minuteur" data-ecran="5"></button></div>
           <div class="ligne"><div class="lib">Musique</div><button class="inter" role="switch" aria-label="Afficher l’écran Musique" data-ecran="6"></button></div>
           <div class="ligne"><div class="lib">Chronomètre</div><button class="inter" role="switch" aria-label="Afficher l’écran Chronomètre" data-ecran="7"></button></div>
           <div class="ligne"><div class="lib">Réveil</div><button class="inter" role="switch" aria-label="Afficher l’écran Réveil" data-ecran="8"></button></div>
+          </div>
         </div>
       </section>
 
@@ -198,7 +222,10 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-batterie">
         <h2>Batterie</h2>
-        <p class="sous">Le rappel du soir prévient si la montre ne tiendra pas la nuit.</p>
+        <p class="sous">Le Wi-Fi se coupe après chaque synchronisation. Les notifications de l’iPhone passent par Bluetooth.</p>
+        <p id="conso" class="sous"></p>
+        <button id="sobre" class="btn">Éteindre après 5 s et couper le mode toujours allumé</button>
+        <p class="sous" style="margin-top:12px">Ces réglages conservent les alarmes et les notifications.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Autonomie<small id="autoDetail">Mesurée quand la montre est connectée</small></div><span class="val" id="autoVal">—</span></div>
           <div class="ligne"><div class="lib">Rappel de recharge</div><button class="inter" role="switch" data-r="rappel"></button></div>
@@ -207,26 +234,10 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         </div>
       </section>
 
-      <section id="s-tram">
-        <h2>Tram</h2>
-        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. Pendant les heures choisies, la montre consulte la STIB par Wi-Fi à l’ouverture de l’écran Tram puis chaque minute tant qu’il reste ouvert. En dehors de ces heures, touche l’écran Tram pour consulter les passages.</p>
-        <div class="liste">
-          <div class="ligne"><div class="lib">Afficher le tram</div><button class="inter" role="switch" data-r="tramActif"></button></div>
-          <div class="ligne"><div class="lib">Heures du matin<small>Actualisation automatique quand l’écran Tram est ouvert</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram1De" aria-label="Début, matin"><span class="m">→</span><input type="time" class="champ" id="tram1A" aria-label="Fin, matin"><button class="inter" role="switch" data-r="tram1On" aria-label="Heures du matin"></button></div></div>
-          <div class="ligne"><div class="lib">Heures du soir</div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram2De" aria-label="Début, soir"><span class="m">→</span><input type="time" class="champ" id="tram2A" aria-label="Fin, soir"><button class="inter" role="switch" data-r="tram2On" aria-label="Heures du soir"></button></div></div>
-        </div>
-        <h3 class="sous-titre">Arrêts <span class="m" id="nbArrets"></span></h3>
-        <div class="liste" id="arrets"></div>
-        <div style="margin-top:12px"><button class="btn" id="ajoutArret">Ajouter un arrêt</button></div>
-        <div class="liste" style="margin-top:20px">
-          <div class="ligne"><div class="lib">Clé STIB<small id="tramCleEtat">Gratuite, sur le portail open data</small></div><div class="saisie"><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="Coller la clé" style="width:220px" autocomplete="off"><button class="btn" data-valider="stib">Valider</button></div></div>
-        </div>
-        <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>
-      </section>
 
       <section id="s-agenda">
         <h2>Agenda</h2>
-        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et toutes les 15 minutes, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
+        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et toutes les heures (deux heures en mode économie), le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
         <div class="liste" id="agendas"></div>
         <p class="sous" style="margin-top:14px">Colle le lien puis Valider. Si la montre n’est pas connectée, le lien attend dans ce navigateur et part à la prochaine connexion ; une fois envoyé, il est effacé d’ici et seul le nom reste. Ces liens donnent accès à tes agendas, garde-les pour toi.<br>
         Google : sur ordinateur, paramètres de chaque agenda › « Adresse secrète au format iCal » (<a href="https://support.google.com/calendar/answer/37648" target="_blank" rel="noopener">aide</a>). Pour un agenda partagé par quelqu’un d’autre, l’adresse peut manquer.<br>
@@ -235,7 +246,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-wifi">
         <h2>Wi-Fi et météo</h2>
-        <p class="sous">Le Wi-Fi sert à la météo, à l’agenda et au tram. Jusqu’à 5 réseaux (maison, boulot…) : en automatique, la montre prend le premier de la liste qui est à portée. L’ordre de la liste est donc l’ordre de préférence.</p>
+        <p class="sous">Le Wi-Fi sert à la météo et à l’agenda. Jusqu’à 5 réseaux (maison, boulot…) : en automatique, la montre prend le premier de la liste qui est à portée. L’ordre de la liste est donc l’ordre de préférence.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Réseau utilisé<small id="choixEtat">Change quand tu veux, ici ou sur la montre (Réglages › Réseau Wi-Fi)</small></div><div class="seg" id="choixReseau"></div></div>
         </div>
@@ -249,12 +260,12 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-firmware">
         <h2>Firmware</h2>
-        <p class="sous">Installer ou mettre à jour le programme de la montre, câble USB-C branché sur le Mac. Pas besoin d’Arduino IDE.</p>
+        <p class="sous">Version du programme et journal de connexion.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Version sur la montre</div><span class="val" id="vMontre">—</span></div>
-          <div class="ligne"><div class="lib">Dernière version</div><span class="val">à venir</span></div>
+          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.2.1</span></div>
         </div>
-        <p class="sous" style="margin-top:14px">Ces deux boutons s’activeront avec le premier firmware de la montre.</p>
+        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.2.1 s’installe par USB avec Arduino CLI.</p>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" id="flasher" disabled>Installer par USB</button><button class="btn" id="capture" disabled>Capture de l’écran de la montre</button></div>
         <div class="journal" id="journal" aria-live="polite">En attente.</div>
       </section>

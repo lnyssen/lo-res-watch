@@ -140,7 +140,7 @@ static void amsMaj(const uint8_t *d, size_t n) {
   else if (ent == 2 && attr == 2) strncpy(M.titre, v, sizeof M.titre - 1);
   else if (ent == 2 && attr == 3) M.duree = atof(v);
 }
-void amsCommande(uint8_t c) { if (amsCommandeCar) amsCommandeCar->writeValue(&c, 1, true); }
+void amsCommande(uint8_t c) { S.amsErreur = !amsCommandeCar || !amsCommandeCar->writeValue(&c, 1, true); Serial.printf("AMS commande %d resultat %d\n", c, !S.amsErreur); }
 
 // ---------- liaison avec l’iPhone ----------
 static void iphoneAbonner() {
@@ -152,12 +152,16 @@ static void iphoneAbonner() {
     if (src) src->subscribe(true, [](NimBLERemoteCharacteristic *, uint8_t *d, size_t n, bool) { poster(M_ANCS_SOURCE, 0, d, n); });
   }
   NimBLERemoteService *a = iphone->getService(AMS);
+  Serial.printf("AMS service %d\n", a != nullptr);
   if (a) {
     amsCommandeCar = a->getCharacteristic(AMS_COMMANDE);
+    S.amsPret = amsCommandeCar != nullptr;
     NimBLERemoteCharacteristic *maj = a->getCharacteristic(AMS_MAJ);
     if (maj && maj->subscribe(true, [](NimBLERemoteCharacteristic *, uint8_t *d, size_t n, bool) { poster(M_AMS, 0, d, n); })) {
       uint8_t joueur[] = {0, 1}, morceau[] = {2, 0, 2, 3};
-      maj->writeValue(joueur, sizeof joueur, true); maj->writeValue(morceau, sizeof morceau, true);
+      bool j = maj->writeValue(joueur, sizeof joueur, true);
+      bool m = maj->writeValue(morceau, sizeof morceau, true);
+      Serial.printf("AMS lecteur %d piste %d\n", j, m);
     }
   }
   // heure de l’iPhone (Current Time Service) : année, mois, jour, h, min, s en heure locale
@@ -187,8 +191,6 @@ static void traiterCommande(const uint8_t *d, size_t n) {
     int n = doc["n"] | 0;
     if (n >= 0 && n < NB_WIFI) { if (!(doc["ssid"] | "")[0] && reseauChoix() == n) secretEcrire("wifich", "-1"); char k[8]; snprintf(k, sizeof k, "wifi%d", n); secretEcrire(k, doc["ssid"] | ""); snprintf(k, sizeof k, "wifim%d", n); secretEcrire(k, doc["mdp"] | ""); reseauRelancer(); }
   }
-  else if (!strcmp(c, "trams")) tramsDepuisJson(doc["l"]);
-  else if (!strcmp(c, "stib-cle")) { secretEcrire("stib", doc["cle"] | ""); reseauTramOublier(); }
   else if (!strcmp(c, "agenda")) {
     int n = doc["n"] | -1;
     if (n >= 0 && n < 8) { char k[8]; snprintf(k, sizeof k, "ical%d", n); secretEcrire(k, doc["url"] | ""); snprintf(k, sizeof k, "icaln%d", n); secretEcrire(k, doc["nom"] | ""); reseauAgendaRelire(); }
@@ -215,7 +217,7 @@ static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après un
 void bleTick() {
   static uint32_t verif = 0;
   if (millis() - verif > 10000 || nuitAvant < 0) {
-    verif = millis(); int n = nuitActive();
+    verif = millis(); int n = nuitActive() || (economie() && !S.macRelie && S.ecran != E_MUSIQUE);
     if (n != nuitAvant) { nuitAvant = n; bleRythme(n); }
   }
   static Msg m;
@@ -236,7 +238,7 @@ void bleTick() {
       }
       case M_AUTH: if (m.handle == iphoneHandle && iphone) iphoneAbonner(); break;
       case M_DECONNEXION:
-        if (m.handle == iphoneHandle) { iphone = nullptr; iphoneHandle = BLE_HS_CONN_HANDLE_NONE; ancsControle = amsCommandeCar = nullptr; S.iphoneRelie = false; S.musique.connue = false; bleEtatChange(); }
+        if (m.handle == iphoneHandle) { iphone = nullptr; iphoneHandle = BLE_HS_CONN_HANDLE_NONE; ancsControle = amsCommandeCar = nullptr; S.amsPret = S.amsErreur = false; S.iphoneRelie = false; S.musique.connue = false; bleEtatChange(); }
         else S.macRelie = false;
         break;
       case M_REGLAGES:

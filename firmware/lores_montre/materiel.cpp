@@ -120,7 +120,7 @@ static void boutonsTick() {
 static void gestesTick(bool allume) {
   if (!imuOk) return;
   static uint32_t dernier = 0, basDepuis = 0, faceDessousDepuis = 0, horsVueDepuis = 0; static bool retourne = false;
-  uint32_t t = millis(); if (t - dernier < 50) return; dernier = t;
+  uint32_t t = millis(); if (t - dernier < (allume ? 50u : 160u)) return; dernier = t;
   float ax, ay, az; if (!imu.getAccelerometer(ax, ay, az)) return;
   az *= IMU_SIGNE_Z;
   if (fabsf(az) < 0.5f) basDepuis = t;                                   // bras le long du corps : écran vertical
@@ -137,7 +137,14 @@ static void gestesTick(bool allume) {
 static void batterieTick() {
   static uint32_t dernier = 0; if (!pmuOk || millis() - dernier < 5000) return; dernier = millis();
   int p = pmu.getBatteryPercent(); bool c = pmu.isCharging() || pmu.isVbusIn();
-  if (p < 0) return;
+  if (p < 0 || p > 100) return;
+  static int initial = -1;
+  static uint32_t debut = 0;
+  if (c || initial < 0 || p > initial) {
+    initial = c ? -1 : p; debut = millis(); S.autonomieMin = -1;
+  } else if (millis()-debut >= 3600000 && initial-p >= 3) {
+    S.autonomieMin = int((millis()-debut)/60000.0 * p / (initial-p));
+  }
   if (abs(p - S.batt) >= 1 || c != S.charge) { S.batt = p; S.charge = c; bleEtatChange(); }
 }
 

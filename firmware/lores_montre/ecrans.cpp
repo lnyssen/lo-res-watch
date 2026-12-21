@@ -23,7 +23,7 @@ Etat S;
 static uint32_t tGele = 0;   // temps de l’animation, figé 4 s après le dernier geste
 
 static const char *JOURS[] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
-static const char *NOMS_ECRANS[] = {"CADRAN", "NOTIFS", "MÉTÉO", "TRAM", "AGENDA", "MINUTEUR", "MUSIQUE", "CHRONO", "RÉVEIL", "RÉGLAGES"};
+static const char *NOMS_ECRANS[] = {"CADRAN", "NOTIFS", "MÉTÉO", "", "AGENDA", "MINUTEUR", "MUSIQUE", "CHRONO", "RÉVEIL", "RÉGLAGES"};
 
 // ---------- règles communes ----------
 bool battFaible() { return S.batt <= 20; }
@@ -33,12 +33,6 @@ static int minuteDuJour() { time_t q = time(nullptr); struct tm d; localtime_r(&
 // Heures de nuit : écran au minimum, pas de toujours allumé ni de poignet levé, notifications en silence,
 // Wi-Fi coupé et Bluetooth au ralenti. Le réveil sonne quand même.
 bool nuitActive() { return S.heureValide && S.r.nuit && dansPlage(minuteDuJour(), S.r.nuitDe, S.r.nuitA); }
-bool tramHeure() {
-  if (!S.heureValide) return false;
-  int m = minuteDuJour();
-  for (int i = 0; i < 2; i++) if (S.r.tramH[i] && dansPlage(m, S.r.tramDe[i], S.r.tramA[i])) return true;
-  return false;
-}
 bool aodEffectif() { return S.r.aod && !economie() && !nuitActive(); }
 bool nddActif(const struct tm &t) {
   if (S.silence) return true;
@@ -458,9 +452,9 @@ static void heureSoleil(const struct tm &d, bool matin, char *b) {
 static void ecranMeteo() {
   barre(E_METEO);
   const Meteo &m = S.meteo;
-  if (!m.valide) { monoTxt(!S.r.wifi ? "WI-FI COUPÉ" : nuitActive() ? "MODE NUIT" : !S.wifiRelie ? "WI-FI NON CONNECTÉ" : m.erreur ? "ÉCHEC MÉTÉO · TOUCHER POUR RÉESSAYER" : "CHARGEMENT…", 36, 100, 14, GRIS); return; }
+  if (!m.valide) { monoTxt(!S.r.wifi ? "WI-FI COUPÉ" : nuitActive() ? "MODE NUIT" : S.wifiEchec ? "WI-FI INDISPONIBLE" : m.erreur ? "ÉCHEC MÉTÉO · TOUCHER POUR RÉESSAYER" : "CHARGEMENT…", 36, 100, 14, GRIS); return; }
   char b[48];
-  snprintf(b, sizeof b, "%s · %s", m.ville, m.exemple ? "DONNÉES D’EXEMPLE" : "OPEN-METEO");
+  snprintf(b, sizeof b, "%s · %s", m.ville, m.exemple ? "DONNÉES D’EXEMPLE" : m.erreur || !S.r.wifi || S.wifiEchec ? "EN MÉMOIRE" : "OPEN-METEO");
   monoTxt(b, 36, 80, 12, m.exemple ? BLANC : GRIS);
   snprintf(b, sizeof b, "%d", m.temp); chiffres(b, 36, 100, 16, BLANC);
   int xt = 36 + largeurChiffres(b, 16) + 12; monoTxt("°C", xt - 4, 122, 30, BLANC);
@@ -492,93 +486,12 @@ static void ecranMeteo() {
   char lev[6], cou[6], sol[16]; heureSoleil(d, true, lev); heureSoleil(d, false, cou); snprintf(sol, sizeof sol, "%s / %s", lev, cou);
   char vent[24]; snprintf(vent, sizeof vent, "%d KM/H %s", m.vent, dirVent(m.dirVent));
   char maj[24]; long age = (long)(time(nullptr) - m.maj) / 60;
-  if (!S.r.wifi) strcpy(maj, "WI-FI COUPÉ"); else if (m.exemple) strcpy(maj, "PAS ENCORE");
+  if (m.exemple) strcpy(maj, "PAS ENCORE");
   else if (age < 1) strcpy(maj, "À L’INSTANT"); else snprintf(maj, sizeof maj, "IL Y A %ld MIN", age);
   const char *rows[4][2] = {{"VENT", vent}, {"PLUIE MAX", pl}, {"SOLEIL", sol}, {"MISE À JOUR", maj}};
   for (int i = 0; i < 4; i++) { int y = 376 + i * 30; ligneH(36, 374, y - 20); monoTxt(rows[i][0], 36, y, 12, GRIS); monoTxt(rows[i][1], 374, y, 14, BLANC, DROITE); }
 }
-// prochains passages encore à venir (minutes), corrigés du temps écoulé depuis la dernière réponse STIB
-static int passages(const Tram &T, int p[3]) {
-  int ecoule = (int)((time(nullptr) - T.maj) / 60), n = 0;
-  for (int i = 0; i < 3; i++) if (T.minutes[i] >= 0 && T.minutes[i] - ecoule >= 0) p[n++] = T.minutes[i] - ecoule;
-  return n;
-}
-static void ecranTramSeul(const ArretTram &A, const Tram &T) {   // un seul arrêt : grand format
-  char b[64];
-  monoTxt(A.arret, 36, 92, 15, BLANC);
-  if (!T.valide) { monoTxt(T.etat, 36, 140, 15, GRIS); return; }
-  int ecoule = (int)((time(nullptr) - T.maj) / 60);
-  int y = 124; ligneH(36, 374, y);
-  cadre(36, y + 18, 56, 40, BLANC); monoTxt(A.ligne, 64, y + 45, 20, BLANC, CENTRE);
-  snprintf(b, sizeof b, "VERS %s", T.destination[0] ? T.destination : A.sens); monoTxt(b, 106, y + 44, 15, BLANC);
-  int p[3], np = passages(T, p);
-  if (!np) { monoTxt("PLUS DE PASSAGE PRÉVU", 36, y + 110, 15, GRIS); return; }
-  snprintf(b, sizeof b, "%d", p[0]); chiffres(b, 36, y + 76, 12, BLANC);
-  monoTxt(p[0] <= 1 ? "À QUAI" : "MIN", 36 + largeurChiffres(b, 12) + 12, y + 136, 15, BLANC);
-  b[0] = 0; for (int i = 1; i < np; i++) { char m[12]; snprintf(m, sizeof m, "%s%d MIN", i > 1 ? " · " : "", p[i]); strncat(b, m, sizeof b - strlen(b) - 1); }
-  monoTxt(np > 1 ? b : "-", 374, y + 136, 15, GRIS, DROITE);
-  // « Pars maintenant » : le premier tram qu’on peut encore attraper à pied
-  ligneH(36, 374, y + 170);
-  int cible = -1; for (int i = 0; i < np; i++) if (p[i] >= A.marche) { cible = p[i]; break; }
-  if (cible < 0) monoTxt("TROP TARD POUR CES PASSAGES", 36, y + 210, 15, GRIS);
-  else if (cible - A.marche <= 1) monoTxt("PARS MAINTENANT", 36, y + 210, 22, accent());
-  else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - A.marche); monoTxt(b, 36, y + 210, 22, BLANC); }
-  snprintf(b, sizeof b, "%d MIN DE MARCHE", A.marche); monoTxt(b, 36, y + 238, 15, GRIS);
-}
-static void ecranTramListe() {   // plusieurs arrêts : une ligne chacun
-  char b[64];
-  const int h = 92, y0 = 64;
-  for (int i = 0; i < S.nbArrets; i++) {
-    const ArretTram &A = S.arrets[i]; const Tram &T = S.trams[i];
-    int y = y0 + i * h;
-    if (i) ligneH(36, 374, y);
-    cadre(36, y + 14, 56, 40, BLANC); monoTxt(A.ligne, 64, y + 41, 20, BLANC, CENTRE);
-    // nom de l’arrêt et sens, coupés pour laisser la place aux minutes
-    char l[1][96];
-    couper(mono(15), A.arret, 170, l, 1); monoTxt(l[0], 106, y + 30, 15, BLANC);
-    snprintf(b, sizeof b, "VERS %s", T.destination[0] ? T.destination : A.sens);
-    couper(mono(15), b, 170, l, 1); monoTxt(l[0], 106, y + 52, 15, GRIS);
-    int p[3], np = T.valide ? passages(T, p) : 0;
-    if (!T.valide || !np) {
-      couper(mono(15), T.valide ? "PLUS DE PASSAGE" : T.etat, 268, l, 1); monoTxt(l[0], 106, y + 78, 15, GRIS);
-      continue;
-    }
-    // prochain passage, en grand à droite
-    if (p[0] <= 1) monoTxt("À QUAI", 374, y + 46, 22, BLANC, DROITE);
-    else { snprintf(b, sizeof b, "%d", p[0]); int w = monoTxt("MIN", 374, y + 46, 15, BLANC, DROITE); monoTxt(b, 374 - w - 8, y + 46, 44, BLANC, DROITE); }
-    // départ conseillé et passages suivants
-    int cible = -1; for (int k = 0; k < np; k++) if (p[k] >= A.marche) { cible = p[k]; break; }
-    if (cible < 0) monoTxt("TROP TARD", 106, y + 78, 15, GRIS);
-    else if (cible - A.marche <= 1) monoTxt("PARS MAINTENANT", 106, y + 78, 15, accent());
-    else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - A.marche); monoTxt(b, 106, y + 78, 15, BLANC); }
-    b[0] = 0; for (int k = 1; k < np; k++) { char m[8]; snprintf(m, sizeof m, "%s%d", k > 1 ? " · " : "", p[k]); strncat(b, m, sizeof b - strlen(b) - 1); }
-    if (np > 1) monoTxt(b, 374, y + 78, 15, GRIS, DROITE);
-  }
-}
-static void ecranTram() {
-  barre(E_TRAM);
-  if (!S.nbArrets) {
-    monoTxt("AUCUN ARRÊT RÉGLÉ", 36, 100, 15, GRIS);
-    monoTxt("AJOUTE TES ARRÊTS DANS L’APPLI,", 36, 140, 15, GRIS);
-    monoTxt("RUBRIQUE TRAM.", 36, 162, 15, GRIS);
-    return;
-  }
-  const char *pause = !S.r.wifi ? "WI-FI COUPÉ" : nuitActive() ? "MODE NUIT" :
-    economie() ? "MODE ÉCONOMIE" : !S.wifiRelie ? "WI-FI NON CONNECTÉ" :
-    !S.heureValide ? "HEURE À SYNCHRONISER" : nullptr;
-  if (pause) { monoTxt(pause, 36, 100, 15, GRIS); return; }
-  if (!tramHeure() && !S.tramManuel) monoTxt("TOUCHER POUR VOIR LES PASSAGES", 36, 140, 13, GRIS);
-  else if (S.nbArrets == 1) ecranTramSeul(S.arrets[0], S.trams[0]); else ecranTramListe();
-  time_t maj = 0; for (int i = 0; i < S.nbArrets; i++) if (S.trams[i].maj > maj) maj = S.trams[i].maj;
-  char b[64];
-  if (!tramHeure() && !S.tramManuel) {
-    char p[48] = "", h[12];
-    for (int i = 0; i < 2; i++) if (S.r.tramH[i]) { snprintf(h, sizeof h, "%s%dH%02d", p[0] ? " · " : "", S.r.tramDe[i] / 60, S.r.tramDe[i] % 60); strncat(p, h, sizeof p - strlen(p) - 1); }
-    snprintf(b, sizeof b, "HORS HEURES TRAM%s%s", p[0] ? " · " : "", p);
-  } else if (maj) snprintf(b, sizeof b, "STIB · IL Y A %d MIN", (int)((time(nullptr) - maj) / 60)); else strcpy(b, "STIB");
-  monoTxt(b, W / 2, 462, 18, GRIS, CENTRE);   // centré et remonté : les coins du bas sont arrondis
-}
-static void ecranAgendaAlertes() {   // sans lien iCal : les alertes du Calendrier de l’iPhone
+static void ecranAgendaAlertes() {
   if (!S.nbAgenda) {
     monoTxt("AUCUN AGENDA RELIÉ", 36, 110, 24, BLANC);
     monoTxt("AJOUTE TES LIENS ICAL", 36, 150, 18, GRIS);
@@ -670,7 +583,7 @@ static void ecranMusique() {
   barre(E_MUSIQUE);
   if (!S.r.iphone) { monoTxt("IPHONE COUPÉ", 36, 100, 15, GRIS); return; }
   const Musique &M = S.musique;
-  if (!M.connue) { monoTxt(S.iphoneRelie ? "RIEN EN LECTURE" : "IPHONE PAS RELIÉ", 36, 100, 15, GRIS); }
+  if (!M.connue || S.amsErreur) { monoTxt(!S.iphoneRelie ? "IPHONE PAS RELIÉ" : S.amsErreur ? "ÉCHEC · RÉESSAYER" : !S.amsPret ? "LECTEUR INDISPONIBLE" : "RIEN EN LECTURE", 36, 100, 15, GRIS); }
   else {
     monoTxt(M.joue ? "EN LECTURE" : "EN PAUSE", 36, 92, 13, M.joue ? BLANC : GRIS);
     char ls[2][96]; int nl = couper(inter(34), M.titre, 338, ls, 2);
@@ -747,7 +660,7 @@ static const char *valeurReg(int id, char *b) {
     case R_ECO: return !strcmp(r.eco, "auto") ? "AUTO 20 %" : !strcmp(r.eco, "oui") ? "OUI" : "NON";
     case R_RAPPEL: if (!r.rappel) return "NON"; snprintf(b, 12, "%d H", r.rappelMin / 60); return b;
     case R_IPHONE: return !r.iphone ? "COUPÉ" : S.iphoneRelie ? "RELIÉ" : "EN ATTENTE";
-    case R_WIFI: return !r.wifi ? "NON" : S.wifiRelie ? "OUI" : "PAS RÉGLÉ";
+    case R_WIFI: return !r.wifi ? "NON" : S.wifiRelie ? "RELIÉ" : S.wifiEchec ? "ÉCHEC" : "AUTO";
     case R_RESEAU: { int c = reseauChoix(); const char *nom = c < 0 ? (reseauActuel() >= 0 ? reseauNom(reseauActuel()) : "") : reseauNom(c);
       if (c < 0 && !nom[0]) return "AUTO";
       static char rb[24]; snprintf(rb, sizeof rb, c < 0 ? "AUTO · %.11s" : "%.16s", nom);
@@ -763,7 +676,8 @@ static void ecranReglages() {
     int y = Y_REG0 + i * H_REG, yc = y + H_REG / 2; char b[16]; const char *v = valeurReg(id, b);
     bool on = strcmp(v, "NON") && strcmp(v, "COUPÉ");
     interTxt(NOMS_REG[id], 36, yc + 8, 22, BLANC);
-    if (id == R_ECO && economie()) monoTxt("ACTIF EN CE MOMENT", 36, yc + 30, 12, battFaible() ? ROUGE : BLANC);
+    if (id == R_ECO && S.autonomieMin >= 0) { char duree[32]; snprintf(duree,sizeof duree,"ENV. %d H %02d", S.autonomieMin/60,S.autonomieMin%60); monoTxt(duree,36,yc+30,12,GRIS); }
+    else if (id == R_ECO && economie()) monoTxt("ACTIF EN CE MOMENT", 36, yc + 30, 12, battFaible() ? ROUGE : BLANC);
     if (id == R_AOD && r.aod && !aodEffectif()) monoTxt("SUSPENDU (ÉCONOMIE)", 36, yc + 30, 12, ROUGE);
     if (id == R_LEVER) monoTxt(r.lever ? "SINON : TOUCHER L’ÉCRAN" : "TOUCHER L’ÉCRAN POUR ALLUMER", 36, yc + 30, 12, GRIS);
     if (id == R_NDD) { char l[32]; snprintf(l, sizeof l, "DE %02d:%02d À %02d:%02d", r.nddDe / 60, r.nddDe % 60, r.nddA / 60, r.nddA % 60); monoTxt(l, 36, yc + 30, 12, GRIS); }
@@ -824,7 +738,6 @@ void dessinerEcran(uint32_t t) {
       case E_CADRAN: cadran(t, tGele); break;
       case E_NOTIFS: ecranNotifs(); break;
       case E_METEO: ecranMeteo(); break;
-      case E_TRAM: ecranTram(); break;
       case E_AGENDA: ecranAgenda(); break;
       case E_MINUTEUR: ecranMinuteur(); break;
       case E_MUSIQUE: ecranMusique(); break;
@@ -850,21 +763,21 @@ void lireToutesNotifs() { for (int i = 0; i < S.nbNotifs; i++) S.notifs[i].lu = 
 // écran voisin dans le cycle (boutons, glissés gauche / droite) : les notifications n’en font plus partie,
 // on y va en glissant vers le bas depuis le cadran, comme sur l’iPhone (demandé le 21/12)
 static bool masque(int i) {
-  if (i == E_TRAM) return !S.r.tramActif;
+  if (i == E_RESERVE) return true;
   return i != E_CADRAN && i != E_REGLAGES && (S.r.masques & (1u << i));
 }
 static int voisin(int de, int sens) {
-  int i = de;
-  do i = (i + sens + NB_ECRANS) % NB_ECRANS; while (i == E_NOTIFS || masque(i));
-  return i;
+  int cycle[9] = {E_CADRAN}, n=1, pos=0;
+  for (char c : S.r.ordre) if (c >= '2' && c <= '8' && !masque(c-'0')) cycle[n++]=c-'0';
+  cycle[n++]=E_REGLAGES;
+  for(int k=0;k<n;k++) if(cycle[k]==de) pos=k;
+  return cycle[(pos+sens+n)%n];
 }
 void aller(int i) {
   i = (i + NB_ECRANS) % NB_ECRANS;
   if (masque(i)) return;
-  S.tramManuel = false;
   S.ecran = (Ecran)i;
   if (S.ecran == E_NOTIFS) lireToutesNotifs();
-  if (S.ecran == E_TRAM) S.tramVoulu = true;   // horaires demandés à l’ouverture de l’écran
   contact();
 }
 void ecranSuivant() { if (enVeille(millisMontre())) { contact(); return; } aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1)); }
@@ -922,11 +835,15 @@ void toucher(int x, int y, int dx, int dy) {
   }
   if (S.reveil.sonne) { S.reveil.sonne = false; contact(); return; }
   if (S.banniere >= 0 && y < 120) { S.banniere = -1; aller(E_NOTIFS); return; }
-  if (enVeille(t)) { contact(); return; }   // toucher pour allumer
+  if (enVeille(t) && !(S.ecran == E_REGLAGES && (y >= 442 || abs(dy) >= 30))) { contact(); return; }   // toucher pour allumer
   switch (S.ecran) {
     case E_REGLAGES:
+      if (y >= Y_REG0 + PAR_PAGE * H_REG || (abs(dy) >= 30 && abs(dy) > abs(dx))) {
+        const int pages = (NB_REG + PAR_PAGE - 1) / PAR_PAGE;
+        S.pageReglages = (S.pageReglages + (dy >= 30 ? pages - 1 : 1)) % pages;
+        contact(); return;
+      }
       if (y < Y_REG0) break;
-      if (y >= Y_REG0 + PAR_PAGE * H_REG || abs(dy) > 40) { S.pageReglages = (S.pageReglages + 1) % ((NB_REG + PAR_PAGE - 1) / PAR_PAGE); contact(); return; }
       { int id = S.pageReglages * PAR_PAGE + (y - Y_REG0) / H_REG; if (id < NB_REG) toucherReglage(id); }
       return;
     case E_MUSIQUE:
@@ -961,12 +878,6 @@ void toucher(int x, int y, int dx, int dy) {
           else { if (!M.reste) M.reste = M.duree; M.finMs = t + M.reste * 1000; M.marche = true; }
         }
         return;
-      }
-      break;
-    case E_TRAM:
-      if (S.nbArrets && S.heureValide && S.wifiRelie && !economie() && !nuitActive()) {
-        S.tramVoulu = true;
-        S.tramManuel = true;
       }
       break;
     case E_METEO: meteoDemander(); break;
