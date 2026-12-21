@@ -34,7 +34,7 @@ const DEFAUT = {
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  tramActif:true, trams:[], tram1On:true, tram1De:'07:00', tram1A:'09:30', tram2On:true, tram2De:'17:00', tram2A:'19:30',
+  m:0, tramActif:true, trams:[], tram1On:true, tram1De:'07:00', tram1A:'09:30', tram2On:true, tram2De:'17:00', tram2A:'19:30',
   ville:'Bruxelles', freqMeteo:'30',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
@@ -61,6 +61,9 @@ const reglagesMontre = () => {
   COURTS.forEach(k=>delete r[k]);
   r.nuit = R.nuitOn ? R.nuitDe+'-'+R.nuitA : '';
   r.tramH = [R.tram1On ? R.tram1De+'-'+R.tram1A : '', R.tram2On ? R.tram2De+'-'+R.tram2A : ''];
+  if(enc.encode(JSON.stringify(r)).length > 512){
+    for(const k of Object.keys(r)) if(typeof r[k]==='boolean') r[k]=Number(r[k]);
+  }
   return r;
 };
 function depuisMontre(j){   // réglages renvoyés par la montre → forme de l’appli
@@ -187,6 +190,7 @@ $('cadrans').addEventListener('click',e=>{const b=e.target.closest('.cad'); if(!
 $('jours').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.jours[b.dataset.i]=R.jours[b.dataset.i]?0:1; sauver('Réveil')});
 document.addEventListener('click',e=>{
   const s=e.target.closest('.inter'); if(!s) return;
+  if(s.dataset.ecran){ R.m ^= 1 << Number(s.dataset.ecran); sauver('Écrans'); return }
   if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir){ a.bip=0; a.ecran=0 } sauver('Filtre de notifications','applis')}
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
@@ -435,6 +439,7 @@ function majTout(){
   document.querySelectorAll('#accents button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.accent));
   $('pastillePerso').style.background=R.accentPerso; $('accentV').textContent=R.accentPerso.toUpperCase();
   if(document.activeElement!==$('accentPerso')) $('accentPerso').value=R.accentPerso;
+  document.querySelectorAll('.inter[data-ecran]').forEach(s=>s.setAttribute('aria-checked', !(R.m & (1 << Number(s.dataset.ecran)))));
   document.querySelectorAll('.inter[data-r]').forEach(s=>s.setAttribute('aria-checked', !!R[s.dataset.r]));
   document.querySelectorAll('.inter[data-app]').forEach(s=>s.setAttribute('aria-checked', !!R.applis[s.dataset.app][s.dataset.k]));
   document.querySelectorAll('.seg[data-seg]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));

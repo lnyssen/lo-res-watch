@@ -146,6 +146,18 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
           <div class="ligne"><div class="lib">Météo sur le cadran<small>Température et pluie dans l’heure</small></div><button class="inter" role="switch" data-r="meteoCadran"></button></div>
           <div class="ligne"><div class="lib">Nombre de notifications<small>En bas du cadran</small></div><button class="inter" role="switch" data-r="notifCadran"></button></div>
         </div>
+        <h2>Écrans de la montre</h2>
+        <p class="sous">Choisis les écrans accessibles par glissement. Masquer un écran conserve tes réglages, tes alarmes et tes alertes. Masquer le tram suspend aussi les recherches STIB.</p>
+        <div class="liste">
+          <div class="ligne"><div class="lib">Notifications</div><button class="inter" role="switch" aria-label="Afficher l’écran Notifications" data-ecran="1"></button></div>
+          <div class="ligne"><div class="lib">Météo</div><button class="inter" role="switch" aria-label="Afficher l’écran Météo" data-ecran="2"></button></div>
+          <div class="ligne"><div class="lib">Tram</div><button class="inter" role="switch" aria-label="Afficher l’écran Tram" data-r="tramActif"></button></div>
+          <div class="ligne"><div class="lib">Agenda</div><button class="inter" role="switch" aria-label="Afficher l’écran Agenda" data-ecran="4"></button></div>
+          <div class="ligne"><div class="lib">Minuteur</div><button class="inter" role="switch" aria-label="Afficher l’écran Minuteur" data-ecran="5"></button></div>
+          <div class="ligne"><div class="lib">Musique</div><button class="inter" role="switch" aria-label="Afficher l’écran Musique" data-ecran="6"></button></div>
+          <div class="ligne"><div class="lib">Chronomètre</div><button class="inter" role="switch" aria-label="Afficher l’écran Chronomètre" data-ecran="7"></button></div>
+          <div class="ligne"><div class="lib">Réveil</div><button class="inter" role="switch" aria-label="Afficher l’écran Réveil" data-ecran="8"></button></div>
+        </div>
       </section>
 
       <section id="s-reglages">
@@ -197,10 +209,10 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 
       <section id="s-tram">
         <h2>Tram</h2>
-        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. La montre les demande elle-même à la STIB par le Wi-Fi, seulement écran Tram ouvert et aux heures choisies ci-dessous, puis toutes les minutes tant que l’écran reste ouvert.</p>
+        <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. Pendant les heures choisies, la montre consulte la STIB par Wi-Fi à l’ouverture de l’écran Tram puis chaque minute tant qu’il reste ouvert. En dehors de ces heures, touche l’écran Tram pour consulter les passages.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Afficher le tram</div><button class="inter" role="switch" data-r="tramActif"></button></div>
-          <div class="ligne"><div class="lib">Heures du matin<small>La montre ne demande les horaires que quand tu ouvres l’écran Tram, et seulement pendant ces heures</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram1De" aria-label="Début, matin"><span class="m">→</span><input type="time" class="champ" id="tram1A" aria-label="Fin, matin"><button class="inter" role="switch" data-r="tram1On" aria-label="Heures du matin"></button></div></div>
+          <div class="ligne"><div class="lib">Heures du matin<small>Actualisation automatique quand l’écran Tram est ouvert</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram1De" aria-label="Début, matin"><span class="m">→</span><input type="time" class="champ" id="tram1A" aria-label="Fin, matin"><button class="inter" role="switch" data-r="tram1On" aria-label="Heures du matin"></button></div></div>
           <div class="ligne"><div class="lib">Heures du soir</div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="tram2De" aria-label="Début, soir"><span class="m">→</span><input type="time" class="champ" id="tram2A" aria-label="Fin, soir"><button class="inter" role="switch" data-r="tram2On" aria-label="Heures du soir"></button></div></div>
         </div>
         <h3 class="sous-titre">Arrêts <span class="m" id="nbArrets"></span></h3>

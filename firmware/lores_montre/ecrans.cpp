@@ -458,7 +458,7 @@ static void heureSoleil(const struct tm &d, bool matin, char *b) {
 static void ecranMeteo() {
   barre(E_METEO);
   const Meteo &m = S.meteo;
-  if (!m.valide) { monoTxt(S.r.wifi ? "CHARGEMENT…" : "WI-FI COUPÉ", 36, 100, 14, GRIS); return; }
+  if (!m.valide) { monoTxt(!S.r.wifi ? "WI-FI COUPÉ" : nuitActive() ? "MODE NUIT" : !S.wifiRelie ? "WI-FI NON CONNECTÉ" : m.erreur ? "ÉCHEC MÉTÉO · TOUCHER POUR RÉESSAYER" : "CHARGEMENT…", 36, 100, 14, GRIS); return; }
   char b[48];
   snprintf(b, sizeof b, "%s · %s", m.ville, m.exemple ? "DONNÉES D’EXEMPLE" : "OPEN-METEO");
   monoTxt(b, 36, 80, 12, m.exemple ? BLANC : GRIS);
@@ -563,10 +563,15 @@ static void ecranTram() {
     monoTxt("RUBRIQUE TRAM.", 36, 162, 15, GRIS);
     return;
   }
-  if (S.nbArrets == 1) ecranTramSeul(S.arrets[0], S.trams[0]); else ecranTramListe();
+  const char *pause = !S.r.wifi ? "WI-FI COUPÉ" : nuitActive() ? "MODE NUIT" :
+    economie() ? "MODE ÉCONOMIE" : !S.wifiRelie ? "WI-FI NON CONNECTÉ" :
+    !S.heureValide ? "HEURE À SYNCHRONISER" : nullptr;
+  if (pause) { monoTxt(pause, 36, 100, 15, GRIS); return; }
+  if (!tramHeure() && !S.tramManuel) monoTxt("TOUCHER POUR VOIR LES PASSAGES", 36, 140, 13, GRIS);
+  else if (S.nbArrets == 1) ecranTramSeul(S.arrets[0], S.trams[0]); else ecranTramListe();
   time_t maj = 0; for (int i = 0; i < S.nbArrets; i++) if (S.trams[i].maj > maj) maj = S.trams[i].maj;
   char b[64];
-  if (!tramHeure()) {   // tram à la demande : hors des plages choisies, rien n’est demandé à la STIB
+  if (!tramHeure() && !S.tramManuel) {
     char p[48] = "", h[12];
     for (int i = 0; i < 2; i++) if (S.r.tramH[i]) { snprintf(h, sizeof h, "%s%dH%02d", p[0] ? " · " : "", S.r.tramDe[i] / 60, S.r.tramDe[i] % 60); strncat(p, h, sizeof p - strlen(p) - 1); }
     snprintf(b, sizeof b, "HORS HEURES TRAM%s%s", p[0] ? " · " : "", p);
@@ -844,13 +849,19 @@ void contact() { S.dernierContact = millisMontre(); S.poignetBaisse = false; rel
 void lireToutesNotifs() { for (int i = 0; i < S.nbNotifs; i++) S.notifs[i].lu = true; }
 // écran voisin dans le cycle (boutons, glissés gauche / droite) : les notifications n’en font plus partie,
 // on y va en glissant vers le bas depuis le cadran, comme sur l’iPhone (demandé le 21/12)
+static bool masque(int i) {
+  if (i == E_TRAM) return !S.r.tramActif;
+  return i != E_CADRAN && i != E_REGLAGES && (S.r.masques & (1u << i));
+}
 static int voisin(int de, int sens) {
   int i = de;
-  do i = (i + sens + NB_ECRANS) % NB_ECRANS; while (i == E_NOTIFS);
+  do i = (i + sens + NB_ECRANS) % NB_ECRANS; while (i == E_NOTIFS || masque(i));
   return i;
 }
 void aller(int i) {
   i = (i + NB_ECRANS) % NB_ECRANS;
+  if (masque(i)) return;
+  S.tramManuel = false;
   S.ecran = (Ecran)i;
   if (S.ecran == E_NOTIFS) lireToutesNotifs();
   if (S.ecran == E_TRAM) S.tramVoulu = true;   // horaires demandés à l’ouverture de l’écran
@@ -952,6 +963,12 @@ void toucher(int x, int y, int dx, int dy) {
         return;
       }
       break;
+    case E_TRAM:
+      if (S.nbArrets && S.heureValide && S.wifiRelie && !economie() && !nuitActive()) {
+        S.tramVoulu = true;
+        S.tramManuel = true;
+      }
+      break;
     case E_METEO: meteoDemander(); break;
     default: break;
   }
@@ -978,6 +995,7 @@ void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
   else if (S.r.vib) vibrer(90);
 }
 void vie() {
+  if (masque(S.ecran)) aller(E_CADRAN);
   uint32_t t = millisMontre();
   // minuteur
   Minuteur &M = S.minuteur;

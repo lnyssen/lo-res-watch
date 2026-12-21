@@ -83,7 +83,8 @@ void meteoDemander() { meteoVoulue = true; }
 // GET en HTTPS. Les certificats ne sont pas vérifiés pour l’instant (voir README, « À faire »).
 static bool lireJson(const String &url, JsonDocument &doc, const char *cle = nullptr, JsonDocument *filtre = nullptr) {
   NetworkClientSecure client; client.setInsecure();
-  HTTPClient http; http.setTimeout(10000);
+  HTTPClient http; http.useHTTP10(true); // getStream ne décode pas les réponses chunked
+  http.setTimeout(10000);
   if (!http.begin(client, url)) return false;
   if (cle) http.addHeader(STIB_ENTETE, cle);
   int code = http.GET();
@@ -91,6 +92,7 @@ static bool lireJson(const String &url, JsonDocument &doc, const char *cle = nul
   if (code == 200) {
     DeserializationError e = filtre ? deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filtre)) : deserializeJson(doc, http.getStream());
     ok = !e;
+    if (e) Serial.printf("Erreur JSON : %s\n", e.c_str());
   }
   Serial.printf("GET %s -> %d\n", url.substring(0, 80).c_str(), code);
   http.end();
@@ -132,8 +134,11 @@ static void chargerMeteo() {
            "&hourly=temperature_2m,precipitation&daily=temperature_2m_max,temperature_2m_min"
            "&forecast_hours=12&forecast_days=1&timezone=Europe%%2FBrussels", lat, lon);
   JsonDocument doc;
-  if (!lireJson(url, doc)) return;
+  if (!lireJson(url, doc) || doc["current"]["temperature_2m"].isNull()) {
+    S.meteo.erreur = true; return;
+  }
   Meteo m = S.meteo;
+  m.erreur = false;
   JsonVariantConst c = doc["current"];
   m.temp = lroundf(c["temperature_2m"].as<float>()); m.ressenti = lroundf(c["apparent_temperature"].as<float>());
   m.code = c["weather_code"]; m.vent = lroundf(c["wind_speed_10m"].as<float>()); m.dirVent = c["wind_direction_10m"];
@@ -284,8 +289,8 @@ static void tache(void *) {
       if (tramAChercher) { essaiArrets = millis(); tramAChercher = false; for (int i = 0; i < NB_TRAMS; i++) arretCherche[i] = false; dernierTram = 0; }
       // Tram à la demande : seulement écran Tram ouvert, et seulement aux heures choisies dans l’appli
       bool ouvert = S.ecran == E_TRAM && !enVeille(millis());
-      if (ouvert && tramHeure()) {
-        for (int i = 0; i < S.nbArrets; i++) if (!arretCherche[i]) chercherArret(i, cle);
+      if (ouvert && (tramHeure() || (S.tramManuel && S.tramVoulu))) {
+        for (int i = 0; i < S.nbArrets; i++) if (!arretCherche[i] || (S.tramManuel && S.tramVoulu && !pointStib[i][0])) chercherArret(i, cle);
         if (S.tramVoulu || !dernierTram || millis() - dernierTram > 60000) {
           S.tramVoulu = false;
           for (int i = 0; i < S.nbArrets; i++) if (pointStib[i][0]) chargerTram(i, cle);

@@ -40,6 +40,7 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["rappel"].isNull()) r.rappel = doc["rappel"];
   r.rappelMin = lireHeure(doc["rappelH"], r.rappelMin);
   if (!doc["seuil"].isNull()) r.seuil = constrain((int)doc["seuil"], 5, 80);
+  if (doc["m"].is<uint16_t>()) r.masques = doc["m"].as<uint16_t>() & 0x1f6;
   if (!doc["tramActif"].isNull()) r.tramActif = doc["tramActif"];
   // ancienne appli (un seul arrêt) : on le reprend comme premier arrêt
   if (!S.nbArrets && doc["tramArret"].is<const char *>() && doc["tramLigne"].is<const char *>() && ((const char *)doc["tramArret"])[0]) {
@@ -71,6 +72,7 @@ size_t reglagesVersJson(char *out, size_t max) {
   JsonArray j = doc["jours"].to<JsonArray>(); for (int i = 0; i < 7; i++) j.add(r.jours[i]);
   doc["repousser"] = r.repousser; doc["rappel"] = r.rappel;
   ecrireHeure(b, r.rappelMin); doc["rappelH"] = String(b); doc["seuil"] = r.seuil;
+  doc["m"] = r.masques;
   doc["tramActif"] = r.tramActif;
   { char p[12];
     if (r.nuit) { ecrireHeure(p, r.nuitDe); p[5] = '-'; ecrireHeure(p + 6, r.nuitA); doc["nuit"] = String(p); } else doc["nuit"] = "";
@@ -78,6 +80,9 @@ size_t reglagesVersJson(char *out, size_t max) {
     for (int i = 0; i < 2; i++) { if (r.tramH[i]) { ecrireHeure(p, r.tramDe[i]); p[5] = '-'; ecrireHeure(p + 6, r.tramA[i]); th.add(String(p)); } else th.add(""); } }
   doc["lumAuto"] = r.lumAuto;
   doc["iphone"] = r.iphone; doc["wifi"] = r.wifi;
+  if (measureJson(doc) > 512) {
+    for (JsonPair kv : doc.as<JsonObject>()) if (kv.value().is<bool>()) kv.value().set(kv.value().as<bool>() ? 1 : 0);
+  }
   return serializeJson(doc, out, max);
 }
 

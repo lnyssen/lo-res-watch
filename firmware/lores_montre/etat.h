@@ -18,6 +18,7 @@ struct Reglages {
   char eco[5] = "auto";                // auto | oui | non
   bool reveilActif = true; uint16_t revMin = 7 * 60 + 30; uint8_t jours[7] = {1, 1, 1, 1, 1, 0, 0}; bool repousser = true;
   bool rappel = true; uint16_t rappelMin = 21 * 60; uint8_t seuil = 30;
+  uint16_t masques = 0; // un bit par écran facultatif
   bool tramActif = true;               // les arrêts eux-mêmes : S.arrets (commande « trams »)
   // économie de batterie
   bool nuit = true; uint16_t nuitDe = 23 * 60, nuitA = 7 * 60;   // heures de nuit : réveil seul actif
@@ -41,6 +42,7 @@ struct Notif {
 };
 
 struct Meteo {
+  bool erreur = false;
   bool valide = false;
   bool exemple = true;
   int temp = 7, ressenti = 4, code = 61, vent = 18, dirVent = 225, tmax = 7, tmin = 3;
@@ -103,6 +105,7 @@ struct Etat {
   bool poignetBaisse = false;
   int banniere = -1; uint32_t banniereT = 0;  // index de la notif affichée en haut
   int rappelJour = -1;
+  volatile bool tramManuel = false;
   volatile bool tramVoulu = false;      // écran Tram ouvert : horaires à demander tout de suite
 };
 

@@ -29,7 +29,7 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
 - Le JSON des réglages doit rester sous 512 octets (taille maximale d’une caractéristique BLE) : d’où l’écriture courte des heures.
 - `nuit` : heures de nuit `"HH:MM-HH:MM"`, `""` = désactivé. Écran au minimum (5 s, 20 %), ni poignet levé ni toujours allumé, notifications en silence, Wi-Fi coupé, Bluetooth au ralenti ; le réveil sonne.
-- `tramH` : deux plages `"HH:MM-HH:MM"` (`""` = plage désactivée). Les horaires STIB ne sont demandés que l’écran Tram ouvert, dans une de ces plages.
+- `tramH` : deux plages `"HH:MM-HH:MM"` (`""` = plage désactivée). Les horaires STIB sont demandés automatiquement quand l’écran Tram est ouvert dans une plage choisie. Un toucher sur cet écran permet une demande ponctuelle hors plage.
 - `lumAuto` : pas de capteur de lumière sur la carte ; après le coucher du soleil (Bruxelles), luminosité au tiers de `lum` (10 % au moins).
 - `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
 - `jours` : lundi → dimanche, 1 = le réveil sonne
@@ -58,3 +58,7 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 {"msg":{"voir":1,"ecran":1,"bip":1},"cal":{"voir":1,"ecran":1,"bip":1},"mail":{"voir":1,"ecran":0,"bip":0}}
 ```
 Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifiant ANCS (par exemple `com.apple.MobileSMS` → `msg`). `voir` = gardée dans la liste ; `ecran` = allume l’écran (bandeau) ; `bip` = bipe. Clé absente : afficher et allumer, sans bip.
+
+## Écrans visibles
+
+Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Les valeurs à additionner sont 2 (notifications), 4 (météo), 16 (agenda), 32 (minuteur), 64 (musique), 128 (chronomètre) et 256 (réveil). Le tram utilise toujours `tramActif`. Le cadran et les réglages restent accessibles. Si le message dépasse 512 octets, les booléens sont transmis en 0 ou 1.

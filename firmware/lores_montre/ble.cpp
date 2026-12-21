@@ -223,9 +223,11 @@ void bleTick() {
     switch (m.type) {
       case M_CONNEXION: {
         // l’iPhone se reconnaît à son service ANCS ; le Mac (appli web) n’en a pas
+        // NimBLEServer réutilise un seul client et efface ses services à chaque getClient.
+        if (iphone && m.handle != iphoneHandle) { S.macRelie = true; nuitAvant = -1; break; }
         NimBLEConnInfo info = serveur->getPeerInfoByHandle(m.handle);
         NimBLEClient *cl = serveur->getClient(info);
-        if (cl && cl->getService(ANCS)) {
+        if (cl && (cl->getService(ANCS) || cl->getService(AMS))) {
           iphone = cl; iphoneHandle = m.handle;
           if (info.isEncrypted()) iphoneAbonner(); else NimBLEDevice::startSecurity(m.handle);
         } else S.macRelie = true;
