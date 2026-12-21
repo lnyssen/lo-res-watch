@@ -554,7 +554,7 @@ static void ecranMinuteur() {
   cadre(36, 344, 104, 92, GRIS); monoTxt("− 1 MIN", 88, 396, 15, off, CENTRE);
   cadre(146, 344, 118, 92, BLANC); monoTxt(M.marche ? "ARRÊT" : (r < M.duree && r > 0) ? "REPRENDRE" : "DÉPART", 205, 396, 15, BLANC, CENTRE);
   cadre(270, 344, 104, 92, GRIS); monoTxt("+ 1 MIN", 322, 396, 15, off, CENTRE);
-  monoTxt(S.r.sons ? "BIP À LA FIN" : "SONS COUPÉS", 36, 470, 13, GRIS);
+  monoTxt(S.r.sons && S.r.vib ? "BIP ET VIBREUR À LA FIN" : S.r.sons ? "BIP À LA FIN" : S.r.vib ? "VIBREUR À LA FIN" : "SONS COUPÉS", 36, 470, 13, GRIS);
   if (!M.marche && r < M.duree) monoTxt("− / + : REMET À ZÉRO", 374, 470, 13, GRIS, DROITE);
 }
 static float posMusique() {
@@ -624,7 +624,7 @@ static void ecranReveil() {
 
 // Réglages sur la montre : 2 pages de 5 lignes
 enum IdReg { R_LUM, R_LUMAUTO, R_CADRAN, R_ACCENT, R_SONS, R_AOD, R_LEVER, R_RETOURNER, R_NDD, R_NUIT, R_ECO, R_RAPPEL, R_IPHONE, R_WIFI, R_RESEAU, NB_REG };
-static const char *NOMS_REG[] = {"Luminosité", "Luminosité auto", "Cadran", "Accent couleur", "Sons", "Toujours allumé", "Lever pour allumer",
+static const char *NOMS_REG[] = {"Luminosité", "Luminosité auto", "Cadran", "Accent couleur", "Sons et vibreur", "Toujours allumé", "Lever pour allumer",
                                  "Retourner = silence", "Ne pas déranger", "Heures de nuit", "Mode économie", "Rappel recharge", "iPhone", "Wi-Fi", "Réseau Wi-Fi"};
 static const int Y_REG0 = 62, H_REG = 76, PAR_PAGE = 5;
 static const char *valeurReg(int id, char *b) {
@@ -634,7 +634,7 @@ static const char *valeurReg(int id, char *b) {
     case R_CADRAN: { static const char *N[][2] = {{"signal", "SIGNAL"}, {"binaire", "BINAIRE"}, {"journee", "JOURNÉE"}, {"lissajous", "LISSAJOUS"}};
       for (auto &n : N) if (!strcmp(n[0], r.cadran)) return n[1]; return "SIGNAL"; }
     case R_ACCENT: return nomAccent();
-    case R_SONS: return r.sons ? "OUI" : "NON";
+    case R_SONS: return r.sons && r.vib ? "BIP + VIBREUR" : r.sons ? "BIP" : r.vib ? "VIBREUR" : "SILENCE";
     case R_AOD: return r.aod ? "OUI" : "NON";
     case R_LEVER: return r.lever ? "OUI" : "NON";
     case R_RETOURNER: return r.retourner ? "OUI" : "NON";
@@ -766,7 +766,9 @@ static void toucherReglage(int id) {
     case R_LUM: r.lum = r.lum >= 100 ? 40 : r.lum >= 70 ? 100 : 70; break;
     case R_CADRAN: { const char *C[] = {"signal", "binaire", "journee", "lissajous"}; int k = 0; for (int i = 0; i < 4; i++) if (!strcmp(C[i], r.cadran)) k = i; strcpy(r.cadran, C[(k + 1) % 4]); break; }
     case R_ACCENT: { int k = 0, n = 7; for (int i = 0; i < n; i++) if (!strcmp(ACCENTS[i].id, r.accent)) k = i; strcpy(r.accent, ACCENTS[(k + 1) % n].id); break; }
-    case R_SONS: r.sons = !r.sons; if (r.sons) sonBip(1320, 70); break;
+    case R_SONS:   // BIP + VIBREUR → BIP → VIBREUR (mode silencieux) → SILENCE
+      if (r.sons && r.vib) r.vib = false; else if (r.sons) { r.sons = false; r.vib = true; } else if (r.vib) r.vib = false; else r.sons = r.vib = true;
+      if (r.sons) sonBip(1320, 70); if (r.vib) vibrer(120); break;
     case R_AOD: r.aod = !r.aod; break;
     case R_LEVER: r.lever = !r.lever; break;
     case R_RETOURNER: r.retourner = !r.retourner; break;
@@ -847,13 +849,13 @@ void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
   struct tm t = maintenant();
   if (nddActif(t) || nuitActive() || !allumer) return;      // listée, sans allumer l’écran ni biper
   S.banniere = 0; S.banniereT = millisMontre(); S.notifImpulsion = millisMontre() + 4000; contact();
-  if (bip && S.r.sons) sonSerie(2, 1320, 60, 50);
+  if (bip) { if (S.r.sons) sonSerie(2, 1320, 60, 50); if (S.r.vib) vibrerSerie(2, 120, 120); }
 }
 void vie() {
   uint32_t t = millisMontre();
   // minuteur
   Minuteur &M = S.minuteur;
-  if (M.marche && resteMinuteur() == 0) { M.marche = false; M.reste = M.duree; if (S.r.sons) { sonBip(1320, 120); sonBip(1760, 180); } contact(); }
+  if (M.marche && resteMinuteur() == 0) { M.marche = false; M.reste = M.duree; if (S.r.sons) { sonBip(1320, 120); sonBip(1760, 180); } if (S.r.vib) vibrerSerie(3, 300, 150); contact(); }
   struct tm d = maintenant();
   if (!S.heureValide) return;
   // réveil : trois bips courts, répétés deux fois (toutes les 20 s) si on ne l’arrête pas
@@ -865,7 +867,7 @@ void vie() {
   if (R.sonne) {
     uint32_t k = (t - R.debutMs) / 20000;
     if (k > 2) R.sonne = false;
-    else if (k >= R.bips) { R.bips = k + 1; if (S.r.sons) sonSerie(3, 1100, 80, 100); contact(); }
+    else if (k >= R.bips) { R.bips = k + 1; if (S.r.sons) sonSerie(3, 1100, 80, 100); if (S.r.vib) vibrerSerie(3, 400, 200); contact(); }
   }
   // rappel de recharge
   if (S.r.rappel && S.batt < S.r.seuil && !S.charge && d.tm_hour * 60 + d.tm_min >= S.r.rappelMin && S.rappelJour != d.tm_yday) {

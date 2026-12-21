@@ -43,6 +43,10 @@
 #define I2S_DIN 42
 #define AMPLI_ACTIF 46
 
+// Moteur de vibration (schéma Waveshare V1.0) : GPIO18 → transistor MMBT3904, moteur alimenté par ALDO3 de l’AXP2101
+#define MOTEUR 18
+#define MOTEUR_MV 3000
+
 // Couleurs (RGB565). Noir pur : pixel éteint sur l’AMOLED.
 constexpr uint16_t rgb565(uint32_t c) {
   return (uint16_t)(((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F));

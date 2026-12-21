@@ -176,8 +176,8 @@ static void traiterCommande(const uint8_t *d, size_t n) {
   JsonDocument doc; if (deserializeJson(doc, (const char *)d, n)) return;
   const char *c = doc["c"] | "";
   if (!strcmp(c, "heure")) heureRegler((time_t)doc["t"].as<long long>());
-  else if (!strcmp(c, "sonner")) sonSerie(3, 1320, 80, 100);
-  else if (!strcmp(c, "essai-reveil")) sonSerie(3, 1100, 80, 100);
+  else if (!strcmp(c, "sonner")) { sonSerie(3, 1320, 80, 100); vibrerSerie(3, 250, 150); }
+  else if (!strcmp(c, "essai-reveil")) { sonSerie(3, 1100, 80, 100); vibrerSerie(3, 400, 200); }
   else if (!strcmp(c, "wifi-choix")) reseauChoisir(doc["n"] | -1);   // -1 = automatique
   else if (!strcmp(c, "wifi")) {   // n : emplacement 0 à 4 (absent = 0, ancienne appli) ; ssid vide = retirer ce réseau
     int n = doc["n"] | 0;

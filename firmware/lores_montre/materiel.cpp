@@ -51,6 +51,15 @@ void sonBip(int freq, int ms) {
 }
 void sonSerie(int nb, int freq, int ms, int pause) { for (int i = 0; i < nb; i++) { sonBip(freq, ms); if (i + 1 < nb) delay(pause); } }
 
+// ---------- vibreur ----------
+static bool vibOk = false;
+static void vibDemarrer() {
+  pinMode(MOTEUR, OUTPUT); digitalWrite(MOTEUR, LOW);
+  if (pmuOk) { pmu.setALDO3Voltage(MOTEUR_MV); vibOk = pmu.enableALDO3(); }
+}
+void vibrer(int ms) { if (!vibOk) return; digitalWrite(MOTEUR, HIGH); delay(ms); digitalWrite(MOTEUR, LOW); }
+void vibrerSerie(int nb, int ms, int pause) { for (int i = 0; i < nb; i++) { vibrer(ms); if (i + 1 < nb) delay(pause); } }
+
 // ---------- heure ----------
 void heureRegler(time_t utc) {
   struct timeval tv = {utc, 0}; settimeofday(&tv, nullptr);
@@ -131,8 +140,8 @@ void materielDemarrer() {
   rtcOk = rtc.begin(Wire, I2C_SDA, I2C_SCL);
   setenv("TZ", FUSEAU_BRUXELLES, 1); tzset();
   heureDepuisRtc();
-  sonDemarrer();
-  Serial.printf("PMU %d, IMU %d, RTC %d, son %d\n", pmuOk, imuOk, rtcOk, sonOk);
+  sonDemarrer(); vibDemarrer();
+  Serial.printf("PMU %d, IMU %d, RTC %d, son %d, vibreur %d\n", pmuOk, imuOk, rtcOk, sonOk, vibOk);
   batterieTick();
 }
 void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(allume); batterieTick(); }

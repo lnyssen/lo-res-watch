@@ -12,6 +12,8 @@ static uint32_t horloge = 100000;
 uint32_t millisMontre() { return horloge; }
 void sonBip(int, int) {}
 void sonSerie(int, int, int, int) {}
+void vibrer(int) {}
+void vibrerSerie(int, int, int) {}
 void amsCommande(uint8_t) {}
 void reglagesChanges() {}
 void meteoDemander() {}
