@@ -81,7 +81,7 @@ async function connecterBle(){
   L.mode = 'ble';
   // la montre reçoit l’heure du Mac, puis les réglages gardés ici
   await ecrire('COMMANDE', {c:'heure', t:Math.floor(Date.now()/1000), tz:-new Date().getTimezoneOffset()});
-  await envoyer('reglages'); await envoyer('applis'); await envoyer('trams');
+  await envoyer('reglages'); await envoyer('applis'); await envoyer('trams'); await envoyerAttente();
   log('Connectée à '+(L.device.name||'Lo-Res')+' · heure et réglages envoyés');
 }
 async function commande(c){
@@ -161,25 +161,62 @@ document.addEventListener('click',e=>{
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
 document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
-const CHAMPS = ['lum','seuil','nddDe','nddA','revH','rappelH','ssid','ville'];
+const CHAMPS = ['lum','seuil','nddDe','nddA','revH','rappelH'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
-    sauver(id==='revH'?'Réveil':id==='ville'||id==='ssid'?'Météo':'Réglage', id==='ville'?'wifi':'reglages')});
+    sauver(id==='revH'?'Réveil':'Réglage')});
   if($(id).type==='range') $(id).addEventListener('input',e=>{R[id]=+e.target.value; majTout()});
 });
-// le mot de passe Wi-Fi part une fois vers la montre et n’est jamais gardé ici
-$('mdp').addEventListener('change',async e=>{
-  const mdp=e.target.value; e.target.value='';
-  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'wifi', ssid:R.ssid, mdp}); $('envoi').textContent='Wi-Fi envoyé à la montre' }catch(err){ montrer('Envoi du Wi-Fi impossible : '+err.message) } }
-  else $('envoi').textContent = L.mode==='demo' ? 'Wi-Fi envoyé (démo)' : 'Connecte la montre, puis saisis le mot de passe : il n’est jamais gardé ici.';
+// ---------- saisies avec bouton Valider ----------
+// Clé STIB, mot de passe Wi-Fi et liens d’agenda : envoyés tout de suite si la montre est connectée,
+// sinon gardés dans ce navigateur et envoyés à la prochaine connexion, puis effacés d’ici.
+if(!R.attente) R.attente = {};
+function etat(id, txt, ok){ const e=$(id); if(e){ e.textContent=txt; e.classList.toggle('ok',!!ok) } }
+function majEtats(){
+  const a=R.attente;
+  etat('tramCleEtat', a.stib ? 'Clé gardée ici, envoyée à la prochaine connexion' : R.stibEnvoyee ? 'Clé envoyée à la montre' : 'Gratuite, sur le portail open data', a.stib||R.stibEnvoyee);
+  etat('mdpEtat', a.mdp!=null ? 'Gardé ici, envoyé à la prochaine connexion' : R.mdpEnvoye ? 'Envoyé à la montre' : 'Jamais affiché', a.mdp!=null||R.mdpEnvoye);
+  etat('ssidEtat', R.ssid ? 'Enregistré' : '', !!R.ssid);
+  etat('villeEtat', R.ville ? 'Enregistrée' : '', !!R.ville);
+}
+async function envoyerSecret(cle){   // true si parti vers la montre
+  if(L.mode!=='ble') return false;
+  const a=R.attente;
+  try{
+    if(cle==='stib'){ await ecrire('COMMANDE',{c:'stib-cle', cle:a.stib}); delete a.stib; R.stibEnvoyee=true }
+    if(cle==='mdp'){ await ecrire('COMMANDE',{c:'wifi', ssid:R.ssid, mdp:a.mdp}); delete a.mdp; R.mdpEnvoye=true }
+    sauverLocal(); return true;
+  }catch(err){ montrer('Envoi impossible : '+err.message); return false }
+}
+async function envoyerAttente(){   // à la connexion : tout ce qui attendait
+  if(R.attente.stib) await envoyerSecret('stib');
+  if(R.attente.mdp!=null) await envoyerSecret('mdp');
+  for(let i=0;i<R.agendas.length;i++){ const g=R.agendas[i]; if(g && g.url) await envoyerAgendaGarde(i) }
+  majEtats(); dessinerAgendas();
+}
+const VALIDER = {
+  stib: async ()=>{
+    const cle=$('tramCle').value.trim(); if(!cle){ $('tramCle').focus(); return }
+    R.attente.stib=cle; $('tramCle').value=''; sauverLocal();
+    $('envoi').textContent = await envoyerSecret('stib') ? 'Clé STIB envoyée à la montre' : 'Clé STIB gardée, envoyée à la prochaine connexion';
+    majEtats();
+  },
+  mdp: async ()=>{
+    R.attente.mdp=$('mdp').value; $('mdp').value=''; sauverLocal();
+    $('envoi').textContent = await envoyerSecret('mdp') ? 'Wi-Fi envoyé à la montre' : 'Mot de passe gardé, envoyé à la prochaine connexion';
+    majEtats();
+  },
+  ssid: ()=>{ R.ssid=$('ssid').value.trim(); if(R.attente.mdp==null && R.mdpEnvoye) R.mdpEnvoye=false; sauver('Réseau Wi-Fi'); majEtats() },
+  ville: ()=>{ R.ville=$('ville').value.trim()||'Bruxelles'; sauver('Ville '+R.ville, 'wifi'); majEtats() },
+};
+document.addEventListener('click', e=>{ const b=e.target.closest('[data-valider]'); if(b && VALIDER[b.dataset.valider]) VALIDER[b.dataset.valider]() });
+// Entrée = Valider, dans toute saisie qui a un bouton Valider à côté
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Enter' || e.target.tagName!=='INPUT') return;
+  const b=e.target.closest('.saisie, .ligne')?.querySelector('[data-valider], [data-t-valider], [data-ag-valider]');
+  if(b){ e.preventDefault(); b.click() }
 });
-
-// la clé STIB part une fois vers la montre et n’est jamais gardée ici
-$('tramCle').addEventListener('change',async e=>{
-  const cle=e.target.value.trim(); e.target.value=''; if(!cle) return;
-  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'stib-cle', cle}); $('envoi').textContent='Clé STIB envoyée à la montre' }catch(err){ montrer('Envoi de la clé impossible : '+err.message) } }
-  else $('envoi').textContent = L.mode==='demo' ? 'Clé STIB envoyée (démo)' : 'Connecte la montre, puis colle la clé : elle n’est jamais gardée ici.';
-});
+$('ssid').value=R.ssid; $('ville').value=R.ville; majEtats();
 
 // arrêts de tram : jusqu’à NB_TRAMS, gardés ici et renvoyés à chaque connexion
 const NB_TRAMS = 4;
@@ -191,16 +228,19 @@ function dessinerArrets(){
     <input class="champ" data-t="${i}" data-k="ligne" aria-label="Ligne de l’arrêt ${i+1}" placeholder="Ligne" inputmode="numeric" value="${echap(t.ligne)}" style="width:70px">
     <input class="champ" data-t="${i}" data-k="sens" aria-label="Sens de l’arrêt ${i+1}" placeholder="Vers, ex. Montgomery" value="${echap(t.sens)}" style="width:170px">
     <input class="champ m" type="number" min="0" max="30" data-t="${i}" data-k="marche" aria-label="Minutes de marche jusqu’à l’arrêt ${i+1}" value="${t.marche}" style="width:64px"><span class="m" style="color:var(--mute)">min à pied</span>
-  </div><button class="btn" data-retirer="${i}">Retirer</button></div>`).join('')
+  </div><div class="saisie"><button class="btn" data-t-valider="${i}">Valider</button><button class="btn" data-retirer="${i}">Retirer</button></div></div>`).join('')
   : '<div class="ligne"><div class="lib"><span style="color:var(--mute)">Aucun arrêt</span></div></div>';
   $('ajoutArret').disabled = R.trams.length >= NB_TRAMS;
   $('nbArrets').textContent = R.trams.length+' / '+NB_TRAMS;
 }
-$('arrets').addEventListener('change', e=>{
-  const c=e.target.closest('[data-t]'); if(!c) return;
-  const t=R.trams[+c.dataset.t], k=c.dataset.k;
-  t[k] = k==='marche' ? Math.max(0, Math.min(30, +c.value||0)) : c.value.trim().slice(0, k==='ligne'?6:38);
-  sauver(t.arret&&t.ligne ? `Arrêt ${t.arret} (${t.ligne})` : 'Arrêt', 'trams');
+$('arrets').addEventListener('click', e=>{
+  const v=e.target.closest('[data-t-valider]'); if(!v) return;
+  const i=+v.dataset.tValider, t=R.trams[i], champ=k=>document.querySelector(`[data-t="${i}"][data-k="${k}"]`).value;
+  t.arret=champ('arret').trim().slice(0,38); t.ligne=champ('ligne').trim().slice(0,6); t.sens=champ('sens').trim().slice(0,38);
+  t.marche=Math.max(0, Math.min(30, +champ('marche')||0));
+  if(!t.arret || !t.ligne){ montrer('Il faut au moins le nom de l’arrêt et la ligne.'); return }
+  cacher(); sauver(`Arrêt ${t.arret} (${t.ligne})`, 'trams');
+  v.textContent='Validé'; setTimeout(()=>{ v.textContent='Valider' }, 1500);
 });
 $('arrets').addEventListener('click', e=>{
   const b=e.target.closest('[data-retirer]'); if(!b) return;
@@ -217,29 +257,41 @@ dessinerArrets();
 const NB_AGENDAS = 8;
 if(!Array.isArray(R.agendas)) R.agendas = Array(NB_AGENDAS).fill(null);
 function dessinerAgendas(){
-  $('agendas').innerHTML = R.agendas.map((g,i)=>`<div class="ligne"><div class="lib">${g?'':'<span style="color:var(--mute)">Libre</span>'}<input class="champ" data-ag-nom="${i}" aria-label="Nom de l’agenda ${i+1}" placeholder="Nom, ex. Perso" style="width:160px;margin-top:4px"><small>${g?'Lien envoyé à la montre':'Aucun lien'}</small></div><div style="display:flex;gap:8px;align-items:center"><input class="champ" type="password" data-ag-url="${i}" aria-label="Lien iCal de l’agenda ${i+1}" placeholder="${g?'Remplacer le lien':'Coller le lien iCal'}" style="width:220px" autocomplete="off">${g?`<button class="btn" data-ag-retirer="${i}">Retirer</button>`:''}</div></div>`).join('');
+  $('agendas').innerHTML = R.agendas.map((g,i)=>{
+    const etatTxt = !g ? 'Aucun lien' : g.url ? 'Lien gardé ici, envoyé à la prochaine connexion' : 'Lien envoyé à la montre';
+    return `<div class="ligne"><div class="lib"><input class="champ" data-ag-nom="${i}" aria-label="Nom de l’agenda ${i+1}" placeholder="Nom, ex. Perso" style="width:160px;margin-bottom:4px"><small class="${g?'ok':''}">${etatTxt}</small></div>
+    <div class="saisie"><input class="champ" type="password" data-ag-url="${i}" aria-label="Lien iCal de l’agenda ${i+1}" placeholder="${g?'Remplacer le lien':'Coller le lien iCal'}" style="width:220px" autocomplete="off"><button class="btn" data-ag-valider="${i}">Valider</button>${g?`<button class="btn" data-ag-retirer="${i}">Retirer</button>`:''}</div></div>`}).join('');
   document.querySelectorAll('[data-ag-nom]').forEach(e=>{ const g=R.agendas[+e.dataset.agNom]; e.value=g?g.nom:'' });
 }
-async function envoyerAgenda(n, nom, url, ok){
-  if(L.mode==='ble'){ try{ await ecrire('COMMANDE',{c:'agenda', n, nom, url}); $('envoi').textContent=ok; return true }catch(err){ montrer('Envoi impossible : '+err.message); return false } }
-  $('envoi').textContent = L.mode==='demo' ? ok+' (démo)' : 'Connecte la montre, puis colle le lien : il n’est jamais gardé ici.';
-  return L.mode==='demo';
+async function envoyerAgenda(n, nom, url){   // true si parti vers la montre
+  if(L.mode!=='ble') return false;
+  try{ await ecrire('COMMANDE',{c:'agenda', n, nom, url}); return true }catch(err){ montrer('Envoi impossible : '+err.message); return false }
 }
-$('agendas').addEventListener('change', async e=>{
-  const t=e.target;
-  if(t.dataset.agUrl!==undefined){
-    const i=+t.dataset.agUrl, url=t.value.trim().replace(/^webcal:/i,'https:'); t.value=''; if(!url) return;
-    if(!/^https:\/\//i.test(url)){ montrer('Le lien doit commencer par https:// ou webcal://'); return }
-    const nom=(document.querySelector(`[data-ag-nom="${i}"]`).value.trim()||`Agenda ${i+1}`).slice(0,20);
-    if(await envoyerAgenda(i, nom, url, `Agenda « ${nom} » envoyé à la montre`)){ R.agendas[i]={nom}; sauverLocal(); dessinerAgendas() }
-  } else if(t.dataset.agNom!==undefined){
-    const i=+t.dataset.agNom; if(R.agendas[i]){ R.agendas[i].nom=t.value.trim().slice(0,20)||`Agenda ${i+1}`; sauverLocal() }
-  }
-});
+async function envoyerAgendaGarde(i){
+  const g=R.agendas[i]; if(!g || !g.url) return;
+  if(await envoyerAgenda(i, g.nom, g.url)){ delete g.url; sauverLocal(); $('envoi').textContent=`Agenda « ${g.nom} » envoyé à la montre` }
+}
 $('agendas').addEventListener('click', async e=>{
-  const b=e.target.closest('[data-ag-retirer]'); if(!b) return;
-  const i=+b.dataset.agRetirer;
-  if(await envoyerAgenda(i, '', '', 'Agenda retiré de la montre')){ R.agendas[i]=null; sauverLocal(); dessinerAgendas() }
+  const v=e.target.closest('[data-ag-valider]'), r=e.target.closest('[data-ag-retirer]');
+  if(v){
+    const i=+v.dataset.agValider, champ=document.querySelector(`[data-ag-url="${i}"]`);
+    const nom=(document.querySelector(`[data-ag-nom="${i}"]`).value.trim()||`Agenda ${i+1}`).slice(0,20);
+    const url=champ.value.trim().replace(/^webcal:/i,'https:');
+    if(!url){
+      if(R.agendas[i]){ R.agendas[i].nom=nom; sauverLocal(); $('envoi').textContent=`Nom « ${nom} » enregistré` } else champ.focus();
+      return;
+    }
+    if(!/^https:\/\//i.test(url)){ montrer('Le lien doit commencer par https:// ou webcal://'); return }
+    cacher(); R.agendas[i]={nom, url}; sauverLocal();
+    await envoyerAgendaGarde(i);
+    if(R.agendas[i].url) $('envoi').textContent=`Agenda « ${nom} » gardé, envoyé à la prochaine connexion`;
+    dessinerAgendas();
+  } else if(r){
+    const i=+r.dataset.agRetirer, g=R.agendas[i];
+    if(g && !g.url && L.mode!=='ble'){ montrer('Ce lien est déjà sur la montre : connecte-la pour le retirer.'); return }
+    if(g && !g.url) await envoyerAgenda(i, '', '');
+    R.agendas[i]=null; sauverLocal(); dessinerAgendas(); $('envoi').textContent='Agenda retiré';
+  }
 });
 dessinerAgendas();
 

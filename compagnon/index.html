@@ -48,6 +48,8 @@ h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
 .ligne .lib{display:grid}
 .ligne .lib small{color:var(--mute);font-size:13px}
+.saisie{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ok{color:var(--ink)!important}
 .ligne input[type=range]{width:200px;accent-color:#fff}
 .sous-titre{font-size:15px;font-weight:600;margin:22px 0 4px;display:flex;gap:10px;align-items:baseline}
 .sous-titre .m{font-size:12px;color:var(--mute);font-weight:400}
@@ -198,7 +200,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <div class="liste" id="arrets"></div>
         <div style="margin-top:12px"><button class="btn" id="ajoutArret">Ajouter un arrêt</button></div>
         <div class="liste" style="margin-top:20px">
-          <div class="ligne"><div class="lib">Clé STIB<small>Gratuite, sur le portail open data. Envoyée une fois à la montre, jamais gardée ici.</small></div><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="••••••••" style="width:220px" autocomplete="off"></div>
+          <div class="ligne"><div class="lib">Clé STIB<small id="tramCleEtat">Gratuite, sur le portail open data</small></div><div class="saisie"><input class="champ" type="password" id="tramCle" aria-label="Clé STIB" placeholder="Coller la clé" style="width:220px" autocomplete="off"><button class="btn" data-valider="stib">Valider</button></div></div>
         </div>
         <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>
       </section>
@@ -207,7 +209,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <h2>Agenda</h2>
         <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et toutes les 15 minutes, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
         <div class="liste" id="agendas"></div>
-        <p class="sous" style="margin-top:14px">Le lien part une fois vers la montre et n’est jamais gardé ici : seul le nom reste. Ces liens donnent accès à tes agendas, garde-les pour toi.<br>
+        <p class="sous" style="margin-top:14px">Colle le lien puis Valider. Si la montre n’est pas connectée, le lien attend dans ce navigateur et part à la prochaine connexion ; une fois envoyé, il est effacé d’ici et seul le nom reste. Ces liens donnent accès à tes agendas, garde-les pour toi.<br>
         Google : sur ordinateur, paramètres de chaque agenda › « Adresse secrète au format iCal » (<a href="https://support.google.com/calendar/answer/37648" target="_blank" rel="noopener">aide</a>). Pour un agenda partagé par quelqu’un d’autre, l’adresse peut manquer.<br>
         Outlook : Paramètres › Calendrier › Calendriers partagés › « Publier un calendrier », lien ICS (<a href="https://support.microsoft.com/en-US/Outlook/share-your-calendar-in-outlook-com" target="_blank" rel="noopener">aide</a>). Sur un compte pro, l’administrateur peut l’avoir bloqué.</p>
       </section>
@@ -216,9 +218,9 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <h2>Wi-Fi et météo</h2>
         <p class="sous">Le Wi-Fi ne sert qu’à la météo : la montre se connecte, prend Open-Meteo, puis coupe le Wi-Fi pour économiser la batterie.</p>
         <div class="liste">
-          <div class="ligne"><div class="lib">Réseau</div><input class="champ" id="ssid" aria-label="Nom du réseau" style="width:220px"></div>
-          <div class="ligne"><div class="lib">Mot de passe<small>Envoyé une fois à la montre, jamais affiché</small></div><input class="champ" type="password" id="mdp" aria-label="Mot de passe" placeholder="••••••••" style="width:220px"></div>
-          <div class="ligne"><div class="lib">Ville</div><input class="champ" id="ville" aria-label="Ville" style="width:220px"></div>
+          <div class="ligne"><div class="lib">Réseau<small id="ssidEtat"></small></div><div class="saisie"><input class="champ" id="ssid" aria-label="Nom du réseau" placeholder="Nom du réseau" style="width:220px"><button class="btn" data-valider="ssid">Valider</button></div></div>
+          <div class="ligne"><div class="lib">Mot de passe<small id="mdpEtat">Jamais affiché</small></div><div class="saisie"><input class="champ" type="password" id="mdp" aria-label="Mot de passe" placeholder="Mot de passe" style="width:220px" autocomplete="off"><button class="btn" data-valider="mdp">Valider</button></div></div>
+          <div class="ligne"><div class="lib">Ville<small id="villeEtat"></small></div><div class="saisie"><input class="champ" id="ville" aria-label="Ville" style="width:220px"><button class="btn" data-valider="ville">Valider</button></div></div>
           <div class="ligne"><div class="lib">Mise à jour de la météo</div><div class="seg" data-seg="freqMeteo"><button data-v="30">30&nbsp;min</button><button data-v="60">1&nbsp;h</button><button data-v="120">2&nbsp;h</button></div></div>
         </div>
       </section>
