@@ -35,7 +35,7 @@ const DEFAUT = {
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
   o:'24578', m:0,
-  ville:'Bruxelles', freqMeteo:'30',
+  ville:'Bruxelles',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
 let R;
@@ -90,7 +90,7 @@ async function envoyer(quoi){
   if(L.mode!=='ble') return;
   try{
     if(quoi==='applis') await ecrire('APPLIS', R.applis);
-    else if(quoi==='wifi') await ecrire('COMMANDE', {c:'meteo', ville:R.ville, freq:+R.freqMeteo});
+    else if(quoi==='wifi') await ecrire('COMMANDE', {c:'meteo', ville:R.ville});
     else await ecrire('REGLAGES', reglagesMontre());
   return true;
   }catch(e){ montrer('Envoi impossible : '+e.message); return false }
@@ -192,7 +192,7 @@ document.addEventListener('click',e=>{
   if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir){ a.bip=0; a.ecran=0 } sauver('Filtre de notifications','applis')}
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
-document.querySelectorAll('.seg[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
+document.querySelectorAll('.seg[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage')}));
 const CHAMPS = ['lum','seuil','nddDe','nddA','nuitDe','nuitA','revH','rappelH'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
@@ -411,7 +411,7 @@ function majTout(){
       $('ordre').append(ligne);
     });
   }
-  $('conso').textContent=(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo toutes les '+(R.eco==='oui'?120:R.freqMeteo)+' min';
+  $('conso').textContent=(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo à 7 h, 12 h et 17 h';
 
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));

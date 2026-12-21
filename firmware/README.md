@@ -1,4 +1,4 @@
-# Firmware de la montre Lo-Res 1.3
+# Firmware de la montre Lo-Res 1.3.1
 
 Montre : **Waveshare ESP32-S3-Touch-AMOLED-2.06**. Maquette de référence : `montre/picot-montre-glitch.html` (dossier du projet). Contrat Bluetooth avec l’appli : [`compagnon/PROTOCOLE.md`](../compagnon/PROTOCOLE.md).
 
@@ -82,7 +82,7 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRA
 
 - Heures de nuit (23 h – 7 h par défaut) : écran 5 s et 20 % au plus, pas de poignet levé ni de toujours allumé, notifications listées en silence, Wi-Fi coupé, Bluetooth au ralenti (annonce toutes les 1 285 ms, connexion à 900–1 200 ms). Le réveil sonne.
 - Le jour, connexion Bluetooth à 90–180 ms avec 1 événement sautable. Valeurs choisies dans les règles d’Apple pour les accessoires ([QA1931](https://developer.apple.com/library/archive/qa/qa1931/_index.html)) ; l’iPhone peut les refuser, à vérifier sur la montre.
-- Le Wi-Fi est coupé après huit secondes sans tâche réseau. Les agendas sont synchronisés toutes les heures, ou toutes les deux heures en économie. La météo conserve la dernière prévision en mémoire vive.
+- Le Wi-Fi est coupé après huit secondes sans tâche réseau. Les agendas sont synchronisés toutes les heures, ou toutes les deux heures en économie. La météo se synchronise au démarrage puis à 7 h, 12 h et 17 h, heure de Bruxelles. Un toucher ou un changement de ville permet une actualisation supplémentaire. La météo conserve la dernière prévision en mémoire vive.
 - Autonomie : estimée dans l’appli à partir des relevés de batterie réels, après au moins 1 h et 3 % de baisse.
 
 ## À faire

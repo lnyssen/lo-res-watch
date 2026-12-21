@@ -44,8 +44,8 @@ struct Meteo {
   bool valide = false;
   bool exemple = true;
   int temp = 7, ressenti = 4, code = 61, vent = 18, dirVent = 225, tmax = 7, tmin = 3;
-  float pluie[12] = {0, 0, .2f, .6f, 1.4f, 2.1f, 1.2f, .4f, .1f, 0, 0, 0};
-  int tempH[12] = {6, 6, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3};
+  float pluie[30] = {0, 0, .2f, .6f, 1.4f, 2.1f, 1.2f, .4f, .1f, 0, 0, 0};
+  int tempH[30] = {6, 6, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3};
   time_t maj = 0;
   char ville[32] = "BRUXELLES";
 };

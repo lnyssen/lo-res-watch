@@ -253,7 +253,7 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
         <p class="sous" style="margin-top:14px">Partage de connexion de l’iPhone : mets-le en dernier (5), pour qu’il ne serve que hors de tes Wi-Fi. La montre ne capte que le Wi-Fi 2,4 GHz (ni 5 GHz, ni réseau mobile) : sur l’iPhone, active Réglages › Partage de connexion › « Maximiser la compatibilité » (<a href="https://support.apple.com/guide/platform-support/sup025284ac0" target="_blank" rel="noopener">aide Apple</a>). Les mots de passe attendent dans ce navigateur jusqu’à la connexion de la montre, puis sont effacés d’ici.</p>
         <div class="liste" style="margin-top:12px">
           <div class="ligne"><div class="lib">Ville<small id="villeEtat"></small></div><div class="saisie"><input class="champ" id="ville" aria-label="Ville" style="width:220px"><button class="btn" data-valider="ville">Valider</button></div></div>
-          <div class="ligne"><div class="lib">Mise à jour de la météo</div><div class="seg" data-seg="freqMeteo"><button data-v="30">30&nbsp;min</button><button data-v="60">1&nbsp;h</button><button data-v="120">2&nbsp;h</button></div></div>
+          <div class="ligne"><div class="lib">Météo à 7 h, 12 h et 17 h<small>Heure de Bruxelles. Pour actualiser entre deux relevés, touche l’écran Météo de la montre.</small></div></div>
         </div>
       </section>
 
@@ -262,9 +262,9 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
         <p class="sous">Version du programme et journal de connexion.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Version sur la montre</div><span class="val" id="vMontre">—</span></div>
-          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.3</span></div>
+          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.3.1</span></div>
         </div>
-        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.3 s’installe par USB avec Arduino CLI.</p>
+        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.3.1 s’installe par USB avec Arduino CLI.</p>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" id="flasher" disabled>Installer par USB</button><button class="btn" id="capture" disabled>Capture de l’écran de la montre</button></div>
         <div class="journal" id="journal" aria-live="polite">En attente.</div>
       </section>

@@ -123,7 +123,16 @@ static void barre(Ecran e) {
 
 // ---------- le signal : ce que l’onde raconte ----------
 enum TypeSignal { CALME, NOTIF, PLUIE, FAIBLE };
-static float pluieProchaine() { return S.meteo.valide ? fmaxf(S.meteo.pluie[0], S.meteo.pluie[1]) : 0; }
+static int heurePrevision() {
+  const Meteo &m=S.meteo;
+  if (!m.valide || m.exemple || !m.maj) return 0;
+  long h=time(nullptr)/3600-m.maj/3600;
+  return h<0 ? 0 : h>18 ? 18 : (int)h;
+}
+static float pluieProchaine() {
+  int h=heurePrevision();
+  return S.meteo.valide ? fmaxf(S.meteo.pluie[h], S.meteo.pluie[h+1]) : 0;
+}
 static TypeSignal signalType(uint32_t t) {
   if (battFaible()) return FAIBLE;
   if (t < S.notifImpulsion) return NOTIF;
@@ -140,7 +149,7 @@ static float forme(float u, void *ctx) {
     case CALME: return sinf(u * PI * 4 + f->ph) * .5f;
     case NOTIF: { float c = fmodf(f->ph * .08f, 1.4f) - .2f, d = (u - c) * 14; return expf(-d * d) * cosf(d * 9); }
     case PLUIE: {
-      const float *p = S.meteo.pluie; float x = u * 11; int i = (int)x; if (i > 11) i = 11; float fr = x - i;
+      const float *p = S.meteo.pluie + heurePrevision(); float x = u * 11; int i = (int)x; if (i > 11) i = 11; float fr = x - i;
       float v = p[i] * (1 - fr) + p[i < 11 ? i + 1 : 11] * fr; return fminf(1, v / 2) * 2 - 1;
     }
     default: return 0;
@@ -464,32 +473,37 @@ static void ecranMeteo() {
   interTxt(ciel(m.code), 200, 122, 22, BLANC);
   snprintf(b, sizeof b, "ressenti %d °C", m.ressenti); interTxt(b, 200, 148, 17, GRIS_CLAIR);
   snprintf(b, sizeof b, "max %d · min %d", m.tmax, m.tmin); interTxt(b, 200, 172, 17, GRIS_CLAIR);
+  int offset=heurePrevision();
+  const int *temps=m.tempH+offset;
+  const float *pluie=m.pluie+offset;
   int tmin = 99, tmaxv = -99, iTmin = 0, iTmax = 0;
-  for (int i = 0; i < 12; i++) { if (m.tempH[i] < tmin) { tmin = m.tempH[i]; iTmin = i; } if (m.tempH[i] > tmaxv) { tmaxv = m.tempH[i]; iTmax = i; } }
+  for (int i = 0; i < 12; i++) { if (temps[i] < tmin) { tmin = temps[i]; iTmin = i; } if (temps[i] > tmaxv) { tmaxv = temps[i]; iTmax = i; } }
   float etendue = tmaxv > tmin ? tmaxv - tmin : 1;
   for (int i = 0; i < 12; i++) {
-    int x = 36 + i * 28 + 8; float y = 232 - (m.tempH[i] - tmin) / etendue * 28;
+    int x = 36 + i * 28 + 8; float y = 232 - (temps[i] - tmin) / etendue * 28;
     rect(x, (int)y, 4, 4, BLANC);
-    if (i) { float py = 232 - (m.tempH[i - 1] - tmin) / etendue * 28; for (int k = 1; k < 7; k++) rect(x - 28 + k * 4, (int)(py + (y - py) * k / 7 + 1), 2, 2, FONCE); }
-    if (i == iTmax) { snprintf(b, sizeof b, "%d°", m.tempH[i]); monoTxt(b, x + 2, (int)y - 8, 13, BLANC, CENTRE); }
-    else if (i == iTmin) { snprintf(b, sizeof b, "%d°", m.tempH[i]); monoTxt(b, x + 2, (int)y + 20, 13, GRIS, CENTRE); }
+    if (i) { float py = 232 - (temps[i - 1] - tmin) / etendue * 28; for (int k = 1; k < 7; k++) rect(x - 28 + k * 4, (int)(py + (y - py) * k / 7 + 1), 2, 2, FONCE); }
+    if (i == iTmax) { snprintf(b, sizeof b, "%d°", temps[i]); monoTxt(b, x + 2, (int)y - 8, 13, BLANC, CENTRE); }
+    else if (i == iTmin) { snprintf(b, sizeof b, "%d°", temps[i]); monoTxt(b, x + 2, (int)y + 20, 13, GRIS, CENTRE); }
   }
   float pmax = 2; int iP = 0;
-  for (int i = 0; i < 12; i++) { if (m.pluie[i] > pmax) pmax = m.pluie[i]; if (m.pluie[i] > m.pluie[iP]) iP = i; }
+  for (int i = 0; i < 12; i++) { if (pluie[i] > pmax) pmax = pluie[i]; if (pluie[i] > pluie[iP]) iP = i; }
   for (int i = 0; i < 12; i++) {
-    int x = 36 + i * 28, h = (int)lroundf(m.pluie[i] / pmax * 70);
+    int x = 36 + i * 28, h = (int)lroundf(pluie[i] / pmax * 70);
     if (h) raye(x, 320 - h, 18, h, BLANC, 3, 2);
     rect(x, 321, 18, 1, FONCE);
-    if (i == iP && m.pluie[i] >= .1f) { snprintf(b, sizeof b, "%.1f mm", m.pluie[i]); virgule(b); monoTxt(b, x + 9 < 350 ? x + 9 : 350, 312 - h, 13, BLANC, CENTRE); }
+    if (i == iP && pluie[i] >= .1f) { snprintf(b, sizeof b, "%.1f mm", pluie[i]); virgule(b); monoTxt(b, x + 9 < 350 ? x + 9 : 350, 312 - h, 13, BLANC, CENTRE); }
   }
   struct tm d = maintenant();
+  if (m.maj && !m.exemple) { time_t base=m.maj+offset*3600; localtime_r(&base,&d); }
   for (int k = 0; k <= 9; k += 3) { snprintf(b, sizeof b, "%02dH", (d.tm_hour + k) % 24); monoTxt(b, 36 + k * 28, 340, 12, GRIS); }
   char pl[32];
-  if (m.pluie[iP] < .1f) strcpy(pl, "AUCUNE"); else { snprintf(pl, sizeof pl, "%02d H · %.1f MM", (d.tm_hour + iP) % 24, m.pluie[iP]); virgule(pl); }
+  if (pluie[iP] < .1f) strcpy(pl, "AUCUNE"); else { snprintf(pl, sizeof pl, "%02d H · %.1f MM", (d.tm_hour + iP) % 24, pluie[iP]); virgule(pl); }
   char lev[6], cou[6], sol[16]; heureSoleil(d, true, lev); heureSoleil(d, false, cou); snprintf(sol, sizeof sol, "%s / %s", lev, cou);
   char vent[24]; snprintf(vent, sizeof vent, "%d KM/H %s", m.vent, dirVent(m.dirVent));
   char maj[24]; long age = (long)(time(nullptr) - m.maj) / 60;
   if (m.exemple) strcpy(maj, "PAS ENCORE");
+  else if (age >= 60) snprintf(maj,sizeof maj,"IL Y A %ld H %02ld",age/60,age%60);
   else if (age < 1) strcpy(maj, "À L’INSTANT"); else snprintf(maj, sizeof maj, "IL Y A %ld MIN", age);
   const char *rows[4][2] = {{"VENT", vent}, {"PLUIE MAX", pl}, {"SOLEIL", sol}, {"MISE À JOUR", maj}};
   for (int i = 0; i < 4; i++) { int y = 376 + i * 30; ligneH(36, 374, y - 20); monoTxt(rows[i][0], 36, y, 12, GRIS); monoTxt(rows[i][1], 374, y, 14, BLANC, DROITE); }
@@ -794,7 +808,7 @@ static void toucherReglage(int id) {
     case R_LUMAUTO: r.lumAuto = !r.lumAuto; break;
     case R_NUIT: r.nuit = !r.nuit; break;
     case R_IPHONE: r.iphone = !r.iphone; break;
-    case R_WIFI: r.wifi = !r.wifi; if (r.wifi) meteoDemander(); break;
+    case R_WIFI: r.wifi = !r.wifi; break;
     case R_RESEAU: reseauChoisir(reseauSuivant()); return;   // n’est pas un réglage JSON : rien à enregistrer
   }
   reglagesChanges();

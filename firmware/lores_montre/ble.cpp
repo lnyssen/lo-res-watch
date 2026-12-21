@@ -166,7 +166,7 @@ static void traiterCommande(const uint8_t *d, size_t n) {
     int n = doc["n"] | -1;
     if (n >= 0 && n < 8) { char k[8]; snprintf(k, sizeof k, "ical%d", n); secretEcrire(k, doc["url"] | ""); snprintf(k, sizeof k, "icaln%d", n); secretEcrire(k, doc["nom"] | ""); reseauAgendaRelire(); }
   }
-  else if (!strcmp(c, "meteo")) { secretEcrire("ville", doc["ville"] | ""); secretEcrire("freq", String((int)(doc["freq"] | 30))); reseauMeteoOublierVille(); }
+  else if (!strcmp(c, "meteo")) { secretEcrire("ville", doc["ville"] | ""); reseauMeteoOublierVille(); }
   contact();
 }
 

@@ -1,4 +1,5 @@
 #include "reseau.h"
+#include "horaires.h"
 #include "config.h"
 #include "etat.h"
 #include "ecrans.h"
@@ -109,7 +110,7 @@ static void chargerMeteo() {
   snprintf(url, sizeof url, "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f"
            "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m"
            "&hourly=temperature_2m,precipitation&daily=temperature_2m_max,temperature_2m_min"
-           "&forecast_hours=12&forecast_days=1&timezone=Europe%%2FBrussels", lat, lon);
+           "&forecast_hours=30&forecast_days=1&timezone=Europe%%2FBrussels", lat, lon);
   JsonDocument doc;
   if (!lireJson(url, doc) || doc["current"]["temperature_2m"].isNull()) {
     S.meteo.erreur = true; return;
@@ -120,7 +121,7 @@ static void chargerMeteo() {
   m.temp = lroundf(c["temperature_2m"].as<float>()); m.ressenti = lroundf(c["apparent_temperature"].as<float>());
   m.code = c["weather_code"]; m.vent = lroundf(c["wind_speed_10m"].as<float>()); m.dirVent = c["wind_direction_10m"];
   m.tmax = lroundf(doc["daily"]["temperature_2m_max"][0].as<float>()); m.tmin = lroundf(doc["daily"]["temperature_2m_min"][0].as<float>());
-  for (int i = 0; i < 12; i++) { m.pluie[i] = doc["hourly"]["precipitation"][i] | 0.0f; m.tempH[i] = lroundf(doc["hourly"]["temperature_2m"][i] | 0.0f); }
+  for (int i = 0; i < 30; i++) { m.pluie[i] = doc["hourly"]["precipitation"][i] | 0.0f; m.tempH[i] = lroundf(doc["hourly"]["temperature_2m"][i] | 0.0f); }
   m.valide = true; m.exemple = false; m.maj = time(nullptr);
   Serial.println("Meteo valide");
   S.meteo = m;
@@ -180,22 +181,22 @@ static void chargerAgendas() {
 
 // ---------- tâche réseau ----------
 static void tache(void *) {
-  uint32_t derniereMeteo = 0, essaiWifi = 0;
+  int dernierCreneau = -1;
+  bool ntpInitialise = false;
+  uint32_t essaiWifi = 0;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
     // Wi-Fi coupé : réglage, ou heures de nuit (rien à aller chercher pendant qu’on dort)
     if (!S.r.wifi || nuitActive()) { if (WiFi.getMode() != WIFI_OFF) WiFi.mode(WIFI_OFF); S.wifiRelie = false; relancer = true; continue; }
     if (listeChangee) { listeChangee = false; chargerReseaux(); }
     if (!nbReseaux) { S.wifiRelie = false; S.wifiEchec=true; continue; }
-    static uint32_t dernierAgenda=0, derniereActivite=0, freq=30;
+    static uint32_t dernierAgenda=0, derniereActivite=0;
     static const uint32_t attente[]={60000,120000,300000,600000,1800000};
     static uint8_t echecs=0;
     uint32_t t=millis();
-    if (relancer || meteoVoulue) {
-      freq=secretLire("freq").toInt();
-      if(freq<10 || freq>1440) freq=30;
-    }
-    bool meteo = meteoVoulue || !derniereMeteo || t-derniereMeteo >= (economie()?120:freq)*60000UL;
+    time_t instant=time(nullptr);
+    struct tm locale={}; localtime_r(&instant,&locale);
+    bool meteo = meteoVoulue || (S.heureValide && creneauMeteo(locale)>dernierCreneau);
     bool agenda = agendaVoulu || !dernierAgenda || t-dernierAgenda >= (economie()?120:60)*60000UL;
     if (!relancer && !meteo && !agenda) {
       if (WiFi.getMode()!=WIFI_OFF && t-derniereActivite>8000) {
@@ -211,7 +212,8 @@ static void tache(void *) {
       WiFi.disconnect();
       if (relier()) {
         echecs = 0;
-        if (!S.heureValide || !derniereMeteo) {
+        if (!S.heureValide || !ntpInitialise) {
+          ntpInitialise=true;
           configTzTime(FUSEAU_BRUXELLES, "pool.ntp.org", "time.google.com");
           struct tm heure; if (getLocalTime(&heure, 5000)) heureRegler(time(nullptr));
         }
@@ -221,8 +223,13 @@ static void tache(void *) {
       }
     }
     S.wifiRelie=true; S.wifiEchec=false;
-    if (villeAChercher) chercherVille();
-    if (meteo) { meteoVoulue=false; chargerMeteo(); derniereMeteo=millis(); }
+    if (meteo) {
+      meteoVoulue=false;
+      if (villeAChercher) chercherVille();
+      chargerMeteo();
+      instant=time(nullptr); localtime_r(&instant,&locale);
+      if (S.heureValide) dernierCreneau=creneauMeteo(locale);
+    }
     if (agenda) {
       agendaVoulu=false;
       if(S.heureValide) chargerAgendas();
