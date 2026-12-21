@@ -68,11 +68,25 @@ function depuisMontre(j){   // réglages renvoyés par la montre → forme de l�
   if(Array.isArray(j.tramH)){ j.tramH.slice(0,2).forEach((p,i)=>{ R['tram'+(i+1)+'On']=!!p; if(p){ [R['tram'+(i+1)+'De'],R['tram'+(i+1)+'A']]=p.split('-') } }); delete j.tramH }
   Object.assign(R, j);
 }
+// Le Bluetooth n’accepte qu’une opération à la fois (« GATT operation already in progress ») :
+// toutes les lectures et écritures passent par cette file, une après l’autre.
+let fileGatt = Promise.resolve();
+function enFile(op){
+  const p = fileGatt.then(async ()=>{
+    try{ return await op() }
+    catch(err){   // une opération lancée par le navigateur lui-même peut encore tourner : un second essai
+      if(!/in progress/i.test(err.message)) throw err;
+      await new Promise(r=>setTimeout(r,150)); return await op();
+    }
+  });
+  fileGatt = p.catch(()=>{});
+  return p;
+}
 async function ecrire(car, obj){
   const c = L.car[car]; if(!c) return;
   const data = enc.encode(JSON.stringify(obj));
   if(data.length > 512) throw new Error('message trop long ('+data.length+' octets)');
-  await c.writeValueWithResponse(data);
+  await enFile(()=>c.writeValueWithResponse(data));
 }
 async function envoyer(quoi){
   if(L.mode!=='ble') return;
@@ -89,11 +103,11 @@ async function connecterBle(){
   const serveur = await L.device.gatt.connect();
   const svc = await serveur.getPrimaryService(BLE.SERVICE);
   for(const k of ['REGLAGES','ETAT','COMMANDE','APPLIS']) L.car[k] = await svc.getCharacteristic(BLE[k]);
-  const lire = async k => JSON.parse(dec.decode(await L.car[k].readValue()));
+  const lire = async k => JSON.parse(dec.decode(await enFile(()=>L.car[k].readValue())));
   L.etat = await lire('ETAT');
   L.car.ETAT.addEventListener('characteristicvaluechanged', e=>{ L.etat = JSON.parse(dec.decode(e.target.value)); majTout() });
   L.car.REGLAGES.addEventListener('characteristicvaluechanged', e=>{ depuisMontre(JSON.parse(dec.decode(e.target.value))); sauverLocal(); majTout() });
-  await L.car.ETAT.startNotifications(); await L.car.REGLAGES.startNotifications();
+  await enFile(()=>L.car.ETAT.startNotifications()); await enFile(()=>L.car.REGLAGES.startNotifications());
   L.mode = 'ble';
   // la montre reçoit l’heure du Mac, puis les réglages gardés ici
   await ecrire('COMMANDE', {c:'heure', t:Math.floor(Date.now()/1000), tz:-new Date().getTimezoneOffset()});
