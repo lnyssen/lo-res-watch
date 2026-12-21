@@ -264,18 +264,39 @@ static void cadranLissajous(const struct tm &d, uint32_t ta, const char *h) {
   infos(346, ta);
 }
 // coupe s (UTF-8) pour qu’il tienne dans lmax avec la police p
-static void tronquer(const Police &p, char *s, int lmax) {
+static void tronquer(const Police &p, char *s, int lmax) {   // coupe avec « … » si le texte est trop long
+  if (largeur(p, s) <= lmax) return;
   size_t n = strlen(s);
-  while (n > 0 && largeur(p, s) > lmax) { n--; while (n > 0 && ((uint8_t)s[n] & 0xC0) == 0x80) n--; s[n] = 0; }
+  while (n > 0) {
+    n--; while (n > 0 && ((uint8_t)s[n] & 0xC0) == 0x80) n--;
+    while (n > 0 && s[n - 1] == ' ') n--;
+    char t[100]; memcpy(t, s, n); strcpy(t + n, "…");
+    if (largeur(p, t) <= lmax) { strcpy(s, t); return; }
+  }
+  s[0] = 0;
 }
 // lever et coucher du soleil, calculés sur la montre (choix de Laurent du 21/12, à la place du prochain rendez-vous)
 static void heureSoleil(const struct tm &d, bool matin, char *b);
+// petites icônes en pixels de 2 px, posées sur la ligne de base y (13 × 11 cases)
+static void icone(const char *const *m, int lignes, int x, int y, uint16_t c) {
+  int y0 = y - lignes * 2;
+  for (int r = 0; r < lignes; r++) for (int k = 0; m[r][k]; k++) if (m[r][k] == '#') rect(x + k * 2, y0 + r * 2, 2, 2, c);
+}
+static const char *const LEVER_I[] = {".......#.......", "......###......", ".....#####.....", "....##.#.##....", ".......#.......", "...............",
+                                      ".....#####.....", "...#########...", "..###########..", ".#############.", "...............", "###############"};
+static const char *const COUCHER_I[] = {".......#.......", "....##.#.##....", ".....#####.....", "......###......", ".......#.......", "...............",
+                                        ".....#####.....", "...#########...", "..###########..", ".#############.", "...............", "###############"};
 static void ligneSoleil(const struct tm &d, int y) {
-  // « LEVER … · COUCHER … » débordait en 24 px : « SOLEIL 08:42 – 16:39 », heures en blanc
-  char lv[12], cc[12], b[32];
+  // icônes à la place des mots (demandé le 21/12) : soleil qui monte à gauche, qui descend à droite
+  char lv[12], cc[12];
   heureSoleil(d, true, lv); heureSoleil(d, false, cc);
-  snprintf(b, sizeof b, "%s – %s", lv, cc);
-  int l = monoTxt("SOLEIL ", 36, y, 24, GRIS); monoTxt(b, 36 + l, y, 24, BLANC);
+  icone(LEVER_I, 12, 36, y, GRIS_CLAIR); monoTxt(lv, 36 + 30 + 10, y, 24, BLANC);
+  int r = monoTxt(cc, 374, y, 24, BLANC, DROITE); icone(COUCHER_I, 12, 374 - r - 10 - 30, y, GRIS_CLAIR);
+}
+// iPhone en pixels : contour 14 × 22, barrette en bas ; barré quand la liaison est coupée
+static void iconeIphone(int x, int yBase, uint16_t c, bool barre) {   // 18 × 30, barré en diagonale si absent
+  cadre(x, yBase - 30, 18, 30, c); cadre(x + 1, yBase - 29, 16, 28, c); rect(x + 6, yBase - 6, 6, 2, c);
+  if (barre) for (int k = 0; k < 14; k++) { rect(x - 3 + k * 2, yBase - 32 + k * 2 + 2, 3, 3, NOIR); rect(x - 3 + k * 2, yBase - 32 + k * 2, 2, 2, c); }
 }
 // bas du cadran Signal : température et ciel à gauche, notifications à droite, tout en 24 px et plus
 static void basSignal(int y) {
@@ -292,15 +313,14 @@ static void basSignal(int y) {
     } else monoTxt("MÉTÉO…", 36, y + 40, 24, GRIS);
   }
   if (!S.r.notifCadran) return;
-  int n = nbNonLues();
-  const char *a = nullptr, *b2 = nullptr;
-  if (!S.r.iphone) { a = "IPHONE"; b2 = "COUPÉ"; }
-  else if (!S.iphoneRelie && !n) { a = "IPHONE"; b2 = "ABSENT"; }
-  else if (!n) { a = "RIEN"; b2 = "DE NEUF"; }
-  if (a) { monoTxt(a, 374, y + 30, 24, GRIS, DROITE); monoTxt(b2, 374, y + 58, 24, GRIS, DROITE); return; }
+  // une seule ligne, avec une icône d’iPhone (« IPHONE ABSENT prend deux lignes », 21/12)
+  int n = nbNonLues(); int yb = y + 54;
+  const char *a = nullptr;
+  if (!S.r.iphone) a = "COUPÉ"; else if (!S.iphoneRelie && !n) a = "ABSENT"; else if (!n) a = "RIEN";
+  if (a) { int la = monoTxt(a, 374, yb - 8, 24, GRIS, DROITE); iconeIphone(374 - la - 18 - 18, yb - 8 + 4, GRIS, !S.r.iphone || !S.iphoneRelie); return; }
   char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
-  int lc = monoTxt(c, 374, y + 54, 44, BLANC, DROITE);
-  monoTxt(n == 1 ? "NOTIF" : "NOTIFS", 374 - lc - 10, y + 30, 24, BLANC, DROITE);
+  int lc = monoTxt(c, 374, yb, 44, BLANC, DROITE);
+  iconeIphone(374 - lc - 12 - 18, yb, BLANC, false);
 }
 static void cadran(uint32_t t, uint32_t ta) {
   struct tm d = maintenant();
@@ -319,8 +339,8 @@ static void cadran(uint32_t t, uint32_t ta) {
   // (« textes vraiment trop petits, pas assez contrastés, écran incurvé en bas », essai du 21/12)
   chiffres(h, (W - largeurChiffres(h, 20)) / 2, 84, 20, BLANC);
   TypeSignal sg = signalType(t);
-  if (sg != CALME) monoTxt(signalNom(sg), 36, 240, 24, sg == FAIBLE ? ROUGE : BLANC);
-  else ligneSoleil(d, 240);
+  if (sg != CALME) monoTxt(signalNom(sg), 36, 246, 24, sg == FAIBLE ? ROUGE : BLANC);
+  else ligneSoleil(d, 246);
   Forme f{sg, ta / 600.0f, 1};
   if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
     // fraction de seconde mesurée depuis le dernier changement de tm_sec : avec t % 1000, les deux horloges
@@ -329,15 +349,15 @@ static void cadran(uint32_t t, uint32_t ta) {
     if (d.tm_sec != secPrec) { secPrec = d.tm_sec; tSec = t; }
     float fr = t < S.actifJusqua ? fminf(.999f, (t - tSec) / 1000.0f) : 0;
     float sec = d.tm_sec + fr; int xc = 36 + (int)lroundf(sec / 60 * 338);
-    for (int x = 36; x <= 374; x += 6) rect(x, 284, 2, 1, rgb565(0x333333));
+    for (int x = 36; x <= 374; x += 6) rect(x, 298, 2, 1, rgb565(0x333333));
     f.echelle = (xc - 36) / 338.0f;
-    if (xc > 38) onde(36, xc, 284, 16, forme, &f, couleurOnde());
-    rect(xc, 260, 1, 48, accent());
+    if (xc > 38) onde(36, xc, 298, 16, forme, &f, couleurOnde());
+    rect(xc, 274, 1, 48, accent());
     snprintf(b, sizeof b, "%02d", (int)sec);
-    if (xc > 330) monoTxt(b, xc - 6, 276, 24, accent(), DROITE); else monoTxt(b, xc + 6, 276, 24, accent());
-  } else onde(36, 374, 284, 16, forme, &f, couleurOnde());
-  barres24(d, 316, 24); ligneH(36, 374, 382);
-  basSignal(390);
+    if (xc > 330) monoTxt(b, xc - 6, 290, 24, accent(), DROITE); else monoTxt(b, xc + 6, 290, 24, accent());
+  } else onde(36, 374, 298, 16, forme, &f, couleurOnde());
+  barres24(d, 332, 24); ligneH(36, 374, 398);   // descendu : il restait de la place en bas (21/12)
+  basSignal(406);
 }
 static void cadranRepos() {
   // toujours allumé : gris, léger décalage chaque minute contre le marquage
@@ -518,24 +538,25 @@ static void ecranTram() {
 }
 static void ecranAgendaAlertes() {   // sans lien iCal : les alertes du Calendrier de l’iPhone
   if (!S.nbAgenda) {
-    monoTxt("AUCUN AGENDA RELIÉ", 36, 100, 14, GRIS);
-    monoTxt("AJOUTE TES LIENS ICAL DANS L’APPLI,", 36, 140, 12, GRIS);
-    monoTxt("RUBRIQUE AGENDA.", 36, 160, 12, GRIS);
+    monoTxt("AUCUN AGENDA RELIÉ", 36, 110, 24, BLANC);
+    monoTxt("AJOUTE TES LIENS ICAL", 36, 150, 18, GRIS);
+    monoTxt("DANS L’APPLI, RUBRIQUE", 36, 176, 18, GRIS);
+    monoTxt("AGENDA.", 36, 202, 18, GRIS);
     return;
   }
   const Notif &n = S.agenda[0];
-  monoTxt("DERNIÈRE ALERTE", 36, 92, 12, GRIS);
-  char h[6]; heureDe(n.quand, h); monoTxt(h, 374, 92, 12, BLANC, DROITE);
+  monoTxt("DERNIÈRE ALERTE", 36, 98, 18, GRIS);
+  char h[6]; heureDe(n.quand, h); monoTxt(h, 374, 98, 18, BLANC, DROITE);
   char ls[3][96]; int nl = couper(inter(34), n.titre, 338, ls, 2);
   for (int k = 0; k < nl; k++) interTxt(ls[k], 36, 140 + k * 40, 34, BLANC);
-  nl = couper(inter(17), n.texte, 338, ls, 3);
-  for (int k = 0; k < nl; k++) interTxt(ls[k], 36, 220 + k * 22, 17, GRIS_CLAIR);
+  nl = couper(inter(22), n.texte, 338, ls, 3);
+  for (int k = 0; k < nl; k++) interTxt(ls[k], 36, 230 + k * 28, 22, GRIS_CLAIR);
   monoTxt("ALERTES DE L’IPHONE", W / 2, 462, 18, GRIS, CENTRE);
 }
 static void ecranAgenda() {
   barre(E_AGENDA);
   if (!S.nbRdv) {
-    if (S.agendaRelie) { monoTxt("RIEN AUJOURD’HUI", 36, 100, 14, GRIS); return; }
+    if (S.agendaRelie) { monoTxt("RIEN AUJOURD’HUI", 36, 110, 24, GRIS); return; }
     ecranAgendaAlertes(); return;
   }
   time_t now = time(nullptr); struct tm tn; localtime_r(&now, &tn);
@@ -545,7 +566,7 @@ static void ecranAgenda() {
   char b[64];
   for (int h = h0; h <= h1; h++) {
     int x = x0 + (x1 - x0) * (h - h0) / (h1 - h0); rect(x, 96, 1, h % 2 ? 4 : 8, h % 2 ? FONCE : GRIS);
-    if (h % 4 == 0) { snprintf(b, sizeof b, "%02d", h); monoTxt(b, x, 124, 12, GRIS, CENTRE); }
+    if (h % 4 == 0) { snprintf(b, sizeof b, "%02d", h); monoTxt(b, x + (h == h0 ? 10 : 0), 130, 18, GRIS, CENTRE); }
   }
   ligneH(x0, x1, 104, FONCE); rect(x0, 103, X(now) - x0, 3, BLANC);
   int suiv = -1; for (int i = 0; i < S.nbRdv; i++) if (!S.rdv[i].journee && S.rdv[i].debut > now) { suiv = i; break; }
@@ -557,21 +578,21 @@ static void ecranAgenda() {
   if (suiv >= 0) {
     const RendezVous &r = S.rdv[suiv]; int dm = (int)((r.debut - now + 59) / 60);
     if (dm < 60) snprintf(b, sizeof b, "DANS %d MIN", dm); else snprintf(b, sizeof b, "DANS %d H %02d", dm / 60, dm % 60);
-    monoTxt("PROCHAIN", 36, 160, 12, GRIS); monoTxt(b, 374, 160, 12, BLANC, DROITE);
-    char h[6]; heureDe(r.debut, h); chiffres(h, 36, 176, 10, BLANC);
-    char ls[2][96]; couper(inter(22), r.titre, 338, ls, 1); interTxt(ls[0], 36, 262, 24, BLANC);
-    snprintf(b, sizeof b, "%s%s%s", r.lieu, r.lieu[0] && r.agenda[0] ? " · " : "", r.agenda);
-    interTxt(b, 36, 288, 17, GRIS_CLAIR);
-  } else monoTxt("PLUS RIEN AUJOURD’HUI", 36, 170, 14, GRIS);
+    // tout en 18 px et plus (« agenda encore peu lisible », 21/12) ; le nom de l’agenda sort de la liste
+    monoTxt(b, 36, 166, 18, BLANC);
+    char h[6]; heureDe(r.debut, h); chiffres(h, 36, 180, 10, BLANC);
+    char ls[2][96]; couper(inter(34), r.titre, 338, ls, 1); interTxt(ls[0], 36, 272, 34, BLANC);
+    snprintf(b, sizeof b, "%s", r.lieu[0] ? r.lieu : r.agenda); tronquer(inter(22), b, 338);
+    interTxt(b, 36, 302, 22, GRIS_CLAIR);
+  } else monoTxt("PLUS RIEN AUJOURD’HUI", 36, 180, 24, GRIS);
   int y = 320; ligneH(36, 374, y);
-  for (int i = 0; i < S.nbRdv && y < 440; i++) {
-    const RendezVous &r = S.rdv[i]; bool passe = !r.journee && r.debut < now; y += 32;
+  for (int i = 0; i < S.nbRdv && y + 36 <= 440; i++) {
+    const RendezVous &r = S.rdv[i]; if (i == suiv) continue;   // le prochain est déjà en grand au-dessus
+    bool passe = !r.journee && r.debut < now; y += 36;
     char h[6]; if (r.journee) strcpy(h, "JOUR"); else heureDe(r.debut, h);
-    monoTxt(h, 36, y, 14, passe ? GRIS : BLANC);
-    char ls[2][96]; couper(inter(17), r.titre, 190, ls, 1);
-    interTxt(ls[0], 106, y, 17, passe ? GRIS : (i == suiv ? BLANC : GRIS_PALE));
-    char ag[16]; snprintf(ag, sizeof ag, "%s", r.agenda); for (char *c = ag; *c; c++) *c = toupper(*c);
-    monoTxt(ag, 374, y, 12, GRIS, DROITE);
+    int lh = monoTxt(h, 36, y, 24, passe ? GRIS : BLANC);
+    char t2[48]; strncpy(t2, r.titre, sizeof t2 - 1); t2[sizeof t2 - 1] = 0; tronquer(inter(22), t2, 374 - (36 + lh + 14));
+    interTxt(t2, 36 + lh + 14, y, 22, passe ? GRIS : BLANC);
   }
   long age = (long)(now - S.agendaMaj) / 60;
   if (age < 1) strcpy(b, "AGENDAS · À L’INSTANT"); else snprintf(b, sizeof b, "AGENDAS · IL Y A %ld MIN", age);
@@ -774,6 +795,13 @@ void dessinerEcran(uint32_t t) {
 static void relancer() { S.actifJusqua = millisMontre() + 4000; }
 void contact() { S.dernierContact = millisMontre(); S.poignetBaisse = false; relancer(); }
 void lireToutesNotifs() { for (int i = 0; i < S.nbNotifs; i++) S.notifs[i].lu = true; }
+// écran voisin dans le cycle (boutons, glissés gauche / droite) : les notifications n’en font plus partie,
+// on y va en glissant vers le bas depuis le cadran, comme sur l’iPhone (demandé le 21/12)
+static int voisin(int de, int sens) {
+  int i = de;
+  do i = (i + sens + NB_ECRANS) % NB_ECRANS; while (i == E_NOTIFS);
+  return i;
+}
 void aller(int i) {
   i = (i + NB_ECRANS) % NB_ECRANS;
   S.ecran = (Ecran)i;
@@ -781,7 +809,7 @@ void aller(int i) {
   if (S.ecran == E_TRAM) S.tramVoulu = true;   // horaires demandés à l’ouverture de l’écran
   contact();
 }
-void ecranSuivant() { if (enVeille(millisMontre())) { contact(); return; } aller(S.ecran + 1); }
+void ecranSuivant() { if (enVeille(millisMontre())) { contact(); return; } aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1)); }
 void retourCadran() {
   if (S.reveil.sonne && S.r.repousser) { S.reveil.sonne = false; S.reveil.repousseJusqua = millisMontre() + 9 * 60000; contact(); return; }
   contact(); aller(E_CADRAN);
@@ -824,7 +852,7 @@ static void toucherReglage(int id) {
 
 void toucher(int x, int y, int dx, int dy) {
   uint32_t t = millisMontre();
-  if (abs(dx) > 40 && abs(dx) > abs(dy)) { if (!enVeille(t)) aller(S.ecran + (dx < 0 ? 1 : -1)); else contact(); return; }
+  if (abs(dx) > 40 && abs(dx) > abs(dy)) { if (!enVeille(t)) aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, dx < 0 ? 1 : -1)); else contact(); return; }
   if (abs(dy) > 40 && abs(dy) > abs(dx) && enVeille(t) && S.ecran == E_NOTIFS && dy < 0 && !S.reveil.sonne) { aller(E_CADRAN); return; }
   // comme sur l’iPhone : glisser vers le bas sur le cadran = notifications, vers le haut = retour au cadran
   if (abs(dy) > 40 && abs(dy) > abs(dx) && !enVeille(t) && !S.reveil.sonne) {
