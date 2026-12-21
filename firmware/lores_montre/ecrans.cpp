@@ -225,44 +225,44 @@ static void cadranEco(const struct tm &d) {
   ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min); chiffres(h, (W - largeurChiffres(h, 20)) / 2, 140, 20, BLANC);
   ligneH(36, 374, 330);
-  monoTxt("MODE ÉCONOMIE", 36, 362, 13, battFaible() ? ROUGE : GRIS);
-  monoTxt(!strcmp(S.r.eco, "auto") ? "SOUS 20 %" : "À LA MAIN", 374, 362, 15, GRIS, DROITE);
-  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, 36, 400, 15, BLANC); }
+  monoTxt("MODE ÉCO", 36, 366, 24, battFaible() ? ROUGE : GRIS_CLAIR);
+  monoTxt(!strcmp(S.r.eco, "auto") ? "SOUS 20%" : "À LA MAIN", 374, 366, 24, GRIS_CLAIR, DROITE);
+  if (S.meteo.valide) { snprintf(b, sizeof b, "%d°", S.meteo.temp); monoTxt(b, 36, 404, 24, BLANC); }
   int n = nbNonLues();
   if (!S.r.iphone) snprintf(b, sizeof b, "IPHONE COUPÉ");
   else if (n) snprintf(b, sizeof b, "%d NOTIF%s À LIRE", n, n > 1 ? "S" : "");
   else snprintf(b, sizeof b, "RIEN DE NEUF");
-  monoTxt(b, 374, 400, 15, n ? BLANC : GRIS, DROITE);
+  monoTxt(b, 374, 404, 18, n ? BLANC : GRIS_CLAIR, DROITE);
 }
 static void heureBinaire(const struct tm &d, int y, bool actif) {
   int v[4] = {d.tm_hour / 10, d.tm_hour % 10, d.tm_min / 10, d.tm_min % 10}, bitsMax[4] = {2, 4, 3, 4};
   const int c = 32, pas = 38; int xs[4] = {86, 86 + pas, 86 + 2 * pas + 30, 86 + 3 * pas + 30};
   const char *p[] = {"8", "4", "2", "1"};
-  for (int j = 0; j < 4; j++) monoTxt(p[j], 66, y + j * pas + 21, 12, GRIS, DROITE);
+  for (int j = 0; j < 4; j++) monoTxt(p[j], 70, y + j * pas + 24, 18, GRIS_CLAIR, DROITE);
   for (int col = 0; col < 4; col++) {
     for (int j = 0; j < 4; j++) {
       int bit = 3 - j, x = xs[col], yy = y + j * pas;
       if (bit >= bitsMax[col]) continue;
       if ((v[col] >> bit) & 1) raye(x, yy, c, c, BLANC, 3, 2); else cadre(x, yy, c, c, FONCE);
     }
-    char n[3]; snprintf(n, sizeof n, "%d", v[col]); monoTxt(n, xs[col] + c / 2, y + 4 * pas + 14, 18, BLANC, CENTRE);
+    char n[3]; snprintf(n, sizeof n, "%d", v[col]); monoTxt(n, xs[col] + c / 2, y + 4 * pas + 20, 24, BLANC, CENTRE);
   }
   rect(xs[1] + c + 13, y + pas + 12, 4, 4, GRIS); rect(xs[1] + c + 13, y + 2 * pas + 18, 4, 4, GRIS);
   if (!S.r.secondes) return;
-  monoTxt("SEC", 286, y + 21, 12, GRIS);
-  for (int k = 0; k < 6; k++) {
-    int bit = 5 - k; bool on = (d.tm_sec >> bit) & 1;
-    if (actif) { if (on) rect(330, y + 28 + k * 17, 12, 12, accent()); else rect(330, y + 39 + k * 17, 12, 1, rgb565(0x4A4A4A)); }
-    char n[4]; snprintf(n, sizeof n, "%d", 1 << bit); monoTxt(n, 354, y + 38 + k * 17, 12, GRIS);
+  monoTxt("SEC", 374, y + 18, 18, GRIS_CLAIR, DROITE);
+  for (int k = 0; k < 6; k++) {   // libellés en 18 px, pas de 24 px (21/12)
+    int bit = 5 - k, yk = y + 34 + k * 24; bool on = (d.tm_sec >> bit) & 1;
+    if (actif) { if (on) rect(322, yk, 14, 14, accent()); else rect(322, yk + 13, 14, 1, rgb565(0x4A4A4A)); }
+    char n[4]; snprintf(n, sizeof n, "%d", 1 << bit); monoTxt(n, 374, yk + 15, 18, GRIS_CLAIR, DROITE);
   }
 }
 static void cadranJournee(const struct tm &d, uint32_t t, uint32_t ta, const char *h) {
   int min = d.tm_hour * 60 + d.tm_min, hh = d.tm_hour;
   monoTxt(h, 36, 108, 44, BLANC);
   char b[32];
-  snprintf(b, sizeof b, "%d MIN ÉCOULÉES", min); monoTxt(b, 374, 84, 12, GRIS, DROITE);
-  snprintf(b, sizeof b, "%d À VENIR", 1440 - min); monoTxt(b, 374, 104, 12, BLANC, DROITE);
-  const int y0 = 126, dy = 8; const float dx = 338.0f / 60; bool actif = t < S.actifJusqua;
+  snprintf(b, sizeof b, "%d PASSÉES", min); monoTxt(b, 374, 86, 18, GRIS_CLAIR, DROITE);
+  snprintf(b, sizeof b, "%d À VENIR", 1440 - min); monoTxt(b, 374, 110, 18, BLANC, DROITE);
+  const int y0 = 132, dy = 8; const float dx = 338.0f / 60; bool actif = t < S.actifJusqua;
   for (int r = 0; r < 24; r++) {
     int y = y0 + r * dy; bool cour = r == hh;
     for (int c = 0; c < 60; c++) {
@@ -271,23 +271,19 @@ static void cadranJournee(const struct tm &d, uint32_t t, uint32_t ta, const cha
       else if (i == min) { if (!actif || (t / 500) % 2) rect(x - 1, y - 3, 5, 10, BLANC); }
       else if (c % 15 == 0) rect(x + 1, y + 1, 1, 1, rgb565(0x4A4A4A));
     }
-    if ((r % 6 == 0 && abs(r - hh) > 1) || cour) { snprintf(b, sizeof b, "%02d", r); monoTxt(b, 30, y + 5, 12, cour ? BLANC : GRIS, DROITE); }
+    if ((r % 6 == 0 && abs(r - hh) > 2) || cour) { snprintf(b, sizeof b, "%02d", r); monoTxt(b, 32, y + 7, 18, cour ? BLANC : GRIS_CLAIR, DROITE); }
   }
-  ligneH(36, 374, 342);
-  infos(346, ta);
 }
 static void cadranLissajous(const struct tm &d, uint32_t ta, const char *h) {
   int a = d.tm_hour % 12 ? d.tm_hour % 12 : 12, b = d.tm_min / 5 + 1;
-  float dl = (d.tm_min % 5) * .3f + .2f; const float cx = W / 2.0f, cy = 180, r = 110;
+  float dl = (d.tm_min % 5) * .3f + .2f; const float cx = W / 2.0f, cy = 172, r = 96;
   for (int k = 0; k < 1400; k++) {
     float th = k / 1400.0f * PI * 2;
     rect((int)lroundf(cx + r * sinf(a * th + dl) - 1), (int)lroundf(cy + r * .92f * sinf(b * th) - 1), 2, 2, BLANC);
   }
   monoTxt(h, 36, 316, 30, BLANC);
   char l[40]; snprintf(l, sizeof l, "A %d · B %d · Δ %.1f", a, b, dl); virgule(l);
-  monoTxt(l, 374, 312, 12, GRIS, DROITE);
-  ligneH(36, 374, 342);
-  infos(346, ta);
+  monoTxt(l, 374, 312, 18, GRIS_CLAIR, DROITE);
 }
 // coupe s (UTF-8) pour qu’il tienne dans lmax avec la police p
 static void tronquer(const Police &p, char *s, int lmax) {   // coupe avec « … » si le texte est trop long
@@ -325,7 +321,10 @@ static void ligneSoleil(const struct tm &d, int y) {
 // iPhone en pixels : contour 14 × 22, barrette en bas ; barré quand la liaison est coupée
 static void iconeIphone(int x, int yBase, uint16_t c, bool barre) {   // 18 × 30, barré en diagonale si absent
   cadre(x, yBase - 30, 18, 30, c); cadre(x + 1, yBase - 29, 16, 28, c); rect(x + 6, yBase - 6, 6, 2, c);
-  if (barre) for (int k = 0; k < 14; k++) { rect(x - 3 + k * 2, yBase - 32 + k * 2 + 2, 3, 3, NOIR); rect(x - 3 + k * 2, yBase - 32 + k * 2, 2, 2, c); }
+  if (barre) {   // barre épaisse détourée de noir, comme le Wi-Fi
+    for (int k = 0; k <= 16; k++) rect(x - 5 + k * 2, yBase - 35 + k * 2, 7, 7, NOIR);
+    for (int k = 0; k <= 16; k++) rect(x - 3 + k * 2, yBase - 33 + k * 2, 3, 3, BLANC);
+  }
 }
 // bas du cadran Signal : température et ciel à gauche, notifications à droite, tout en 24 px et plus
 static void basSignal(int y) {
@@ -344,12 +343,17 @@ static void basSignal(int y) {
   if (!S.r.notifCadran) return;
   // une seule ligne, avec une icône d’iPhone (« IPHONE ABSENT prend deux lignes », 21/12)
   int n = nbNonLues(); int yb = y + 54;
-  const char *a = nullptr;
-  if (!S.r.iphone) a = "COUPÉ"; else if (!S.iphoneRelie && !n) a = "ABSENT"; else if (!n) a = "RIEN";
-  if (a) { int la = monoTxt(a, 374, yb - 8, 24, GRIS, DROITE); iconeIphone(374 - la - 18 - 18, yb - 8 + 4, GRIS, !S.r.iphone || !S.iphoneRelie); return; }
+  // sans texte (« que veut dire RIEN ? », 21/12) : icône seule si relié, barrée si absent, + chiffre s’il y a du neuf
+  bool absent = !S.r.iphone || !S.iphoneRelie;
+  if (!n || !S.r.iphone) { iconeIphone(374 - 18, yb, absent ? GRIS : BLANC, absent); return; }
   char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
   int lc = monoTxt(c, 374, yb, 44, BLANC, DROITE);
-  iconeIphone(374 - lc - 12 - 18, yb, BLANC, false);
+  iconeIphone(374 - lc - (absent ? 20 : 12) - 18, yb, absent ? GRIS : BLANC, absent);
+}
+static void ligneCentre(const struct tm &d, uint32_t t, int y) {   // même ligne que Signal pour les autres cadrans (21/12)
+  TypeSignal sg = signalType(t);
+  if (sg != CALME) monoTxt(signalNom(sg), W / 2, y, 24, sg == FAIBLE ? ROUGE : BLANC, CENTRE);
+  else ligneSoleil(d, y);
 }
 static void cadran(uint32_t t, uint32_t ta) {
   struct tm d = maintenant();
@@ -361,9 +365,13 @@ static void cadran(uint32_t t, uint32_t ta) {
   drapeaux(36 + tw + 10, xb, nuitActive(), nddActif(d), false);
   ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min);
-  if (!strcmp(S.r.cadran, "binaire")) { heureBinaire(d, 72, t < S.actifJusqua); barres24(d, 278); ligneH(36, 374, 342); infos(346, ta); return; }
-  if (!strcmp(S.r.cadran, "journee")) { cadranJournee(d, t, ta, h); return; }
-  if (!strcmp(S.r.cadran, "lissajous")) { cadranLissajous(d, ta, h); return; }
+  // autres cadrans : même bas que Signal (ligne du soleil centrée, météo et iPhone en 24 px)
+  bool autre = true;
+  if (!strcmp(S.r.cadran, "binaire")) { heureBinaire(d, 78, t < S.actifJusqua); barres24(d, 270, 24); }
+  else if (!strcmp(S.r.cadran, "journee")) cadranJournee(d, t, ta, h);
+  else if (!strcmp(S.r.cadran, "lissajous")) cadranLissajous(d, ta, h);
+  else autre = false;
+  if (autre) { ligneCentre(d, t, 364); ligneH(36, 374, 398); basSignal(406); return; }
   // Signal : tout le texte en 24 px au moins, gris éclairci, rien dans les 50 px du bas près des bords
   // (« textes vraiment trop petits, pas assez contrastés, écran incurvé en bas », essai du 21/12)
   chiffres(h, (W - largeurChiffres(h, 20)) / 2, 100, 20, BLANC);   // descendue : l’heure et la ligne du soleil forment un bloc (21/12)
