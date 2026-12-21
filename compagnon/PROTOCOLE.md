@@ -46,7 +46,8 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 | `heure` | `t` (secondes Unix), `tz` (minutes par rapport à UTC) | règle l’horloge, envoyé à chaque connexion |
 | `sonner` | | trois bips courts |
 | `essai-reveil` | | joue le réveil une fois |
-| `wifi` | `ssid`, `mdp` | enregistre le réseau ; le mot de passe n’est jamais renvoyé |
+| `wifi` | `n` (0 à 4), `ssid`, `mdp` | enregistre le réseau à l’emplacement `n` (absent = 0) ; `ssid` vide = retirer ; le mot de passe n’est jamais renvoyé. En automatique, la montre prend le premier emplacement à portée : l’ordre est l’ordre de préférence |
+| `wifi-choix` | `n` | `-1` = automatique, sinon seulement l’emplacement `n` ; aussi réglable sur la montre (Réglages › Réseau Wi-Fi), gardé après redémarrage |
 | `stib-cle` | `cle` | enregistre la clé de l’API STIB (portail Belgian Mobility) ; jamais renvoyée |
 | `meteo` | `ville`, `freq` (minutes) | ville et fréquence de la météo |
 | `trams` | `l` : liste d’au plus 4 `{arret, ligne, sens, marche}` | arrêts de tram tels qu’écrits par Laurent ; la montre retrouve chaque identifiant d’arrêt STIB et le garde ; `marche` = minutes à pied, pour « Pars maintenant » ; l’appli renvoie la liste à chaque connexion |

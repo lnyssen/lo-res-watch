@@ -12,6 +12,7 @@ L’image ci-dessus est dessinée **par le code du firmware lui-même**, compil�
 |---|---|
 | Cadran (Signal, Binaire, Journée, Lissajous, économie, toujours allumé) | horloge sur pile PCF85063, heure de l’iPhone, NTP |
 | Notifications, bannière, bip | iPhone en Bluetooth (ANCS), filtres de l’appli |
+| Wi-Fi | jusqu’à 5 réseaux (maison, boulot, partage de connexion de l’iPhone en dernier), 2,4 GHz seulement ; en auto le premier de la liste à portée, ou un réseau imposé (appli ou Réglages › Réseau Wi-Fi) ; hors de portée, nouvel essai à 1, 2, 5, 10 puis 30 min |
 | Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
 | Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli), jusqu’à 4 arrêts : un appel par arrêt à l’ouverture de l’écran Tram puis par minute, seulement aux heures choisies |
 | Agenda | Wi-Fi, liens privés iCal (Google, Outlook), jusqu’à 8 agendas ; sinon alertes du Calendrier de l’iPhone (ANCS) |
