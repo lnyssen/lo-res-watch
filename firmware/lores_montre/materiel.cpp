@@ -88,10 +88,17 @@ static bool lireToucher(int &x, int &y) {
   return true;
 }
 static void tactileTick() {
-  int x, y;
+  // doigt levé seulement après 60 ms sans contact : une lecture manquée au milieu d’un glissé le coupait
+  // en deux petits gestes sous le seuil (« je dois remonter deux fois », essai du 21/12)
+  static uint32_t vuDernier = 0;
+  int x, y; uint32_t t = millis();
   bool doigt = (digitalRead(TP_INT) == LOW || appui) && lireToucher(x, y);
-  if (doigt) { if (!appui) { appui = true; tx0 = x; ty0 = y; } txd = x; tyd = y; }
-  else if (appui) { appui = false; toucher(txd, tyd, txd - tx0, tyd - ty0); }
+  if (doigt) { if (!appui) { appui = true; tx0 = x; ty0 = y; } txd = x; tyd = y; vuDernier = t; }
+  else if (appui && t - vuDernier > 60) {
+    appui = false;
+    Serial.printf("toucher %d,%d -> %d,%d (dx %d, dy %d) écran %d\n", tx0, ty0, txd, tyd, txd - tx0, tyd - ty0, (int)S.ecran);
+    toucher(txd, tyd, txd - tx0, tyd - ty0);
+  }
 }
 
 // ---------- boutons ----------

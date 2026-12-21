@@ -71,12 +71,16 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
   char b[8]; snprintf(b, sizeof b, "%d %%", S.batt);
   uint16_t c = battFaible() ? ROUGE : BLANC;
   int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
+  // 5 barres, une par tranche de 20 % (1–20 % = 1 barre … 81–100 % = 5), demandé le 21/12
   int x0 = xd - tw - 8 - 58;   // jauge collée au pourcentage
-  int on = (S.batt + 9) / 10;
-  for (int i = 0; i < 10; i++) {
-    if (i < on) rect(x0 + i * 6, y - 16, 4, 16, c); else rect(x0 + i * 6, y - 1, 4, 1, FONCE);
+  int on = S.batt <= 0 ? 0 : (S.batt + 19) / 20;
+  for (int i = 0; i < 5; i++) rect(x0 + i * 12, y - 16, 10, 16, i < on ? c : FONCE);
+  if (S.charge) {   // en charge : un éclair dessiné en pixels (le « + » ne se comprenait pas)
+    static const char *E[] = {"....##", "...##.", "..##..", ".#####", "...##.", "..##..", ".##...", "##...."};
+    int xe = x0 - 8 - 12, ye = y - 16;
+    for (int r = 0; r < 8; r++) for (int k = 0; k < 6; k++) if (E[r][k] == '#') rect(xe + k * 2, ye + r * 2, 2, 2, c);
+    return xe;
   }
-  if (S.charge) return x0 - 6 - monoTxt("+", x0 - 6, y, T_ENTETE, c, DROITE);
   return x0;
 }
 // NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
@@ -823,8 +827,9 @@ static void toucherReglage(int id) {
 void toucher(int x, int y, int dx, int dy) {
   uint32_t t = millisMontre();
   if (abs(dx) > 40 && abs(dx) > abs(dy)) { if (!enVeille(t)) aller(S.ecran + (dx < 0 ? 1 : -1)); else contact(); return; }
+  if (abs(dy) > 40 && abs(dy) > abs(dx) && enVeille(t) && S.ecran == E_NOTIFS && dy < 0 && !S.reveil.sonne) { aller(E_CADRAN); return; }
   // comme sur l’iPhone : glisser vers le bas sur le cadran = notifications, vers le haut = retour au cadran
-  if (abs(dy) > 60 && abs(dy) > abs(dx) && !enVeille(t) && !S.reveil.sonne) {
+  if (abs(dy) > 40 && abs(dy) > abs(dx) && !enVeille(t) && !S.reveil.sonne) {
     if (S.ecran == E_CADRAN && dy > 0) { aller(E_NOTIFS); return; }
     if (S.ecran == E_NOTIFS && dy < 0) { aller(E_CADRAN); return; }
   }
