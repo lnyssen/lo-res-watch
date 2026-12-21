@@ -74,13 +74,17 @@ bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > del
 static const int T_ENTETE = 24, Y_ENTETE = 48, Y_LIGNE_ENTETE = 64;   // 24 px depuis le 2e essai (18 encore trop petit)
 // Wi-Fi dans l’en-tête, à gauche de la batterie (demandé le 21/12) : blanc si relié, gris et barré sinon
 static int wifi(int xd, int y) {
-  // pixels de 3 px (au lieu de 2) : l’icône barrée était « trop fine » sur la montre (21/12)
-  static const char *const I[] = {"..#####..", ".#.....#.", "#..###..#", "..#...#..", ".........", "...###..."};
-  const int P = 3; int x = xd - 9 * P, y0 = y - 18; bool ok = S.wifiRelie; uint16_t c = ok ? BLANC : rgb565(0x8A8A8A);
-  for (int r = 0; r < 6; r++) for (int k = 0; k < 9; k++) if (I[r][k] == '#') rect(x + k * P, y0 + r * P, P, P, c);
-  if (!ok) {   // barre en biais, aussi épaisse que les arcs, détourée de noir pour bien se lire
-    for (int k = 0; k <= 9; k++) rect(x - 1 + k * 3, y0 - 2 + k * 2, 6, 6, NOIR);
-    for (int k = 0; k <= 9; k++) rect(x + k * 3, y0 - 1 + k * 2, 3, 3, BLANC);
+  // dessinée au pixel : point + deux arcs de 4 px d’épaisseur, en éventail à 45° (« pas encore satisfait », 21/12)
+  const int LI = 28, HI = 21; int x = xd - LI, y0 = y - HI + 1; bool ok = S.wifiRelie;
+  uint16_t c = ok ? BLANC : rgb565(0x5A5A5A);
+  for (int py = 0; py < HI; py++) for (int px = 0; px < LI; px++) {
+    float dx = px - (LI - 1) / 2.0f, dy = (HI - 1) - py, d = sqrtf(dx * dx + dy * dy);
+    bool dansAngle = fabsf(dx) <= dy * 1.05f;
+    if (d <= 3.2f || (dansAngle && ((d >= 8 && d <= 12) || (d >= 16 && d <= 20.5f)))) rect(x + px, y0 + py, 1, 1, c);
+  }
+  if (!ok) {   // barre blanche de 3 px, détourée de noir, du coin haut gauche au coin bas droit
+    for (int k = 0; k <= 22; k++) { int bx = x + 2 + k, by = y0 - 1 + k; rect(bx - 2, by - 2, 7, 7, NOIR); }
+    for (int k = 0; k <= 22; k++) { int bx = x + 2 + k, by = y0 - 1 + k; rect(bx, by, 3, 3, BLANC); }
   }
   return x;
 }
@@ -392,8 +396,8 @@ static void cadranRepos() {
   chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0xC8C8C8));
   // date « LUN.21.12 » et batterie en 24 px (demandé le 21/12) ; température retirée faute de place
   char b[24];
-  snprintf(b, sizeof b, "%s.%02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1); monoTxt(b, 50 + dx, 324 + dy, 24, rgb565(0xA0A0A0));
-  snprintf(b, sizeof b, "%d%%", S.batt); monoTxt(b, 360 + dx, 324 + dy, 24, battFaible() ? rgb565(0xA33B34) : rgb565(0xA0A0A0), DROITE);
+  snprintf(b, sizeof b, "%s.%02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1); monoTxt(b, 50 + dx, 324 + dy, 24, rgb565(0xB4B4B4)); monoTxt(b, 51 + dx, 324 + dy, 24, rgb565(0xB4B4B4));   // doublé d’1 px : plus gras (21/12)
+  snprintf(b, sizeof b, "%d%%", S.batt); { uint16_t cb = battFaible() ? rgb565(0xA33B34) : rgb565(0xB4B4B4); monoTxt(b, 359 + dx, 324 + dy, 24, cb, DROITE); monoTxt(b, 360 + dx, 324 + dy, 24, cb, DROITE); }
   if (nbNonLues()) rect(W / 2 - 4 + dx, 348 + dy, 8, 8, rgb565(0x8A8A8A));
 }
 
