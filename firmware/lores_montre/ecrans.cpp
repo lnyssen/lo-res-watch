@@ -282,8 +282,8 @@ static void cadran(uint32_t t, uint32_t ta) {
   monoTxt(b, 36, 236, 18, GRIS);
   monoTxt(signalNom(sg), 374, 236, 18, sg == FAIBLE ? ROUGE : GRIS, DROITE);
   Forme f{sg, ta / 600.0f, 1};
-  if (t < S.actifJusqua && S.r.secondes) {   // secondes visibles 4 s après un geste, puis image figée
-    float sec = d.tm_sec + (t % 1000) / 1000.0f; int xc = 36 + (int)lroundf(sec / 60 * 338);
+  if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
+    float sec = d.tm_sec + (t < S.actifJusqua ? (t % 1000) / 1000.0f : 0); int xc = 36 + (int)lroundf(sec / 60 * 338);
     for (int x = 36; x <= 374; x += 6) rect(x, 278, 2, 1, rgb565(0x333333));
     f.echelle = (xc - 36) / 338.0f;
     if (xc > 38) onde(36, xc, 278, 18, forme, &f, couleurOnde());
