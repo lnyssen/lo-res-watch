@@ -66,15 +66,15 @@ bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > del
 
 // ---------- barre du haut et batterie ----------
 // En-tête en 18 px : à 15 px, date et batterie étaient trop petites sur la vraie montre (essai du 21/12).
-static const int T_ENTETE = 18, Y_ENTETE = 45, Y_LIGNE_ENTETE = 60;
+static const int T_ENTETE = 24, Y_ENTETE = 48, Y_LIGNE_ENTETE = 64;   // 24 px depuis le 2e essai (18 encore trop petit)
 static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est dessiné
   char b[8]; snprintf(b, sizeof b, "%d %%", S.batt);
   uint16_t c = battFaible() ? ROUGE : BLANC;
   int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
-  int x0 = xd - tw - 12 - 58;
+  int x0 = xd - tw - 8 - 58;   // jauge collée au pourcentage
   int on = (S.batt + 9) / 10;
   for (int i = 0; i < 10; i++) {
-    if (i < on) rect(x0 + i * 6, y - 13, 4, 13, c); else rect(x0 + i * 6, y - 1, 4, 1, FONCE);
+    if (i < on) rect(x0 + i * 6, y - 16, 4, 16, c); else rect(x0 + i * 6, y - 1, 4, 1, FONCE);
   }
   if (S.charge) return x0 - 6 - monoTxt("+", x0 - 6, y, T_ENTETE, c, DROITE);
   return x0;
@@ -90,8 +90,7 @@ static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
   }
 }
 static void barre(Ecran e) {
-  char b[40]; snprintf(b, sizeof b, "%02d / %s", (int)e + 1, NOMS_ECRANS[e]);
-  int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, GRIS);
+  int tw = monoTxt(NOMS_ECRANS[e], 36, Y_ENTETE, T_ENTETE, GRIS);   // sans numéro : en 24 px, « 02 / NOTIFICATIONS » touchait la batterie
   struct tm t = maintenant();
   int xb = batterie(374, Y_ENTETE);
   drapeaux(36 + tw + 14, xb, nuitActive(), nddActif(t), economie());
@@ -264,7 +263,7 @@ static void cadran(uint32_t t, uint32_t ta) {
   struct tm d = maintenant();
   if (economie()) { cadranEco(d); return; }
   char b[48];
-  snprintf(b, sizeof b, "%s %02d.%02d.%04d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1, d.tm_year + 1900);
+  snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);   // sans l’année : en 24 px elle touchait la batterie
   int tw = monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
   int xb = batterie(374, Y_ENTETE);
   drapeaux(36 + tw + 14, xb, nuitActive(), nddActif(d), false);
@@ -274,13 +273,13 @@ static void cadran(uint32_t t, uint32_t ta) {
   if (!strcmp(S.r.cadran, "journee")) { cadranJournee(d, t, ta, h); return; }
   if (!strcmp(S.r.cadran, "lissajous")) { cadranLissajous(d, ta, h); return; }
   // Signal
-  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 90, 20, BLANC);
+  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 98, 20, BLANC);
   float frac = (d.tm_hour * 3600 + d.tm_min * 60 + d.tm_sec) / 86400.0f;
   TypeSignal sg = signalType(t);
   (void)frac;
   snprintf(b, sizeof b, "J %d · S %d", jourAnnee(d), semaineISO(d));   // en 18 px, la fraction du jour ne tient plus
-  monoTxt(b, 36, 236, 18, GRIS);
-  monoTxt(signalNom(sg), 374, 236, 18, sg == FAIBLE ? ROUGE : GRIS, DROITE);
+  monoTxt(b, 36, 254, 18, GRIS);
+  monoTxt(signalNom(sg), 374, 254, 18, sg == FAIBLE ? ROUGE : GRIS, DROITE);
   Forme f{sg, ta / 600.0f, 1};
   if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
     // fraction de seconde mesurée depuis le dernier changement de tm_sec : avec t % 1000, les deux horloges
@@ -289,14 +288,14 @@ static void cadran(uint32_t t, uint32_t ta) {
     if (d.tm_sec != secPrec) { secPrec = d.tm_sec; tSec = t; }
     float fr = t < S.actifJusqua ? fminf(.999f, (t - tSec) / 1000.0f) : 0;
     float sec = d.tm_sec + fr; int xc = 36 + (int)lroundf(sec / 60 * 338);
-    for (int x = 36; x <= 374; x += 6) rect(x, 278, 2, 1, rgb565(0x333333));
+    for (int x = 36; x <= 374; x += 6) rect(x, 298, 2, 1, rgb565(0x333333));
     f.echelle = (xc - 36) / 338.0f;
-    if (xc > 38) onde(36, xc, 278, 18, forme, &f, couleurOnde());
-    rect(xc, 252, 1, 52, accent());
-    snprintf(b, sizeof b, "%02d", (int)sec); monoTxt(b, xc + 5, 266, 18, accent());
-  } else onde(36, 374, 278, 18, forme, &f, couleurOnde());
-  barres24(d, 318); ligneH(36, 374, 390);
-  infos(400, ta, false);
+    if (xc > 38) onde(36, xc, 298, 18, forme, &f, couleurOnde());
+    rect(xc, 272, 1, 52, accent());
+    snprintf(b, sizeof b, "%02d", (int)sec); monoTxt(b, xc + 5, 286, 18, accent());
+  } else onde(36, 374, 298, 18, forme, &f, couleurOnde());
+  barres24(d, 338); ligneH(36, 374, 406);
+  infos(414, ta, false);
 }
 static void cadranRepos() {
   // toujours allumé : gris, léger décalage chaque minute contre le marquage
@@ -787,6 +786,11 @@ static void toucherReglage(int id) {
 void toucher(int x, int y, int dx, int dy) {
   uint32_t t = millisMontre();
   if (abs(dx) > 40 && abs(dx) > abs(dy)) { if (!enVeille(t)) aller(S.ecran + (dx < 0 ? 1 : -1)); else contact(); return; }
+  // comme sur l’iPhone : glisser vers le bas sur le cadran = notifications, vers le haut = retour au cadran
+  if (abs(dy) > 60 && abs(dy) > abs(dx) && !enVeille(t) && !S.reveil.sonne) {
+    if (S.ecran == E_CADRAN && dy > 0) { aller(E_NOTIFS); return; }
+    if (S.ecran == E_NOTIFS && dy < 0) { aller(E_CADRAN); return; }
+  }
   if (S.reveil.sonne) { S.reveil.sonne = false; contact(); return; }
   if (S.banniere >= 0 && y < 120) { S.banniere = -1; aller(E_NOTIFS); return; }
   if (enVeille(t)) { contact(); return; }   // toucher pour allumer

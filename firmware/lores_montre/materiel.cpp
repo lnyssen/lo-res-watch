@@ -118,7 +118,10 @@ static void gestesTick(bool allume) {
   if (!allume && az > 0.75f && t - basDepuis < 1500 && basDepuis) { basDepuis = 0; leverPoignet(); }
   if (az < -0.8f) { if (!faceDessousDepuis) faceDessousDepuis = t; if (!retourne && t - faceDessousDepuis > 1000) { retourne = true; retourner(); } }
   else { faceDessousDepuis = 0; retourne = false; }
-  if (allume && az < 0.3f) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 1200) S.poignetBaisse = true; } else horsVueDepuis = 0;
+  // Poignet baissé : montre presque verticale ou au-delà, au moins 1,5 s, et pas touchée depuis 3 s.
+  // (Essai du 21/12 : avec « az < 0,3 » sans délai, l’écran s’éteignait en tenant la montre droite pour la regarder.)
+  bool toucheeRecemment = millisMontre() - S.dernierContact < 3000;
+  if (allume && az < 0.15f && !toucheeRecemment) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 1500) S.poignetBaisse = true; } else horsVueDepuis = 0;
 }
 
 // ---------- batterie ----------
