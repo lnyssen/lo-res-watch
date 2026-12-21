@@ -7,6 +7,11 @@
 #include <math.h>
 #include <stdlib.h>
 #include <ctype.h>
+#ifdef LORES_HOTE   // aperçu sur l’ordinateur : pas de port série
+#define JOURNAL(...) ((void)0)
+#else
+#define JOURNAL(...) Serial.printf(__VA_ARGS__)
+#endif
 
 #ifndef PI
 #define PI 3.14159265358979f
@@ -69,20 +74,29 @@ bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > del
 static const int T_ENTETE = 24, Y_ENTETE = 48, Y_LIGNE_ENTETE = 64;   // 24 px depuis le 2e essai (18 encore trop petit)
 // Wi-Fi dans l’en-tête, à gauche de la batterie (demandé le 21/12) : blanc si relié, gris et barré sinon
 static int wifi(int xd, int y) {
-  static const char *const I[] = {"..#####..", ".#.....#.", "#..###..#", "..#...#..", "....#....", "....#...."};
-  int x = xd - 18, y0 = y - 16; bool ok = S.wifiRelie; uint16_t c = ok ? BLANC : rgb565(0x6A6A6A);
-  for (int r = 0; r < 6; r++) for (int k = 0; k < 9; k++) if (I[r][k] == '#') rect(x + k * 2, y0 + 2 + r * 2, 2, 2, c);
-  if (!ok) for (int k = 0; k < 9; k++) rect(x + k * 2, y0 + k * 2, 2, 2, GRIS);
+  // dessinée au pixel : point + deux arcs de 4 px d’épaisseur, en éventail à 45° (« pas encore satisfait », 21/12)
+  const int LI = 28, HI = 21; int x = xd - LI, y0 = y - HI + 1; bool ok = S.wifiRelie;
+  uint16_t c = ok ? BLANC : rgb565(0x5A5A5A);
+  for (int py = 0; py < HI; py++) for (int px = 0; px < LI; px++) {
+    float dx = px - (LI - 1) / 2.0f, dy = (HI - 1) - py, d = sqrtf(dx * dx + dy * dy);
+    bool dansAngle = fabsf(dx) <= dy * 1.05f;
+    if (d <= 3.2f || (dansAngle && ((d >= 8 && d <= 12) || (d >= 16 && d <= 20.5f)))) rect(x + px, y0 + py, 1, 1, c);
+  }
+  if (!ok) {   // barre blanche de 3 px, détourée de noir, du coin haut gauche au coin bas droit
+    for (int k = 0; k <= 22; k++) { int bx = x + 2 + k, by = y0 - 1 + k; rect(bx - 2, by - 2, 7, 7, NOIR); }
+    for (int k = 0; k <= 22; k++) { int bx = x + 2 + k, by = y0 - 1 + k; rect(bx, by, 3, 3, BLANC); }
+  }
   return x;
 }
 static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est dessiné
-  char b[8]; snprintf(b, sizeof b, "%d %%", S.batt);
+  char b[8]; snprintf(b, sizeof b, "%d%%", S.batt);   // sans espace (demandé le 21/12)
   uint16_t c = battFaible() ? ROUGE : BLANC;
   int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
   // 5 barres, une par tranche de 20 % (1–20 % = 1 barre … 81–100 % = 5), demandé le 21/12
-  int x0 = xd - tw - 8 - 58;   // jauge collée au pourcentage
+  // jauge réduite de moitié (« elle prend beaucoup de place », 21/12) : 5 barres de 4 px, 28 px en tout
+  int x0 = xd - tw - 8 - 28;
   int on = S.batt <= 0 ? 0 : (S.batt + 19) / 20;
-  for (int i = 0; i < 5; i++) rect(x0 + i * 12, y - 16, 10, 16, i < on ? c : FONCE);
+  for (int i = 0; i < 5; i++) rect(x0 + i * 6, y - 16, 4, 16, i < on ? c : FONCE);
   if (S.charge) {   // en charge : un éclair dessiné en pixels (le « + » ne se comprenait pas)
     static const char *E[] = {"....##", "...##.", "..##..", ".#####", "...##.", "..##..", ".##...", "##...."};
     int xe = x0 - 8 - 12, ye = y - 16;
@@ -92,13 +106,17 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
   return wifi(x0 - 8, y);
 }
 // NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
+// Ne pas déranger et heures de nuit : un croissant de lune dessiné (à la place de « NPD » / « NUIT », 21/12)
+static void lune(int x, int yBase, uint16_t c) {
+  static const char *const I[] = {"...####.", ".###....", ".##.....", "##......", "##......", "##......", ".##.....", ".###...#", "...####."};
+  for (int r = 0; r < 9; r++) for (int k = 0; I[r][k]; k++) if (I[r][k] == '#') rect(x + k * 2, yBase - 18 + r * 2, 2, 2, c);
+}
 static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
-  const char *m[3] = {nuit ? "NUIT" : npd ? "NPD" : nullptr, eco ? "ÉCO" : nullptr, nullptr};
-  for (int i = 0; i < 2; i++) {
-    if (!m[i]) continue;
-    int w = largeur(mono(T_ENTETE), m[i]);
+  if (nuit || npd) { if (x + 16 > xMax - 4) return; lune(x, Y_ENTETE, BLANC); x += 16 + 12; }
+  if (eco) {
+    int w = largeur(mono(T_ENTETE), "ÉCO");
     if (x + w > xMax - 4) return;
-    monoTxt(m[i], x, Y_ENTETE, T_ENTETE, i == 1 && battFaible() ? ROUGE : BLANC); x += w + 12;
+    monoTxt("ÉCO", x, Y_ENTETE, T_ENTETE, battFaible() ? ROUGE : BLANC);
   }
 }
 static void barre(Ecran e) {
@@ -298,8 +316,11 @@ static void ligneSoleil(const struct tm &d, int y) {
   // icônes à la place des mots (demandé le 21/12) : soleil qui monte à gauche, qui descend à droite
   char lv[12], cc[12];
   heureSoleil(d, true, lv); heureSoleil(d, false, cc);
-  icone(LEVER_I, 12, 36, y, GRIS_CLAIR); monoTxt(lv, 36 + 30 + 10, y, 24, BLANC);
-  int r = monoTxt(cc, 374, y, 24, BLANC, DROITE); icone(COUCHER_I, 12, 374 - r - 10 - 30, y, GRIS_CLAIR);
+  // groupe centré sous l’heure (21/12) : [lever] 08:42    [coucher] 16:39
+  int lt = largeur(mono(24), lv), lc = largeur(mono(24), cc), ecart = 44;
+  int x = (W - (30 + 10 + lt + ecart + 30 + 10 + lc)) / 2;
+  icone(LEVER_I, 12, x, y, GRIS_CLAIR); x += 40; monoTxt(lv, x, y, 24, BLANC); x += lt + ecart;
+  icone(COUCHER_I, 12, x, y, GRIS_CLAIR); x += 40; monoTxt(cc, x, y, 24, BLANC);
 }
 // iPhone en pixels : contour 14 × 22, barrette en bas ; barré quand la liaison est coupée
 static void iconeIphone(int x, int yBase, uint16_t c, bool barre) {   // 18 × 30, barré en diagonale si absent
@@ -345,10 +366,10 @@ static void cadran(uint32_t t, uint32_t ta) {
   if (!strcmp(S.r.cadran, "lissajous")) { cadranLissajous(d, ta, h); return; }
   // Signal : tout le texte en 24 px au moins, gris éclairci, rien dans les 50 px du bas près des bords
   // (« textes vraiment trop petits, pas assez contrastés, écran incurvé en bas », essai du 21/12)
-  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 84, 20, BLANC);
+  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 100, 20, BLANC);   // descendue : l’heure et la ligne du soleil forment un bloc (21/12)
   TypeSignal sg = signalType(t);
-  if (sg != CALME) monoTxt(signalNom(sg), 36, 246, 24, sg == FAIBLE ? ROUGE : BLANC);
-  else ligneSoleil(d, 246);
+  if (sg != CALME) monoTxt(signalNom(sg), W / 2, 226, 24, sg == FAIBLE ? ROUGE : BLANC, CENTRE);
+  else ligneSoleil(d, 226);
   Forme f{sg, ta / 600.0f, 1};
   if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
     // fraction de seconde mesurée depuis le dernier changement de tm_sec : avec t % 1000, les deux horloges
@@ -373,11 +394,11 @@ static void cadranRepos() {
   int dx = (d.tm_min % 5 - 2) * 3, dy = (d.tm_min % 3 - 1) * 3;
   char h[6]; hm(h, d.tm_hour, d.tm_min);
   chiffres(h, (W - largeurChiffres(h, 20)) / 2 + dx, 170 + dy, 20, rgb565(0xC8C8C8));
+  // date « LUN.21.12 » et batterie en 24 px (demandé le 21/12) ; température retirée faute de place
   char b[24];
-  snprintf(b, sizeof b, "%s %d", JOURS[d.tm_wday], d.tm_mday); monoTxt(b, 50 + dx, 320 + dy, 18, rgb565(0xA0A0A0));
-  if (S.meteo.valide) { snprintf(b, sizeof b, "%d °C", S.meteo.temp); monoTxt(b, W / 2 + dx, 320 + dy, 18, rgb565(0xA0A0A0), CENTRE); }
-  snprintf(b, sizeof b, "%d %%", S.batt); monoTxt(b, 360 + dx, 320 + dy, 18, battFaible() ? rgb565(0xA33B34) : rgb565(0xA0A0A0), DROITE);
-  if (nbNonLues()) rect(W / 2 - 3 + dx, 340 + dy, 6, 6, rgb565(0x8A8A8A));
+  snprintf(b, sizeof b, "%s.%02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1); monoTxt(b, 50 + dx, 324 + dy, 24, rgb565(0xB4B4B4)); monoTxt(b, 51 + dx, 324 + dy, 24, rgb565(0xB4B4B4));   // doublé d’1 px : plus gras (21/12)
+  snprintf(b, sizeof b, "%d%%", S.batt); { uint16_t cb = battFaible() ? rgb565(0xA33B34) : rgb565(0xB4B4B4); monoTxt(b, 359 + dx, 324 + dy, 24, cb, DROITE); monoTxt(b, 360 + dx, 324 + dy, 24, cb, DROITE); }
+  if (nbNonLues()) rect(W / 2 - 4 + dx, 348 + dy, 8, 8, rgb565(0x8A8A8A));
 }
 
 // ---------- écrans secondaires ----------
@@ -777,10 +798,15 @@ bool animationEnCours(uint32_t t) {
 void dessinerEcran(uint32_t t) {
   if (animationEnCours(t)) tGele = t;
   dessinEffacer();
+  // Retour au cadran seulement après 30 s d’écran éteint : avant, chaque mise en veille (même d’une seconde,
+  // montre tenue droite dans la main) ramenait au cadran, d’où « je vais page 2 des réglages et ça revient au cadran » (21/12)
+  static uint32_t veilleDepuis = 0;
   if (enVeille(t)) {
+    if (!veilleDepuis) veilleDepuis = t;
+    if (t - veilleDepuis > 30000) S.ecran = E_CADRAN;
     if (aodEffectif()) cadranRepos();
-    S.ecran = E_CADRAN;
   } else {
+    veilleDepuis = 0;
     switch (S.ecran) {
       case E_CADRAN: cadran(t, tGele); break;
       case E_NOTIFS: ecranNotifs(); break;
@@ -796,6 +822,11 @@ void dessinerEcran(uint32_t t) {
     }
     banniere(t);
   }
+  if (S.message && t - S.messageT < 1500) {   // message bref (montre retournée…)
+    int w = largeur(mono(30), S.message) + 48;
+    rect((W - w) / 2, 200, w, 70, NOIR); cadre((W - w) / 2, 200, w, 70, BLANC);
+    monoTxt(S.message, W / 2, 246, 30, BLANC, CENTRE);
+  } else S.message = nullptr;
   if (S.reveil.sonne) ecranReveilSonne();
 }
 
@@ -824,13 +855,16 @@ void retourCadran() {
 }
 void leverPoignet() {
   if (!S.r.lever || nuitActive()) return;
-  if (enVeille(millisMontre())) S.ecran = E_CADRAN;
   contact();
 }
 void retourner() {
   if (!S.r.retourner) return;
   S.silence = !S.silence;
   if (S.reveil.sonne) S.reveil.sonne = false;
+  // retour visible et sensible : on retournait la montre sans le vouloir et « NPD » apparaissait sans explication (21/12)
+  S.message = S.silence ? "SILENCE" : "SONS ACTIFS"; S.messageT = millisMontre();
+  JOURNAL("%s\n", S.message);
+  if (S.silence) vibrer(60); else vibrerSerie(2, 60, 80);
   contact();
 }
 
@@ -918,6 +952,7 @@ void toucher(int x, int y, int dx, int dy) {
 
 // ---------- vie de la montre ----------
 void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
+  JOURNAL("notif %lu ms : %s « %s » bip %d écran %d\n", (unsigned long)millisMontre(), n.cle, n.titre, bip, allumer);
   bool agenda = !strcmp(n.cle, "cal");
   Notif *liste = agenda ? S.agenda : S.notifs; uint8_t &nb = agenda ? S.nbAgenda : S.nbNotifs;
   for (int i = (nb < NB_NOTIFS ? nb : NB_NOTIFS - 1); i > 0; i--) liste[i] = liste[i - 1];
@@ -929,7 +964,10 @@ void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
   struct tm t = maintenant();
   if (nddActif(t) || nuitActive() || !allumer) return;      // listée, sans allumer l’écran ni biper
   S.banniere = 0; S.banniereT = millisMontre(); S.notifImpulsion = millisMontre() + 4000; contact();
+  // une courte vibration par défaut, même sans « bip » pour l’appli : sans elle, la notification passait inaperçue
+  // (« ça manque de réactivité », 21/12). Bip + double vibration pour les applis réglées sur « bip ».
   if (bip) { if (S.r.sons) sonSerie(2, 1320, 60, 50); if (S.r.vib) vibrerSerie(2, 120, 120); }
+  else if (S.r.vib) vibrer(90);
 }
 void vie() {
   uint32_t t = millisMontre();
