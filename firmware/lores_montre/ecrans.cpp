@@ -74,10 +74,14 @@ bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > del
 static const int T_ENTETE = 24, Y_ENTETE = 48, Y_LIGNE_ENTETE = 64;   // 24 px depuis le 2e essai (18 encore trop petit)
 // Wi-Fi dans l’en-tête, à gauche de la batterie (demandé le 21/12) : blanc si relié, gris et barré sinon
 static int wifi(int xd, int y) {
-  static const char *const I[] = {"..#####..", ".#.....#.", "#..###..#", "..#...#..", "....#....", "....#...."};
-  int x = xd - 18, y0 = y - 16; bool ok = S.wifiRelie; uint16_t c = ok ? BLANC : rgb565(0x6A6A6A);
-  for (int r = 0; r < 6; r++) for (int k = 0; k < 9; k++) if (I[r][k] == '#') rect(x + k * 2, y0 + 2 + r * 2, 2, 2, c);
-  if (!ok) for (int k = 0; k < 9; k++) rect(x + k * 2, y0 + k * 2, 2, 2, GRIS);
+  // pixels de 3 px (au lieu de 2) : l’icône barrée était « trop fine » sur la montre (21/12)
+  static const char *const I[] = {"..#####..", ".#.....#.", "#..###..#", "..#...#..", ".........", "...###..."};
+  const int P = 3; int x = xd - 9 * P, y0 = y - 18; bool ok = S.wifiRelie; uint16_t c = ok ? BLANC : rgb565(0x8A8A8A);
+  for (int r = 0; r < 6; r++) for (int k = 0; k < 9; k++) if (I[r][k] == '#') rect(x + k * P, y0 + r * P, P, P, c);
+  if (!ok) {   // barre en biais, aussi épaisse que les arcs, détourée de noir pour bien se lire
+    for (int k = 0; k <= 9; k++) rect(x - 1 + k * 3, y0 - 2 + k * 2, 6, 6, NOIR);
+    for (int k = 0; k <= 9; k++) rect(x + k * 3, y0 - 1 + k * 2, 3, 3, BLANC);
+  }
   return x;
 }
 static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est dessiné
@@ -308,8 +312,11 @@ static void ligneSoleil(const struct tm &d, int y) {
   // icônes à la place des mots (demandé le 21/12) : soleil qui monte à gauche, qui descend à droite
   char lv[12], cc[12];
   heureSoleil(d, true, lv); heureSoleil(d, false, cc);
-  icone(LEVER_I, 12, 36, y, GRIS_CLAIR); monoTxt(lv, 36 + 30 + 10, y, 24, BLANC);
-  int r = monoTxt(cc, 374, y, 24, BLANC, DROITE); icone(COUCHER_I, 12, 374 - r - 10 - 30, y, GRIS_CLAIR);
+  // groupe centré sous l’heure (21/12) : [lever] 08:42    [coucher] 16:39
+  int lt = largeur(mono(24), lv), lc = largeur(mono(24), cc), ecart = 44;
+  int x = (W - (30 + 10 + lt + ecart + 30 + 10 + lc)) / 2;
+  icone(LEVER_I, 12, x, y, GRIS_CLAIR); x += 40; monoTxt(lv, x, y, 24, BLANC); x += lt + ecart;
+  icone(COUCHER_I, 12, x, y, GRIS_CLAIR); x += 40; monoTxt(cc, x, y, 24, BLANC);
 }
 // iPhone en pixels : contour 14 × 22, barrette en bas ; barré quand la liaison est coupée
 static void iconeIphone(int x, int yBase, uint16_t c, bool barre) {   // 18 × 30, barré en diagonale si absent
@@ -355,10 +362,10 @@ static void cadran(uint32_t t, uint32_t ta) {
   if (!strcmp(S.r.cadran, "lissajous")) { cadranLissajous(d, ta, h); return; }
   // Signal : tout le texte en 24 px au moins, gris éclairci, rien dans les 50 px du bas près des bords
   // (« textes vraiment trop petits, pas assez contrastés, écran incurvé en bas », essai du 21/12)
-  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 84, 20, BLANC);
+  chiffres(h, (W - largeurChiffres(h, 20)) / 2, 100, 20, BLANC);   // descendue : l’heure et la ligne du soleil forment un bloc (21/12)
   TypeSignal sg = signalType(t);
-  if (sg != CALME) monoTxt(signalNom(sg), 36, 246, 24, sg == FAIBLE ? ROUGE : BLANC);
-  else ligneSoleil(d, 246);
+  if (sg != CALME) monoTxt(signalNom(sg), W / 2, 226, 24, sg == FAIBLE ? ROUGE : BLANC, CENTRE);
+  else ligneSoleil(d, 226);
   Forme f{sg, ta / 600.0f, 1};
   if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
     // fraction de seconde mesurée depuis le dernier changement de tm_sec : avec t % 1000, les deux horloges
