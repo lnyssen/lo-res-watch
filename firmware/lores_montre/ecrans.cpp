@@ -80,9 +80,10 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
   uint16_t c = battFaible() ? ROUGE : BLANC;
   int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
   // 5 barres, une par tranche de 20 % (1–20 % = 1 barre … 81–100 % = 5), demandé le 21/12
-  int x0 = xd - tw - 8 - 58;   // jauge collée au pourcentage
+  // jauge réduite de moitié (« elle prend beaucoup de place », 21/12) : 5 barres de 4 px, 28 px en tout
+  int x0 = xd - tw - 8 - 28;
   int on = S.batt <= 0 ? 0 : (S.batt + 19) / 20;
-  for (int i = 0; i < 5; i++) rect(x0 + i * 12, y - 16, 10, 16, i < on ? c : FONCE);
+  for (int i = 0; i < 5; i++) rect(x0 + i * 6, y - 16, 4, 16, i < on ? c : FONCE);
   if (S.charge) {   // en charge : un éclair dessiné en pixels (le « + » ne se comprenait pas)
     static const char *E[] = {"....##", "...##.", "..##..", ".#####", "...##.", "..##..", ".##...", "##...."};
     int xe = x0 - 8 - 12, ye = y - 16;
@@ -777,10 +778,15 @@ bool animationEnCours(uint32_t t) {
 void dessinerEcran(uint32_t t) {
   if (animationEnCours(t)) tGele = t;
   dessinEffacer();
+  // Retour au cadran seulement après 30 s d’écran éteint : avant, chaque mise en veille (même d’une seconde,
+  // montre tenue droite dans la main) ramenait au cadran, d’où « je vais page 2 des réglages et ça revient au cadran » (21/12)
+  static uint32_t veilleDepuis = 0;
   if (enVeille(t)) {
+    if (!veilleDepuis) veilleDepuis = t;
+    if (t - veilleDepuis > 30000) S.ecran = E_CADRAN;
     if (aodEffectif()) cadranRepos();
-    S.ecran = E_CADRAN;
   } else {
+    veilleDepuis = 0;
     switch (S.ecran) {
       case E_CADRAN: cadran(t, tGele); break;
       case E_NOTIFS: ecranNotifs(); break;
@@ -824,7 +830,6 @@ void retourCadran() {
 }
 void leverPoignet() {
   if (!S.r.lever || nuitActive()) return;
-  if (enVeille(millisMontre())) S.ecran = E_CADRAN;
   contact();
 }
 void retourner() {

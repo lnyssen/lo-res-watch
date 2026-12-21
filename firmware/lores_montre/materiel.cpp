@@ -96,7 +96,7 @@ static void tactileTick() {
   if (doigt) { if (!appui) { appui = true; tx0 = x; ty0 = y; } txd = x; tyd = y; vuDernier = t; }
   else if (appui && t - vuDernier > 60) {
     appui = false;
-    Serial.printf("toucher %d,%d -> %d,%d (dx %d, dy %d) écran %d\n", tx0, ty0, txd, tyd, txd - tx0, tyd - ty0, (int)S.ecran);
+    Serial.printf("toucher %d,%d -> %d,%d (dx %d, dy %d) écran %d%s\n", tx0, ty0, txd, tyd, txd - tx0, tyd - ty0, (int)S.ecran, enVeille(millisMontre()) ? " (en veille)" : "");
     toucher(txd, tyd, txd - tx0, tyd - ty0);
   }
 }
@@ -107,8 +107,10 @@ static void boutonsTick() {
   bool pwr = digitalRead(BOUTON_PWR) == HIGH, boot = digitalRead(BOUTON_BOOT) == LOW;
   uint32_t t = millis();
   if (pwr && !pwrAvant) pwrDepuis = t;
-  if (!pwr && pwrAvant && t - pwrDepuis < 1500) ecranSuivant();      // appui court : écran suivant (6 s = arrêt matériel)
-  if (boot && !bootAvant) retourCadran();                              // BOOT : retour au cadran (ou repousser le réveil)
+  // Sur la montre, BOOT est le bouton du HAUT et PWR celui du BAS (vérifié par Laurent le 21/12) :
+  // haut = écran suivant, bas = retour au cadran (ou repousser le réveil). PWR maintenu 6 s = arrêt matériel.
+  if (!pwr && pwrAvant && t - pwrDepuis < 1500) { Serial.println("bouton bas (PWR)"); retourCadran(); }
+  if (boot && !bootAvant) { Serial.println("bouton haut (BOOT)"); ecranSuivant(); }
   pwrAvant = pwr; bootAvant = boot;
 }
 
@@ -125,10 +127,10 @@ static void gestesTick(bool allume) {
   if (!allume && az > 0.75f && t - basDepuis < 1500 && basDepuis) { basDepuis = 0; leverPoignet(); }
   if (az < -0.8f) { if (!faceDessousDepuis) faceDessousDepuis = t; if (!retourne && t - faceDessousDepuis > 1000) { retourne = true; retourner(); } }
   else { faceDessousDepuis = 0; retourne = false; }
-  // Poignet baissé : montre presque verticale ou au-delà, au moins 1,5 s, et pas touchée depuis 3 s.
-  // (Essai du 21/12 : avec « az < 0,3 » sans délai, l’écran s’éteignait en tenant la montre droite pour la regarder.)
-  bool toucheeRecemment = millisMontre() - S.dernierContact < 3000;
-  if (allume && az < 0.15f && !toucheeRecemment) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 1500) S.poignetBaisse = true; } else horsVueDepuis = 0;
+  // Poignet baissé : écran au-delà de la verticale (penché vers le sol) au moins 2,5 s, et pas touchée depuis 8 s.
+  // (21/12 : avec « az < 0,15 », 1,5 s et 3 s, la montre tenue droite dans la main s’éteignait au milieu des réglages.)
+  bool toucheeRecemment = millisMontre() - S.dernierContact < 8000;
+  if (allume && az < -0.1f && !toucheeRecemment) { if (!horsVueDepuis) horsVueDepuis = t; if (t - horsVueDepuis > 2500) { if (!S.poignetBaisse) Serial.println("poignet baissé : veille"); S.poignetBaisse = true; } } else horsVueDepuis = 0;
 }
 
 // ---------- batterie ----------
