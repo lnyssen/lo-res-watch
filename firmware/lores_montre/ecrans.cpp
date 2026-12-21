@@ -18,7 +18,7 @@ Etat S;
 static uint32_t tGele = 0;   // temps de l’animation, figé 4 s après le dernier geste
 
 static const char *JOURS[] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
-static const char *NOMS_ECRANS[] = {"CADRAN", "NOTIFICATIONS", "MÉTÉO", "TRAM", "AGENDA", "MINUTEUR", "MUSIQUE", "CHRONO", "RÉVEIL", "RÉGLAGES"};
+static const char *NOMS_ECRANS[] = {"CADRAN", "NOTIFS", "MÉTÉO", "TRAM", "AGENDA", "MINUTEUR", "MUSIQUE", "CHRONO", "RÉVEIL", "RÉGLAGES"};
 
 // ---------- règles communes ----------
 bool battFaible() { return S.batt <= 20; }
@@ -111,7 +111,7 @@ static TypeSignal signalType(uint32_t t) {
   return CALME;
 }
 static const char *signalNom(TypeSignal s) {
-  return s == FAIBLE ? "BATTERIE FAIBLE" : s == NOTIF ? "NOTIFICATION" : s == PLUIE ? "PLUIE DANS L’HEURE" : "RIEN À SIGNALER";
+  return s == FAIBLE ? "BATTERIE FAIBLE" : s == NOTIF ? "NOTIFS" : s == PLUIE ? "PLUIE DANS L’HEURE" : "RIEN À SIGNALER";
 }
 struct Forme { TypeSignal type; float ph; float echelle; };
 static float forme(float u, void *ctx) {
