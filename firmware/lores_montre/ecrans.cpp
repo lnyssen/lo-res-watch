@@ -268,16 +268,14 @@ static void tronquer(const Police &p, char *s, int lmax) {
   size_t n = strlen(s);
   while (n > 0 && largeur(p, s) > lmax) { n--; while (n > 0 && ((uint8_t)s[n] & 0xC0) == 0x80) n--; s[n] = 0; }
 }
-// prochain rendez-vous du jour (heure en 24 px, titre en Inter 22), sinon « RIEN À L’AGENDA »
-static void prochainRdv(int y) {
-  time_t now = time(nullptr); int k = -1;
-  for (int i = 0; i < S.nbRdv; i++) if (!S.rdv[i].journee && S.rdv[i].debut >= now && (k < 0 || S.rdv[i].debut < S.rdv[k].debut)) k = i;
-  if (k < 0) { monoTxt("RIEN À L’AGENDA", 36, y, 24, GRIS); return; }
-  struct tm r; localtime_r(&S.rdv[k].debut, &r); char hh[6]; hm(hh, r.tm_hour, r.tm_min);
-  int lh = monoTxt(hh, 36, y, 24, BLANC);
-  char ti[48]; strncpy(ti, S.rdv[k].titre, sizeof ti - 1); ti[sizeof ti - 1] = 0;
-  tronquer(inter(22), ti, 374 - (36 + lh + 14));
-  interTxt(ti, 36 + lh + 14, y, 22, BLANC);
+// lever et coucher du soleil, calculés sur la montre (choix de Laurent du 21/12, à la place du prochain rendez-vous)
+static void heureSoleil(const struct tm &d, bool matin, char *b);
+static void ligneSoleil(const struct tm &d, int y) {
+  // « LEVER … · COUCHER … » débordait en 24 px : « SOLEIL 08:42 – 16:39 », heures en blanc
+  char lv[12], cc[12], b[32];
+  heureSoleil(d, true, lv); heureSoleil(d, false, cc);
+  snprintf(b, sizeof b, "%s – %s", lv, cc);
+  int l = monoTxt("SOLEIL ", 36, y, 24, GRIS); monoTxt(b, 36 + l, y, 24, BLANC);
 }
 // bas du cadran Signal : température et ciel à gauche, notifications à droite, tout en 24 px et plus
 static void basSignal(int y) {
@@ -322,7 +320,7 @@ static void cadran(uint32_t t, uint32_t ta) {
   chiffres(h, (W - largeurChiffres(h, 20)) / 2, 84, 20, BLANC);
   TypeSignal sg = signalType(t);
   if (sg != CALME) monoTxt(signalNom(sg), 36, 240, 24, sg == FAIBLE ? ROUGE : BLANC);
-  else prochainRdv(240);
+  else ligneSoleil(d, 240);
   Forme f{sg, ta / 600.0f, 1};
   if (S.r.secondes) {   // trotteuse tant que l’écran est allumé : fluide 4 s après un geste, puis d’un cran par seconde
     // fraction de seconde mesurée depuis le dernier changement de tm_sec : avec t % 1000, les deux horloges
