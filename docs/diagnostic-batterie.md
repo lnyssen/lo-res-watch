@@ -76,4 +76,24 @@ Colonnes de cette version : `J minute mV % jauge écran_s wifi_s iphone câble`.
 
 ### Banc d’essai
 
-À compléter.
+Deux bancs le 22/12, montre posée à plat, Wi-Fi coupé, iPhone non relié (Bluetooth en annonce seule).
+Journaux : `mesures/banc-1.6.1-22dec.txt` et `mesures/banc-1.7-22dec.txt`. Pourcentages tirés de la
+tension (table LiPo de `materiel.cpp`) : ce sont des estimations, pas une mesure de courant.
+
+| Situation | 1.6.1 (avant) | 1.7 (après) | Autonomie 1.6.1 | Autonomie 1.7 |
+|---|---|---|---|---|
+| Écran éteint, Bluetooth allumé | 41 %/h (97 → 84 % en 19 min) | 19 %/h (96 → 90 % en 19 min) | 2 h 25 | 5 h 15 |
+| Écran allumé à 80 % | non mesuré (bug du banc) | 69 %/h (88 → 72 % en 14 min) | — | 1 h 25 |
+| Toujours allumé à 20 % | 73 %/h (68 → 45 % en 19 min) | 13 à 19 %/h (72 → 68 % en 19 min, tension remontée après la phase écran) | 1 h 20 | 5 à 7 h |
+| Bluetooth coupé, sommeil léger | quasi plat sur 5 min | 12 %/h (66 → 53 % en 66 min) | — | 8 h 20 |
+
+Ce qui a fait la différence en 1.7 : le sommeil léger automatique du processeur avec le Bluetooth (construction
+PlatformIO, `CONFIG_PM_ENABLE`, « modem sleep ») et, en toujours allumé, le mode « idle » de la dalle (0x39).
+Le bug de la phase écran allumé (écart de temps non signé dans `enVeille`) est corrigé en 1.7.
+
+Pistes suivantes, par ordre de gain attendu :
+1. Le plancher sans Bluetooth (12 %/h) vient des périphériques : toucher FT3168 en mode « monitor »,
+   IMU à cadence réduite, puis un essai rail par rail. À mesurer une par une.
+2. Le Bluetooth coûte encore environ 7 %/h : annonces plus espacées écran éteint, intervalle de connexion plus
+   long quand l’iPhone est relié (à mesurer avec l’iPhone connecté).
+3. Le relevé du toucher et des boutons toutes les 160 ms : passer au tout-interruption si le gain se voit.
