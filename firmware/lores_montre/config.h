@@ -9,7 +9,7 @@
 #include <Arduino.h>
 #endif
 
-#define LORES_VERSION "1.9"
+#define LORES_VERSION "2.0"
 
 // Écran AMOLED 410 × 502, puce CO5300, bus QSPI
 #define LCD_SDIO0 4

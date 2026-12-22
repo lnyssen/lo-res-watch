@@ -35,3 +35,4 @@ int reseauChoix();                        // -1 = auto
 void reseauChoisir(int n);
 int reseauSuivant();
 int reseauActuel();
+void journalCycle();

@@ -10,6 +10,7 @@
 <title>Lo-Res, compagnon</title>
 <meta name="description" content="Appli compagnon de la montre Lo-Res : cadran, réglages, réveil, notifications et Wi-Fi, en Bluetooth depuis Chrome ou Edge.">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@800&amp;family=Space+Grotesk:wght@700&amp;family=Sora:wght@700&amp;display=swap">
 <style>
 :root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#8f8f8f;--line:#262626;--card:#0c0c0c;--rouge:#ff5a4f}
 *{box-sizing:border-box;min-width:0}
@@ -167,23 +168,21 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
       <div class="bandeau" id="bandeau" role="status"><span id="bandeauTxt"></span><button class="btn" id="demo">Essayer en démo</button></div>
       <section id="s-cadran" class="on">
         <h2>Cadran</h2>
-        <p class="sous">Le cadran choisi s’affiche aussitôt sur la montre. Les aperçus utilisent des données d’exemple.</p>
+        <p class="sous">Le cadran, la typo et la couleur s’affichent sur la montre dès qu’elle est connectée. Sur la montre aussi : Réglages, lignes Cadran, Typo et Couleur.</p>
         <div class="cadrans" id="cadrans"></div>
         <div class="liste" style="margin-top:20px">
-          <div class="ligne"><div class="lib">Accent couleur<small>Une seule couleur, sur ce qui bouge ou ce qui est actif. Le rouge reste réservé à la batterie faible.</small></div><div class="accents" id="accents"></div></div>
-          <div class="ligne"><div class="lib">Secondes<small>L’onde avance chaque seconde (un peu plus de batterie)</small></div><button class="inter" role="switch" data-r="secondes"></button></div>
-          <div class="ligne"><div class="lib">Météo sur le cadran<small>Température et pluie dans l’heure</small></div><button class="inter" role="switch" data-r="meteoCadran"></button></div>
-          <div class="ligne"><div class="lib">Nombre de notifications<small>En bas du cadran</small></div><button class="inter" role="switch" data-r="notifCadran"></button></div>
+          <div class="ligne"><div class="lib">Typo</div><div class="accents" id="typos"></div></div>
+          <div class="ligne"><div class="lib">Couleur<small>Une seule, sur une forme ou un point du cadran. Le rouge reste réservé à la batterie faible.</small></div><div class="accents" id="accents"></div></div>
         </div>
       </section>
       <section id="s-ecrans">
         <h2>Écrans de la montre</h2>
-        <p class="sous">Utilise les flèches pour changer l’ordre après le cadran. Glisse vers le haut depuis le cadran pour les réglages rapides. Les notifications s’ouvrent en glissant vers le bas. Sélectionne un nom pour voir son aperçu. Masquer un écran conserve tes alarmes et tes alertes.</p>
+        <p class="sous">Le bouton du haut passe d’un écran à l’autre. Les flèches changent l’ordre après le cadran. Masquer un écran garde tes alarmes.</p>
         <div class="liste">
-          <div class="ligne"><div class="lib">Notifications</div><button class="inter" role="switch" aria-label="Afficher l’écran Notifications" data-ecran="1"></button></div>
+          <div class="ligne"><div class="lib">Ciel<small>La lune et les heures du lever et du coucher du soleil, après le dernier écran</small></div><button class="inter" role="switch" aria-label="Afficher l’écran Ciel" data-ecran="3"></button></div>
           <div id="ordre">
-          <div class="ligne"><div class="lib">Météo</div><button class="inter" role="switch" aria-label="Afficher l’écran Météo" data-ecran="2"></button></div>
-          <div class="ligne"><div class="lib">Agenda</div><button class="inter" role="switch" aria-label="Afficher l’écran Agenda" data-ecran="4"></button></div>
+          <div class="ligne" hidden><div class="lib">Météo</div><button class="inter" role="switch" aria-label="Afficher l’écran Météo" data-ecran="2"></button></div>
+          <div class="ligne" hidden><div class="lib">Agenda</div><button class="inter" role="switch" aria-label="Afficher l’écran Agenda" data-ecran="4"></button></div>
           <div class="ligne"><div class="lib">Minuteur</div><button class="inter" role="switch" aria-label="Afficher l’écran Minuteur" data-ecran="5"></button></div>
           <div class="ligne"><div class="lib">Chronomètre</div><button class="inter" role="switch" aria-label="Afficher l’écran Chronomètre" data-ecran="7"></button></div>
           <div class="ligne"><div class="lib">Réveil</div><button class="inter" role="switch" aria-label="Afficher l’écran Réveil" data-ecran="8"></button></div>
@@ -201,6 +200,7 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
           <div class="ligne"><div class="lib">Vibreur<small>Sons coupés + vibreur = mode silencieux.</small></div><button class="inter" role="switch" data-r="vib"></button></div>
           
           
+          <div class="ligne"><div class="lib">Toujours allumé<small>L’heure reste affichée en gris quand l’écran s’éteint. Environ 6 à 7 h de batterie.</small></div><button class="inter" role="switch" data-r="aod"></button></div>
           <div class="ligne"><div class="lib">Extinction de l’écran<small>Après le dernier geste</small></div><div class="seg" data-seg="veille"><button data-v="5">5&nbsp;s</button><button data-v="8">8&nbsp;s</button><button data-v="15">15&nbsp;s</button></div></div>
           <div class="ligne"><div class="lib">Retourner la montre = silence</div><button class="inter" role="switch" data-r="retourner"></button></div>
           <div class="ligne"><div class="lib">Ne pas déranger<small>Plage horaire, aucun bip</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nddDe" aria-label="Début"><span class="m">→</span><input type="time" class="champ" id="nddA" aria-label="Fin"><button class="inter" role="switch" data-r="ndd"></button></div></div>

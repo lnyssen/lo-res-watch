@@ -88,7 +88,7 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   cableAvant = S.charge;
   while (Serial.available()) {
     int c = Serial.read();
-    if (c == 'j') journalImprimer();
+    if (c == 'j') { journalImprimer(); journalCycle(); }
     if (c == 'b') { banc = 0; Serial.println("banc armé : il démarre quand on débranche le câble"); }
     if (c == 's') { sonSerie(3, 1000, 300, 300); Serial.println("bip"); }
     if (c == 'r') ESP.restart();
@@ -163,12 +163,12 @@ void loop() {
   if (phase == 3) S.r.aod = true;
   if (phase == 4) { S.r.aod = false; bleCouper(); }
   bool veille = enVeille(t);
-  if (S.r.casio && veille && !S.charge && banc < 1 && !S.reveil.sonne && !S.reveil.repousseJusqua &&
+  if (S.r.casio && veille && !aodEffectif() && !S.charge && banc < 1 && !S.reveil.sonne && !S.reveil.repousseJusqua &&
       !S.minuteur.marche && !S.chrono.marche && (int32_t)(millis() - appliJusqua) >= 0) {
     casioNoter(99);   // 99 = endormissement
     ecranAllumer(false); materielSommeilProfond(secondesAvantReveil());
   }
-  bool voulu = !veille || (aodEffectif() && !S.r.casio) || S.reveil.sonne;
+  bool voulu = !veille || aodEffectif() || S.reveil.sonne;   // toujours allumé possible en option (22/12)
   if (voulu != allume) {
     allume = voulu;
     if (allume && !veille) allumages++;

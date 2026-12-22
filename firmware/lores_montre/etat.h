@@ -6,8 +6,9 @@
 
 // ---------- réglages : même forme que compagnon/PROTOCOLE.md ----------
 struct Reglages {
-  char cadran[12] = "simple";          // simple | signal | binaire | journee | lissajous
-  char accent[8] = "aucun";            // aucun | violet | bleu | menthe | ambre | rose | perso
+  char cadran[12] = "affiche";         // affiche | suisse | grille | lissajous (Casio arty, 22/12)
+  char typo[8] = "dm";                 // dm | space | sora
+  char accent[8] = "corail";           // corail | violet | bleu | menthe | ambre | rose | aucun (blanc) | perso
   uint32_t accentPerso = 0x8570FF;
   bool secondes = true, meteoCadran = true, notifCadran = true;
   uint8_t lum = 80;                    // %
@@ -64,7 +65,7 @@ struct Minuteur { uint32_t duree = 600, reste = 600; bool marche = false; uint32
 struct Chrono { bool marche = false; uint32_t debutMs = 0, cumul = 0; uint32_t tours[3] = {0, 0, 0}; uint8_t nbTours = 0; };
 struct Reveil { bool sonne = false; uint32_t debutMs = 0; uint8_t bips = 0; int dernierJour = -1; uint32_t repousseJusqua = 0; };
 
-enum Ecran : uint8_t { E_CADRAN, E_NOTIFS, E_METEO, E_RESERVE, E_AGENDA, E_MINUTEUR, E_RESERVE_6, E_CHRONO, E_REVEIL, E_REGLAGES, NB_ECRANS };
+enum Ecran : uint8_t { E_CADRAN, E_NOTIFS, E_METEO, E_CIEL, E_AGENDA, E_MINUTEUR, E_RESERVE_6, E_CHRONO, E_REVEIL, E_REGLAGES, NB_ECRANS };
 
 struct Etat {
   Reglages r;

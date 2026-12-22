@@ -13,25 +13,29 @@ const BLE = {
 };
 
 // ---------- données ----------
-const CADRANS = [
-  {id:'simple',nom:'Simple',desc:'Date, batterie, l’heure en grand et le réveil. Rien qui bouge.'},
-  {id:'signal',nom:'Signal',desc:'Heure rayée, onde des secondes, journée en 24 barres.'},
-  {id:'binaire',nom:'Binaire',desc:'Horloge 8-4-2-1 en cases rayées.'},
-  {id:'journee',nom:'Journée',desc:'Les 1 440 minutes du jour en 24 × 60 points.'},
-  {id:'lissajous',nom:'Lissajous',desc:'Une figure tirée de l’heure et des minutes.'}
+const CADRANS = [   // « Casio arty » (22/12) : quatre affiches douces, rien ne bouge
+  {id:'affiche',nom:'Affiche du jour',desc:'L’heure en grand et cinq formes arrondies qui changent chaque jour.'},
+  {id:'suisse',nom:'Affiche suisse',desc:'Les heures en haut, les minutes en bas, la date en colonne.'},
+  {id:'grille',nom:'Grille douce',desc:'L’heure sur une grille de points ronds, un seul point en couleur.'},
+  {id:'lissajous',nom:'Lissajous',desc:'Une figure en trait fin tirée de l’heure, l’heure dessous.'}
+];
+const TYPOS = [
+  {id:'dm',nom:'DM Sans',css:'800 {s}px "DM Sans"'},
+  {id:'space',nom:'Space Grotesk',css:'700 {s}px "Space Grotesk"'},
+  {id:'sora',nom:'Sora',css:'700 {s}px "Sora"'}
 ];
 const APPLIS = [
   {id:'msg',nom:'Messages'},{id:'cal',nom:'Calendrier'},{id:'mail',nom:'Mail'},
   {id:'tel',nom:'Téléphone'},{id:'whatsapp',nom:'WhatsApp'},{id:'colis',nom:'Bpost'},{id:'insta',nom:'Instagram'}
 ];
 // accent : un seul à la fois, posé sur ce qui bouge ou ce qui est actif (identique à la maquette montre)
-const ACCENTS = [{id:'aucun',nom:'Aucun',c:null},{id:'violet',nom:'Violet',c:'#8570FF'},{id:'bleu',nom:'Bleu',c:'#4AA8FF'},
-  {id:'menthe',nom:'Menthe',c:'#3FD9A0'},{id:'ambre',nom:'Ambre',c:'#FFB23F'},{id:'rose',nom:'Rose',c:'#FF6FB5'}];
+const ACCENTS = [{id:'corail',nom:'Corail',c:'#FF7A6E'},{id:'violet',nom:'Violet',c:'#8570FF'},{id:'bleu',nom:'Bleu',c:'#4AA8FF'},
+  {id:'menthe',nom:'Menthe',c:'#3FD9A0'},{id:'ambre',nom:'Ambre',c:'#FFB23F'},{id:'rose',nom:'Rose',c:'#FF6FB5'},{id:'aucun',nom:'Blanc',c:null}];
 const HEXA = /^#[0-9a-f]{6}$/i;
 const JOURS = ['L','M','M','J','V','S','D'];
 const NOMS_JOURS = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 const DEFAUT = {
-  cadran:'simple', accent:'aucun', accentPerso:'#8570ff', secondes:true, meteoCadran:true, notifCadran:true,
+  cadran:'affiche', typo:'dm', accent:'corail', accentPerso:'#8570ff', secondes:true, meteoCadran:true, notifCadran:true,
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
@@ -41,6 +45,9 @@ const DEFAUT = {
 };
 let R;
 try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('lores')||localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
+if(!R.arty1){ R.cadran='affiche'; R.typo='dm'; R.accent='corail'; R.aod=false; R.arty1=true }   // « Casio arty » (22/12), une fois
+if(!CADRANS.some(c=>c.id===R.cadran)) R.cadran='affiche';
+if(!TYPOS.some(t=>t.id===R.typo)) R.typo='dm';
 // filtres d’avant « Allume l’écran » : une appli affichée allumait l’écran
 Object.values(R.applis).forEach(a=>{ if(a.ecran===undefined) a.ecran=a.voir });
 if(!Array.isArray(R.mesures)) R.mesures=[];
@@ -66,6 +73,8 @@ const reglagesMontre = () => {
 function depuisMontre(j){   // réglages renvoyés par la montre → forme de l’appli
   if(typeof j.nuit==='string'){ R.nuitOn=!!j.nuit; if(j.nuit){ [R.nuitDe,R.nuitA]=j.nuit.split('-') } delete j.nuit }
   Object.assign(R, j);
+  if(!CADRANS.some(c=>c.id===R.cadran)) R.cadran='affiche';
+  if(!TYPOS.some(t=>t.id===R.typo)) R.typo='dm';
 }
 // Le Bluetooth n’accepte qu’une opération à la fois (« GATT operation already in progress ») :
 // toutes les lectures et écritures passent par cette file, une après l’autre.
@@ -140,42 +149,43 @@ function log(t){const j=$('journal'); if(j.textContent==='En attente.') j.textCo
 // ---------- dessin des cadrans (rectangles pleins, comme sur la montre) ----------
 const BLANC='#f4f4f4', GRIS='#c6c6c6', FONCE='#3a3a3a', ROUGE='#ff5a4f';
 function ACC(){ if(R.accent==='perso') return HEXA.test(R.accentPerso)?R.accentPerso:BLANC; return ACCENTS.find(a=>a.id===R.accent)?.c || BLANC }
+// mêmes positions que le micrologiciel (ecrans.cpp, cadrans « Casio arty ») ; y = ligne de base
+const GRIS_DOUX='#B4B4B0', JOURS_LONGS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'], JOURS_COURTS=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
 function dessiner(cv, id, d, batt){
-  const c = cv.getContext('2d'), W=410, H=502;
-  const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
-  const raye=(x,y,w,h,col)=>{for(let k=0;k<h;k+=4) r(x,y+k,w,Math.min(2,h-k),col)};
-  const mono=(t,x,y,s,col,al='left')=>{c.font=`600 ${s}px "Satoshi",sans-serif`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
-  r(0,0,W,H,'#000');
-  const A = ACC();
-  const hh=d.getHours(), mm=d.getMinutes(), ss=d.getSeconds();
-  const hs=String(hh).padStart(2,'0'), ms=String(mm).padStart(2,'0');
-  const date=d.toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
-  if(id==='signal'){
-    mono(hs+':'+ms,205,186,108,BLANC,'center');
-    mono(date,36,48,23,BLANC);
-    mono('08:42     /     16:39',205,230,20,GRIS,'center');
-    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,!R.secondes||x/318<=ss/60?A:FONCE)}
-    for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i===hh?A:i<hh?BLANC:FONCE);
-    if(R.meteoCadran)mono('7°  Pluie',36,455,30,BLANC);
-    if(R.notifCadran)mono('2 NON LUES',374,455,22,BLANC,'right');
-  } else if(id==='binaire'){
-    const col=[Math.floor(hh/10),hh%10,Math.floor(mm/10),mm%10], x0=60, t=58;
-    col.forEach((v,i)=>{const x=x0+i*(t+20)+(i>1?20:0); for(let b=0;b<4;b++){const y=330-b*(t+12);
-      if((v>>b)&1) raye(x,y,t,t,i===3?A:BLANC); else {r(x,y,t,2,FONCE);r(x,y+t-2,t,2,FONCE);r(x,y,2,t,FONCE);r(x+t-2,y,2,t,FONCE)}}
-      mono(String(v),x+t/2,420,22,GRIS,'center')});
-    mono(date,205,80,20,GRIS,'center');
-  } else if(id==='journee'){
-    const p=5, x0=(W-60*p)/2, y0=110, maintenant=hh*60+mm;
-    for(let h=0;h<24;h++) for(let m=0;m<60;m++){const k=h*60+m; r(x0+m*p,y0+h*(p+3),3,3,k<maintenant?FONCE:k===maintenant?A:'#161616')}
-    r(x0-10,y0+hh*(p+3),4,4,A);
-    mono(hs+':'+ms,205,80,40,BLANC,'center'); mono(date,205,440,20,GRIS,'center');
+  const c=cv.getContext('2d'), W=410, H=502, A=ACC(), T=TYPOS.find(t=>t.id===R.typo)||TYPOS[0];
+  const txt=(t,x,y,s,col,al='left')=>{c.font=T.css.replace('{s}',s);c.fillStyle=col;c.textAlign=al;c.textBaseline='alphabetic';c.fillText(t,x,y)};
+  const pave=(x,y,w,h,r,col)=>{c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+  const disque=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()};
+  c.fillStyle='#000';c.fillRect(0,0,W,H);
+  const hh=d.getHours(), mm=d.getMinutes(), p2=n=>String(n).padStart(2,'0'), heure=p2(hh)+':'+p2(mm);
+  const bcol=batt<=20?ROUGE:BLANC, date=JOURS_COURTS[d.getDay()]+' '+p2(d.getDate())+'.'+p2(d.getMonth()+1);
+  const entete=()=>{txt(date,36,52,24,BLANC);txt(batt+'%',374,52,24,bcol,'right')};
+  const reveil=y=>{if(R.reveilActif) txt('Réveil '+R.revH,205,y,24,GRIS_DOUX,'center')};
+  if(id==='suisse'){
+    txt(p2(hh),30,210,190,BLANC); txt(p2(mm),374,420,190,BLANC,'right');
+    pave(36,252,104,10,5,A);
+    txt(JOURS_LONGS[d.getDay()],36,318,28,BLANC); txt(p2(d.getDate())+'.'+p2(d.getMonth()+1),36,354,28,GRIS_DOUX);
+    txt(batt+'%',374,58,24,batt<=20?ROUGE:GRIS_DOUX,'right');
+  } else if(id==='grille'){
+    entete();
+    let v=hh%28, vy=Math.floor(v/7), vx=v%7; if(vy>=2) vy+=2;
+    for(let gy=0;gy<6;gy++) for(let gx=0;gx<7;gx++){const a=gy===vy&&gx===vx; disque(55+gx*50,100+gy*50,a?6:(gx+gy)%3?5:7,a?A:'#2E2E30')}
+    txt(heure,205,272,124,BLANC,'center'); reveil(424);
+  } else if(id==='lissajous'){
+    entete();
+    const a=hh%4+2; let b=mm%5+2; if(b%a===0) b++;
+    c.strokeStyle='#8a8a86'; c.lineWidth=2.5; c.beginPath();
+    for(let k=0;k<=1200;k++){const t=k/1200*Math.PI*2, x=205+150*Math.sin(a*t+Math.PI/4), y=215+115*Math.sin(b*t); k?c.lineTo(x,y):c.moveTo(x,y)}
+    c.stroke(); txt(heure,205,424,80,BLANC,'center'); txt(a+' : '+b,205,466,24,A,'center');
   } else {
-    const aFreq=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
-    for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(aFreq*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
-    mono(hs+':'+ms,40,450,40,A); mono(date,370,450,18,GRIS,'right');
+    entete(); txt(heure,205,228,124,BLANC,'center');
+    let g=(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate())>>>0;
+    for(let i=0;i<5;i++){
+      g=(Math.imul(g,1103515245)+12345)>>>0; const k=(g>>>16)%3, x=62+i*60, y=330, col=i===2?A:GRIS_DOUX;
+      if(k===0) disque(x+17,y+17,17,col); else if(k===1) pave(x,y,34,34,10,col); else pave(x,y+13,34,8,4,col);
+    }
+    reveil(436);
   }
-  // batterie, visible partout
-  mono(batt+'%',374,48,24,batt<=20?ROUGE:BLANC,'right');
 }
 
 // ---------- construction ----------
@@ -183,8 +193,10 @@ $('cadrans').innerHTML = CADRANS.map(c=>`<button class="cad" data-id="${c.id}"><
 $('jours').innerHTML = JOURS.map((j,i)=>`<button data-i="${i}" aria-label="${NOMS_JOURS[i]}">${j}</button>`).join('');
 $('applis').innerHTML = APPLIS.map(a=>`<div class="ligne"><div class="lib">${a.nom}</div><div style="display:flex;gap:18px;align-items:center;font-size:13px;color:var(--mute)">Afficher <button class="inter" role="switch" data-app="${a.id}" data-k="voir" aria-label="Afficher ${a.nom}"></button> Allume l’écran <button class="inter" role="switch" data-app="${a.id}" data-k="ecran" aria-label="${a.nom} allume l’écran"></button> Bip <button class="inter" role="switch" data-app="${a.id}" data-k="bip" aria-label="Bip pour ${a.nom}"></button></div></div>`).join('');
 
+$('typos').innerHTML = TYPOS.map(t=>`<button data-id="${t.id}" style="font:${t.css.replace('{s}','15')}">${t.nom}</button>`).join('');
+$('typos').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.typo=b.dataset.id; sauver('Typo '+b.textContent)});
 $('accents').innerHTML = ACCENTS.map(a=>`<button data-id="${a.id}"><span class="pastille" style="background:${a.c||'transparent'}"></span>${a.nom}</button>`).join('')
-  + `<button data-id="perso"><span class="pastille" id="pastillePerso"></span><span class="m" id="accentV"></span></button><input type="color" id="accentPerso" aria-label="Autre couleur">`;
+  + `<button data-id="perso" style="display:none"><span class="pastille" id="pastillePerso"></span><span class="m" id="accentV"></span></button><input type="color" id="accentPerso" aria-label="Autre couleur" style="display:none">`;
 $('accents').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.accent=b.dataset.id; sauver('Accent '+(b.dataset.id==='perso'?R.accentPerso.toUpperCase():b.textContent))});
 $('accentPerso').addEventListener('input',e=>{R.accentPerso=e.target.value; R.accent='perso'; majTout()});
 $('accentPerso').addEventListener('change',()=>sauver('Accent '+R.accentPerso.toUpperCase()));
@@ -444,6 +456,7 @@ function majTout(){
 
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));
+  document.querySelectorAll('#typos button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.typo));
   document.querySelectorAll('#accents button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.accent));
   $('pastillePerso').style.background=R.accentPerso; $('accentV').textContent=R.accentPerso.toUpperCase();
   if(document.activeElement!==$('accentPerso')) $('accentPerso').value=R.accentPerso;
@@ -460,7 +473,7 @@ function majTout(){
       : a ? `Mesure en cours : ${dureeTxt(a.h)}, −${a.baisse}${NB}% (il faut au moins 1${NB}h et 3${NB}%)` : 'Mesurée quand la montre est connectée, à partir de la dernière charge'; }
   $('lumVal').textContent=R.lum+NB+'%';
   $('seuilVal').textContent=R.seuil+NB+'%';
-  $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
+  $('navCad').textContent=(CADRANS.find(c=>c.id===R.cadran)||CADRANS[0]).nom.toUpperCase();
   $('navRev').textContent=R.reveilActif?R.revH:'NON';
   $('etat').classList.toggle('co',co);
   $('aideConnexion').hidden = L.mode==='ble';
