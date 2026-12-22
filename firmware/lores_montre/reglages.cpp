@@ -60,6 +60,7 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
   r.casio = true;   // version lo-fi (22/12) : la montre dort toujours, plus de réglage
+  r.lever = false; r.aod = false;   // impossibles en sommeil profond : seuls les boutons réveillent
   return true;
 }
 
