@@ -198,16 +198,32 @@ void materielDemarrer() {
   batterieTick();
 }
 void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(!enVeille(millisMontre())); batterieTick(); }
+#ifdef LORES_ECONOME
+// Construction PlatformIO avec gestion d’énergie (firmware/pio) : ESP-IDF règle lui-même la fréquence
+// (160 MHz quand il y a du travail, 40 MHz sinon) et endort le processeur entre deux événements, Bluetooth
+// compris. Pas de sommeil léger sur câble : le port USB s’arrêterait.
+#include <esp_pm.h>
+void materielEconomie(bool) {
+  static int avant = -1; int dormir = !S.charge;
+  if (dormir == avant) return; avant = dormir;
+  esp_pm_config_t pm = {}; pm.max_freq_mhz = 160; pm.min_freq_mhz = 40; pm.light_sleep_enable = dormir;
+  esp_err_t e = esp_pm_configure(&pm);
+  Serial.printf("gestion d’énergie : sommeil léger %s (%d)\n", dormir ? "oui" : "non", (int)e);
+}
+// Pas de réveil par niveau sur les broches : il remplacerait les interruptions sur front (toucher, boutons) par
+// des interruptions sur niveau, qui se répètent sans fin tant qu’on appuie. La boucle se réveille toutes les
+// 160 ms en veille et lit le toucher et les boutons ; le processeur dort entre deux.
+void materielReveils() {}
+#else
 void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   // 160 MHz suffit à l’écran (22/12)
+void materielReveils() {}
+#endif
 
 // ---------- sommeil léger (banc d’essai du 22/12) ----------
 // Pas utilisable avec le Bluetooth allumé : le cœur Arduino est compilé sans « modem sleep » du Bluetooth.
 void materielDormir(uint32_t ms) {
   Serial.flush();
   esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
-  gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);
-  gpio_wakeup_enable((gpio_num_t)BOUTON_BOOT, GPIO_INTR_LOW_LEVEL);
-  gpio_wakeup_enable((gpio_num_t)BOUTON_PWR, GPIO_INTR_HIGH_LEVEL);
-  esp_sleep_enable_gpio_wakeup();
+  // minuterie seule : un réveil par niveau sur les broches remplacerait leurs interruptions sur front
   esp_light_sleep_start();
 }

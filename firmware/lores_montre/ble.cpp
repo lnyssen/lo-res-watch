@@ -177,9 +177,9 @@ static void traiterCommande(const uint8_t *d, size_t n) {
 // Valeurs prises dans les règles d’Apple pour les accessoires (QA1931) :
 // intervalle min ≥ 15 ms, max × (latence + 1) ≤ 2 s, délai de supervision entre 2 et 6 s,
 // intervalles d’annonce dans la liste d’Apple (211,25 ms le jour, 1 285 ms la nuit).
-static void bleRythme(bool nuit) {
+static void bleRythme(bool nuit, bool annonceLente) {
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
-  uint16_t ia = nuit ? 2056 : 338;                     // unités de 0,625 ms
+  uint16_t ia = nuit || annonceLente ? 2056 : 338;                     // unités de 0,625 ms
   adv->setMinInterval(ia); adv->setMaxInterval(ia);
   if (adv->isAdvertising()) { adv->stop(); adv->start(); }
   for (uint16_t h : serveur->getPeerDevices()) {
@@ -192,8 +192,11 @@ void bleTick() {
   if (coupe) return;
   static uint32_t verif = 0;
   if (millis() - verif > 10000 || nuitAvant < 0) {
+    // iPhone relié : on continue d’annoncer pour que l’appli du Mac puisse se connecter, mais au rythme lent
+    // (une annonce toutes les 1,3 s au lieu de 0,2 s : diagnostic du 22/12)
     verif = millis(); int n = nuitActive() || (economie() && !S.macRelie);
-    if (n != nuitAvant) { nuitAvant = n; bleRythme(n); }
+    int code = n * 2 + (S.iphoneRelie && !S.macRelie);
+    if (code != nuitAvant) { nuitAvant = code; bleRythme(n, code & 1); }
   }
   static Msg m;
   while (xQueueReceive(file, &m, 0) == pdTRUE) {

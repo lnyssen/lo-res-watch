@@ -75,11 +75,28 @@ int reseauActuel() {           // emplacement du réseau relié, -1 sinon
   String s = WiFi.SSID(); for (int i = 0; i < NB_WIFI; i++) if (nomsReseaux[i][0] && s == nomsReseaux[i]) return i;
   return -1;
 }
+// Connexion rapide : on garde le canal et l’adresse (BSSID) du dernier point d’accès réussi pour chaque réseau,
+// ce qui évite le balayage de tous les canaux (diagnostic du 22/12). En cas d’échec, connexion normale.
+static bool attendre(int dixiemes) {
+  for (int t = 0; t < dixiemes && WiFi.status() != WL_CONNECTED; t++) vTaskDelay(pdMS_TO_TICKS(100));
+  return WiFi.status() == WL_CONNECTED;
+}
 static bool essayer(int i) {
   char k[8]; snprintf(k, sizeof k, "wifim%d", i); String mdp = secretLire(k);
-  WiFi.begin(nomsReseaux[i], mdp.length() ? mdp.c_str() : nullptr);
-  for (int t = 0; t < 24 && WiFi.status() != WL_CONNECTED; t++) vTaskDelay(pdMS_TO_TICKS(500));
-  if (WiFi.status() == WL_CONNECTED) return true;
+  const char *m = mdp.length() ? mdp.c_str() : nullptr;
+  char ck[8]; snprintf(ck, sizeof ck, "wfc%d", i);
+  uint8_t cache[7] = {};
+  { Preferences p; if (p.begin("lores-cache", true)) { p.getBytes(ck, cache, sizeof cache); p.end(); } }
+  if (cache[0] >= 1 && cache[0] <= 14) {
+    WiFi.begin(nomsReseaux[i], m, cache[0], cache + 1);
+    if (attendre(60)) { Serial.println("Wi-Fi : connexion rapide"); return true; }
+    WiFi.disconnect(); vTaskDelay(pdMS_TO_TICKS(100));
+  }
+  WiFi.begin(nomsReseaux[i], m);
+  if (attendre(120)) {
+    cache[0] = WiFi.channel(); memcpy(cache + 1, WiFi.BSSID(), 6); stocker(ck, cache, sizeof cache);
+    return true;
+  }
   WiFi.disconnect(); return false;
 }
 static bool relier() {

@@ -25,7 +25,12 @@ static uint16_t *fb = nullptr;
 static bool allume = true;
 
 bool dessinDemarrer() {
+#ifdef LORES_ECONOME
+  // bus partagé : il n’est pris que pendant un envoi, sinon il bloque le sommeil léger automatique
+  bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3, true);
+#else
   bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
+#endif
   // mêmes arguments que l’exemple Waveshare 01_HelloWorld (décalage de colonne 22)
   dalle = new Arduino_CO5300(bus, LCD_RESET, 0, LCD_W, LCD_H, LCD_DECALAGE_COL, 0, 0, 0);
   toile = new Arduino_Canvas(LCD_W, LCD_H, dalle);

@@ -93,6 +93,7 @@ void setup() {
     attachInterrupt(BOUTON_BOOT, entreeActive, CHANGE);
     attachInterrupt(BOUTON_PWR, entreeActive, CHANGE);
   }
+  materielReveils();
   bleDemarrer();
   reseauDemarrer();
   contact();
@@ -121,6 +122,9 @@ void loop() {
   }
   static bool ralenti = false;
   if (veille != ralenti) { dernierDessin=0; ralenti = veille; materielEconomie(veille); }
+#ifdef LORES_ECONOME
+  materielEconomie(veille);   // suit le câble : sommeil léger seulement sur batterie
+#endif
   if (allume) {
     // toujours allumé : 20 % de luminosité (10 % était trop faible, essai du 21/12), une image par minute
 
@@ -138,6 +142,10 @@ void loop() {
   if (phase == 4 && veille && !S.charge) { materielDormir(1000); return; }
   // En veille, les entrées réveillent la boucle sans attendre le prochain relevé.
   if (veille && !S.reveil.sonne && reveilEntree && digitalRead(TP_INT) == HIGH)
+    #ifdef LORES_ECONOME
+    xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(160));   // sommeil léger entre deux relevés du toucher et des boutons
+#else
     xSemaphoreTake(reveilEntree,pdMS_TO_TICKS((!S.r.lever || nuitActive()) && !S.minuteur.marche ? 400 : 160));
+#endif
   else delay(veille ? 40 : 10);
 }
