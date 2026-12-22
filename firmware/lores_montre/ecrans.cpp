@@ -337,17 +337,17 @@ static void ligneCentre(const struct tm &d, uint32_t t, int y) {   // même lign
 // Cadran « simple » (version lo-fi du 22/12) : date, batterie, l’heure en grand, le réveil s’il est actif.
 // Rien qui bouge, rien de décoratif.
 static void cadranSimple(const struct tm &d) {
+  // sans ligne sous l’en-tête ni secondes qui défilent (« oublie ça », Laurent 22/12) : l’heure en très grand
   char b[32];
   snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);
   monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
   batterie(374, Y_ENTETE);
-  ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min);
-  chiffres(h, (W - largeurChiffres(h, 22)) / 2, 150, 22, BLANC);
-  if (S.r.secondes) { snprintf(b, sizeof b, "%02d", d.tm_sec); monoTxt(b, W / 2, 340, 30, GRIS_CLAIR, CENTRE); }
+  int e = 26; while (e > 18 && largeurChiffres(h, e) > W - 40) e--;
+  chiffres(h, (W - largeurChiffres(h, e)) / 2, 150, e, BLANC);
   if (S.r.reveilActif) {
     char r[6]; hm(r, S.r.revMin / 60, S.r.revMin % 60); snprintf(b, sizeof b, "RÉVEIL %s", r);
-    monoTxt(b, W / 2, 410, 24, GRIS_CLAIR, CENTRE);
+    monoTxt(b, W / 2, 400, 24, rgb565(0xC8C8C8), CENTRE);
   }
 }
 static void cadran(uint32_t t, uint32_t ta) {
