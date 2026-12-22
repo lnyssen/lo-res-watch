@@ -40,6 +40,9 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["rappel"].isNull()) r.rappel = doc["rappel"];
   r.rappelMin = lireHeure(doc["rappelH"], r.rappelMin);
   if (!doc["seuil"].isNull()) r.seuil = constrain((int)doc["seuil"], 5, 80);
+  if (doc["min"].size()==8) for(int i=0;i<8;i++){
+    int v=doc["min"][i].as<int>(); if(v>=1 && v<=99) r.minutes[i]=v;
+  }
   const char *ordre = doc["o"] | "";
   // Conserver l’ordre mémorisé par les versions précédentes.
   char cycle[6]={};
@@ -72,6 +75,7 @@ size_t reglagesVersJson(char *out, size_t max) {
   JsonArray j = doc["jours"].to<JsonArray>(); for (int i = 0; i < 7; i++) j.add(r.jours[i]);
   doc["repousser"] = r.repousser; doc["rappel"] = r.rappel;
   ecrireHeure(b, r.rappelMin); doc["rappelH"] = String(b); doc["seuil"] = r.seuil;
+  for(auto v:r.minutes) doc["min"].add(v);
   doc["o"] = r.ordre;
   doc["m"] = r.masques;
   { char p[12];

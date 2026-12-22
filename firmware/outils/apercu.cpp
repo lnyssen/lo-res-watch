@@ -68,7 +68,6 @@ int main(int argc, char **argv) {
     S.ecran = (Ecran)e; contact(); S.notifs[0].lu = S.notifs[1].lu = false;
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/%02d-%s.ppm", dossier, e + 1, noms[e]); ecrire(nom);
   }
-  S.ecran = E_REGLAGES; S.pageReglages = 2; S.wifiRelie = true; contact(); dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/10c-reglages-page3.ppm", dossier); ecrire(nom); S.pageReglages = 0;
   // accent violet, économie, toujours allumé, bannière, batterie faible
   strcpy(S.r.accent, "violet"); S.ecran = E_CADRAN; contact();
   dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/cadran-accent-violet.ppm", dossier); ecrire(nom);

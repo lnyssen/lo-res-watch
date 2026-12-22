@@ -79,6 +79,6 @@ void loop() {
   }
   // En veille, les entrées réveillent la boucle sans attendre le prochain relevé.
   if (veille && !S.reveil.sonne && reveilEntree && digitalRead(TP_INT) == HIGH)
-    xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(160));
+    xSemaphoreTake(reveilEntree,pdMS_TO_TICKS((!S.r.lever || nuitActive()) && !S.minuteur.marche ? 400 : 160));
   else delay(veille ? 40 : 10);
 }

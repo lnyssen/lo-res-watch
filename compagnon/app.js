@@ -34,7 +34,7 @@ const DEFAUT = {
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  o:'24578', m:0,
+  min:[1,3,5,10,15,20,30,60], wifi:true, iphone:true, o:'24578', m:0,
   ville:'Bruxelles',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
@@ -143,7 +143,7 @@ function dessiner(cv, id, d, batt){
   const c = cv.getContext('2d'), W=410, H=502;
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
   const raye=(x,y,w,h,col)=>{for(let k=0;k<h;k+=4) r(x,y+k,w,Math.min(2,h-k),col)};
-  const mono=(t,x,y,s,col,al='left')=>{c.font=`400 ${s}px "IBM Plex Mono",monospace`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
+  const mono=(t,x,y,s,col,al='left')=>{c.font=`600 ${s}px "Satoshi",sans-serif`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
   r(0,0,W,H,'#000');
   const A = ACC();
   const hh=d.getHours(), mm=d.getMinutes(), ss=d.getSeconds();
@@ -151,9 +151,12 @@ function dessiner(cv, id, d, batt){
   const date=d.toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
   if(id==='signal'){
     mono(hs+':'+ms,205,186,108,BLANC,'center');
-    mono(date,48,250,22,GRIS);
-    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,x/318<=ss/60?A:FONCE)}
+    mono(date,36,48,23,BLANC);
+    mono('08:42     /     16:39',205,230,20,GRIS,'center');
+    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,!R.secondes||x/318<=ss/60?A:FONCE)}
     for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i===hh?A:i<hh?BLANC:FONCE);
+    if(R.meteoCadran)mono('7°  Pluie',36,455,30,BLANC);
+    if(R.notifCadran)mono('2 NON LUES',374,455,22,BLANC,'right');
   } else if(id==='binaire'){
     const col=[Math.floor(hh/10),hh%10,Math.floor(mm/10),mm%10], x0=60, t=58;
     col.forEach((v,i)=>{const x=x0+i*(t+20)+(i>1?20:0); for(let b=0;b<4;b++){const y=330-b*(t+12);
@@ -166,12 +169,12 @@ function dessiner(cv, id, d, batt){
     r(x0-10,y0+hh*(p+3),4,4,A);
     mono(hs+':'+ms,205,80,40,BLANC,'center'); mono(date,205,440,20,GRIS,'center');
   } else {
-    const A=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
-    for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(A*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
+    const aFreq=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
+    for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(aFreq*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
     mono(hs+':'+ms,40,450,40,A); mono(date,370,450,18,GRIS,'right');
   }
   // batterie, visible partout
-  r(330,30,40,14,FONCE); r(332,32,36*batt/100,10,batt<=20?ROUGE:BLANC); mono(String(batt),322,43,14,GRIS,'right');
+  mono(batt+'%',374,48,24,batt<=20?ROUGE:BLANC,'right');
 }
 
 // ---------- construction ----------
@@ -245,7 +248,7 @@ function dessinerReseaux(){
   const choix=[[-1,'Auto'], ...R.reseaux.map((r,i)=>[i,r&&!r.retirer?r.nom:null]).filter(x=>x[1])];
   if(!choix.some(c=>c[0]===R.wifiChoix)) R.wifiChoix=-1;
   $('choixReseau').innerHTML = choix.map(([n,nom])=>`<button data-w-choix="${n}" aria-pressed="${n===R.wifiChoix}">${echap(nom)}</button>`).join('');
-  etat('choixEtat', R.wifiChoixAttente ? 'Choix gardé ici, envoyé à la prochaine connexion' : R.wifiChoix<0 ? 'Le premier réseau de la liste à portée. Change quand tu veux, ici ou sur la montre (Réglages › Réseau Wi-Fi)' : 'Seulement ce réseau, jusqu’à ce que tu remettes Auto', !R.wifiChoixAttente);
+  etat('choixEtat', R.wifiChoixAttente ? 'Choix gardé ici, envoyé à la prochaine connexion' : R.wifiChoix<0 ? 'Dernier réseau connu, puis les autres réseaux disponibles.' : 'Seulement ce réseau, jusqu’à ce que tu remettes Auto', !R.wifiChoixAttente);
 }
 async function envoyerReseau(i){   // envoie ce qui attend pour l’emplacement i ; true si parti
   const r=R.reseaux[i]; if(!r || (r.mdp==null && !r.retirer) || L.mode!=='ble') return false;
@@ -330,14 +333,38 @@ $('agendas').addEventListener('click', async e=>{
 dessinerAgendas();
 
 // navigation, avec ancre (#reglages, #reveil…)
-function ouvrir(nom){
-  const b=document.querySelector(`#nav button[data-s="${nom}"]`); if(!b) return;
-  document.querySelectorAll('#nav button').forEach(x=>x.setAttribute('aria-current', x===b));
-  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on', s.id==='s-'+nom));
+const groupes={cadran:['cadran'],ecrans:['ecrans','minuteur','reveil','meteo','agenda'],notifs:['notifs'],batterie:['batterie','reglages'],wifi:['wifi','firmware']};
+let vue='cadran';
+function apercuVue(nom){
+  vue=nom;
+  const image=$('exemple'), cv=$('apercu');
+  const correspondance={notifs:'notifications',batterie:'toujours-allume',wifi:'reglages',firmware:'reglages',ecrans:'minuteur'};
+  const f=correspondance[nom]||nom;
+  const dynamique=['cadran','reveil','minuteur'].includes(f);
+  image.hidden=dynamique; cv.hidden=!dynamique;
+  if(!dynamique) image.src='/apercus/'+f+'.png';
+  dessinerTout();
 }
-$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-s]'); if(!b) return; history.replaceState(null,'','#'+b.dataset.s); ouvrir(b.dataset.s)});
+function ouvrir(nom){
+  const groupe=Object.keys(groupes).find(g=>groupes[g].includes(nom))||'cadran';
+  document.querySelectorAll('#nav button').forEach(x=>x.setAttribute('aria-current',x.dataset.s===groupe));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',groupes[groupe].includes(s.id.slice(2))));
+  apercuVue(groupes[groupe].includes(nom)?nom:groupe);
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-s]'); if(!b)return;history.replaceState(null,'','#'+b.dataset.s);ouvrir(b.dataset.s)});
 addEventListener('hashchange',()=>ouvrir(location.hash.slice(1)));
-
+document.querySelector('.contenu').addEventListener('click',e=>{
+  const section=e.target.closest('section');if(!section)return;
+  const ligne=e.target.closest('#ordre .ligne');
+  const nom=ligne?({2:'meteo',4:'agenda',5:'minuteur',7:'chrono',8:'reveil'})[ligne.querySelector('.inter').dataset.ecran]:section.id.slice(2);
+  if(nom!==vue)apercuVue(nom);
+});
+$('presets').innerHTML=DEFAUT.min.map((_,i)=>`<label>Durée ${i+1}<input class="champ" type="number" min="1" max="99" step="1" inputmode="numeric" data-min="${i}"></label>`).join('');
+$('presets').addEventListener('change',e=>{
+  const i=+e.target.dataset.min, v=e.target.valueAsNumber;
+  if(!Number.isInteger(v)||v<1||v>99){e.target.value=R.min[i];montrer('Choisis une durée de 1 à 99 minutes.');return}
+  R.min[i]=v;sauver('Minuteur');
+});
 // ---------- connexion ----------
 $('connecter').addEventListener('click',async ()=>{
   if(L.mode==='ble'){ L.device?.gatt.disconnect(); return }
@@ -401,6 +428,7 @@ for(const ligne of $('ordre').children){
 }
 $('sobre').onclick=()=>{ R.aod=false; R.veille='5'; sauver('Veille courte') };
 function majTout(){
+  document.querySelectorAll('[data-min]').forEach(x=>{if(x!==document.activeElement)x.value=R.min[+x.dataset.min]});
   if(typeof R.o==='string')R.o=R.o.replace(/[36]/g,'');
   if(typeof R.o!=='string'||[...R.o].sort().join('')!=='24578')R.o='24578';
   if($('ordre').dataset.ordre!==R.o){
@@ -411,7 +439,7 @@ function majTout(){
       $('ordre').append(ligne);
     });
   }
-  $('conso').textContent=(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo à 7 h, 12 h et 17 h';
+  $('conso').textContent=(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo chaque heure hors mode nuit';
 
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));
@@ -448,7 +476,18 @@ function majTout(){
 function dessinerTout(){
   const d=new Date(), batt = typeof L.etat?.batt==='number' ? L.etat.batt : 78;
   document.querySelectorAll('.cad').forEach(b=>dessiner(b.querySelector('canvas'), b.dataset.id, d, batt));
-  dessiner($('apercu'), R.cadran, d, batt);
+  const cv=$('apercu');
+  if(vue==='minuteur'||vue==='ecrans'||vue==='reveil'){
+    const c=cv.getContext('2d'), reveil=vue==='reveil';
+    const mot=(t,x,y,size,gris=false)=>{c.fillStyle=gris?'#bbb':'#fff';c.font=`600 ${size}px Satoshi,sans-serif`;c.textAlign='center';c.fillText(t,x,y)};
+    c.fillStyle='#000';c.fillRect(0,0,410,502);
+    mot(reveil?'RÉVEIL':'MINUTEUR',99,47,23);mot(batt+'%',343,47,23);
+    mot(reveil?R.revH:String(R.min[0]).padStart(2,'0')+':00',205,181,98);
+    if(reveil)JOURS.forEach((v,i)=>mot(v,55+i*50,275,26,!R.jours[i]));
+    else R.min.forEach((m,i)=>mot(m+'’',75+i%4*86,246+70*Math.floor(i/4),24));
+    c.strokeStyle='#eee';c.strokeRect(36,366,338,84);
+    mot(reveil?(R.reveilActif?'ACTIVÉ':'DÉSACTIVÉ'):'DÉMARRER',205,416,24);
+  }else if(!cv.hidden)dessiner(cv,R.cadran,d,batt);
   $('synchro').textContent = L.mode!=='aucun' ? d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'})+' · synchronisée' : '—';
 }
 if(location.hash) ouvrir(location.hash.slice(1));

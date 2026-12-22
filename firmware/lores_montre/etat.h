@@ -18,6 +18,7 @@ struct Reglages {
   char eco[5] = "auto";                // auto | oui | non
   bool reveilActif = true; uint16_t revMin = 7 * 60 + 30; uint8_t jours[7] = {1, 1, 1, 1, 1, 0, 0}; bool repousser = true;
   bool rappel = true; uint16_t rappelMin = 21 * 60; uint8_t seuil = 30;
+  uint8_t minutes[8]={1,3,5,10,15,20,30,60};
   char ordre[8] = "24578";
   uint16_t masques = 0; // un bit par écran facultatif
   // économie de batterie

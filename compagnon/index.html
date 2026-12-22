@@ -9,15 +9,13 @@
 <link rel="apple-touch-icon" href="/icone-192.png">
 <title>Lo-Res, compagnon</title>
 <meta name="description" content="Appli compagnon de la montre Lo-Res : cadran, réglages, réveil, notifications et Wi-Fi, en Bluetooth depuis Chrome ou Edge.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1&amp;display=swap">
 <style>
 :root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#8f8f8f;--line:#262626;--card:#0c0c0c;--rouge:#ff5a4f}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#000;color:var(--ink);font:15px/1.5 "Inter Tight",system-ui,sans-serif}
+body{margin:0;background:#000;color:var(--ink);font:15px/1.5 "Satoshi",system-ui,sans-serif}
 a{color:var(--ink)}
-.m{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.m{font-family:"Satoshi",sans-serif}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -35,7 +33,7 @@ nav{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direct
 nav button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;min-height:38px;padding:0 12px;border:0;background:transparent;cursor:pointer;white-space:nowrap;border-radius:0}
 nav button:hover{background:#141414}
 nav button[aria-current=true]{background:var(--ink);color:#000}
-nav small{font:400 11px "IBM Plex Mono",monospace;opacity:.7}
+nav small{font:400 11px "Satoshi",sans-serif;opacity:.7}
 nav .sep{height:1px;background:var(--line);margin:8px 4px}
 
 /* contenu */
@@ -55,8 +53,8 @@ h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .sous-titre .m{font-size:12px;color:var(--mute);font-weight:400}
 .arret{flex-wrap:wrap}
 .arret .champs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.arret .num{font:500 12px "IBM Plex Mono",monospace;color:var(--mute);width:18px}
-.val{font:500 14px "IBM Plex Mono",monospace;min-width:52px;text-align:right}
+.arret .num{font:500 12px "Satoshi",sans-serif;color:var(--mute);width:18px}
+.val{font:500 14px "Satoshi",sans-serif;min-width:52px;text-align:right}
 
 /* interrupteur carré, sans dégradé */
 .inter{position:relative;width:46px;height:26px;flex:none;border:1px solid #444;background:#111;cursor:pointer;padding:0}
@@ -69,7 +67,7 @@ h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .seg button:last-child{border-right:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:#000}
 .champ{min-height:36px;padding:0 10px;border:1px solid #444;background:#111;border-radius:0}
-input[type=time].champ{font-family:"IBM Plex Mono",monospace;min-width:118px}
+input[type=time].champ{font-family:"Satoshi",sans-serif;min-width:118px}
 .ligne>div:not(.lib){flex:none}
 .btn{min-height:40px;padding:0 16px;border:1px solid #444;background:var(--card);cursor:pointer;border-radius:0}
 .btn:hover{border-color:var(--ink)}
@@ -92,7 +90,7 @@ input[type=time].champ{font-family:"IBM Plex Mono",monospace;min-width:118px}
 .jours{display:flex;gap:4px}
 .jours button{width:34px;height:34px;border:1px solid #444;background:transparent;cursor:pointer;padding:0}
 .jours button[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
-.journal{font:400 12px/1.6 "IBM Plex Mono",monospace;color:var(--mute);border:1px solid var(--line);padding:10px 12px;max-height:150px;overflow:auto;margin-top:16px}
+.journal{font:400 12px/1.6 "Satoshi",sans-serif;color:var(--mute);border:1px solid var(--line);padding:10px 12px;max-height:150px;overflow:auto;margin-top:16px}
 
 /* colonne de droite : la montre */
 aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;align-content:start}
@@ -104,11 +102,11 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 .montre canvas{display:block;width:100%;aspect-ratio:410/502;border-radius:36px;background:#000}
 .infos{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
 .infos dt{color:var(--mute)}
-.infos dd{margin:0;font-family:"IBM Plex Mono",monospace}
+.infos dd{margin:0;font-family:"Satoshi",sans-serif}
 .batt{display:flex;align-items:center;gap:8px}
 .batt .j{width:60px;height:8px;border:1px solid #555}
 .batt .j i{display:block;height:100%;background:var(--ink)}
-.envoi{font:400 12px "IBM Plex Mono",monospace;color:var(--mute);min-height:18px}
+.envoi{font:400 12px "Satoshi",sans-serif;color:var(--mute);min-height:18px}
 
 /* bandeau d’état */
 .bandeau{display:none;margin:0 0 18px;padding:12px 14px;border:1px solid #444;font-size:14px}
@@ -128,7 +126,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 button:focus-visible{outline:2px solid white;outline-offset:3px}
 @media(max-width:899px){
 aside{padding:12px 16px;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
-aside .montre{width:80px;grid-column:1;grid-row:2}
+aside .montre{width:104px;grid-column:1;grid-row:2}
 aside .infos{grid-column:2;grid-row:2}
 aside .etat,aside .envoi{grid-column:1/-1}
 aside .btn{min-width:0;height:auto;white-space:normal;padding:10px 4px}
@@ -136,6 +134,20 @@ nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4p
 nav button{padding:0 6px;justify-content:center;min-height:42px}
 .ligne .lib small{font-size:14px}
 }
+body{font-variant-numeric:tabular-nums}
+section.on+section.on{margin-top:32px}
+#presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#presets input{width:100%;font-size:20px;text-align:center;padding:10px}
+#presets label{color:#bbb;font-size:13px}
+#ordre .lib{cursor:pointer}
+#ordre .lib:hover{text-decoration:underline}
+.montre img{display:block;width:100%;height:auto;aspect-ratio:410/502;border-radius:15%}
+.montre [hidden]{display:none}
+@media(min-width:900px){aside{position:sticky;top:0;align-self:start}}
+@media(max-width:899px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ligne{flex-wrap:wrap}
+.montre canvas{border-radius:15%}
+input,button,select,textarea{font-family:Satoshi,sans-serif}
 </style>
 </head>
 <body>
@@ -143,23 +155,18 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
   <header class="barre"><span class="nom">Lo-Res</span></header>
   <div class="corps">
     <nav id="nav" aria-label="Rubriques">
-      <button data-s="cadran" aria-current="true">Cadran <small id="navCad">SIGNAL</small></button>
-      <button data-s="ecrans">Écrans</button>
-      <button data-s="reglages">Réglages</button>
-      <button data-s="reveil">Réveil <small id="navRev">07:30</small></button>
+      <button data-s="cadran" aria-current="true">Apparence <small id="navCad"></small></button>
+      <button data-s="ecrans">Fonctions <small id="navRev"></small></button>
       <button data-s="notifs">Notifications</button>
-      <button data-s="batterie">Batterie</button>
-      <button data-s="agenda">Agenda</button>
-      <div class="sep"></div>
-      <button data-s="wifi">Wi-Fi et météo</button>
-      <button data-s="firmware">Firmware</button>
+      <button data-s="batterie">Autonomie</button>
+      <button data-s="wifi">Système</button>
     </nav>
 
     <div class="contenu">
       <div class="bandeau" id="bandeau" role="status"><span id="bandeauTxt"></span><button class="btn" id="demo">Essayer en démo</button></div>
       <section id="s-cadran" class="on">
         <h2>Cadran</h2>
-        <p class="sous">Le cadran choisi s’affiche aussitôt sur la montre. Les aperçus sont simplifiés.</p>
+        <p class="sous">Le cadran choisi s’affiche aussitôt sur la montre. Les aperçus utilisent des données d’exemple.</p>
         <div class="cadrans" id="cadrans"></div>
         <div class="liste" style="margin-top:20px">
           <div class="ligne"><div class="lib">Accent couleur<small>Une seule couleur, sur ce qui bouge ou ce qui est actif. Le rouge reste réservé à la batterie faible.</small></div><div class="accents" id="accents"></div></div>
@@ -170,7 +177,7 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
       </section>
       <section id="s-ecrans">
         <h2>Écrans de la montre</h2>
-        <p class="sous">Utilise les flèches pour changer l’ordre après le cadran. Les réglages restent en dernier. Les notifications s’ouvrent en glissant vers le bas. Masquer un écran conserve tes réglages, tes alarmes et tes alertes.</p>
+        <p class="sous">Utilise les flèches pour changer l’ordre après le cadran. Glisse vers le haut depuis le cadran pour les réglages rapides. Les notifications s’ouvrent en glissant vers le bas. Sélectionne un nom pour voir son aperçu. Masquer un écran conserve tes alarmes et tes alertes.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Notifications</div><button class="inter" role="switch" aria-label="Afficher l’écran Notifications" data-ecran="1"></button></div>
           <div id="ordre">
@@ -183,21 +190,26 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
         </div>
       </section>
 
+      <section id="s-minuteur">
+        <h2>Minuteur</h2>
+        <p class="sous">Tes huit durées en minutes, de 1 à 99. Sur la montre, choisis une durée puis touche Démarrer.</p>
+        <div id="presets"></div>
+      </section>
       <section id="s-reglages">
         <h2>Réglages</h2>
-        <p class="sous">Les mêmes réglages que sur la montre, en plus confortable. Une modification faite sur la montre remonte ici.</p>
+        <p class="sous">Glisse vers le haut depuis le cadran pour ouvrir les réglages rapides.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Luminosité</div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="10" max="100" step="10" id="lum" aria-label="Luminosité"><span class="val" id="lumVal"></span></div></div>
           <div class="ligne"><div class="lib">Luminosité auto<small>La montre n’a pas de capteur de lumière : après le coucher du soleil, elle passe au tiers de la luminosité réglée</small></div><button class="inter" role="switch" data-r="lumAuto"></button></div>
           <div class="ligne"><div class="lib">Sons<small>Bips des notifications, du réveil et du minuteur</small></div><button class="inter" role="switch" data-r="sons"></button></div>
-          <div class="ligne"><div class="lib">Vibreur<small>Sons coupés + vibreur = mode silencieux. Aussi sur la montre : Réglages › Sons et vibreur</small></div><button class="inter" role="switch" data-r="vib"></button></div>
-          <div class="ligne"><div class="lib">Toujours allumé<small>Cadran minimal quand le poignet est baissé</small></div><button class="inter" role="switch" data-r="aod"></button></div>
+          <div class="ligne"><div class="lib">Vibreur<small>Sons coupés + vibreur = mode silencieux.</small></div><button class="inter" role="switch" data-r="vib"></button></div>
+          <div class="ligne"><div class="lib">Toujours allumé<small>Heure discrète au repos. Active aussi le lever du poignet pour retrouver le cadran complet.</small></div><button class="inter" role="switch" data-r="aod"></button></div>
           <div class="ligne"><div class="lib">Lever pour allumer</div><button class="inter" role="switch" data-r="lever"></button></div>
           <div class="ligne"><div class="lib">Extinction de l’écran<small>Après le dernier geste</small></div><div class="seg" data-seg="veille"><button data-v="5">5&nbsp;s</button><button data-v="8">8&nbsp;s</button><button data-v="15">15&nbsp;s</button></div></div>
           <div class="ligne"><div class="lib">Retourner la montre = silence</div><button class="inter" role="switch" data-r="retourner"></button></div>
           <div class="ligne"><div class="lib">Ne pas déranger<small>Plage horaire, aucun bip</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nddDe" aria-label="Début"><span class="m">→</span><input type="time" class="champ" id="nddA" aria-label="Fin"><button class="inter" role="switch" data-r="ndd"></button></div></div>
-          <div class="ligne"><div class="lib">Heures de nuit<small>Écran au minimum, ni poignet levé ni toujours allumé, notifications en silence, Wi-Fi coupé, Bluetooth au ralenti. Le réveil sonne quand même.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
-          <div class="ligne"><div class="lib">Mode économie<small>Cadran minimal, pas de secondes, météo toutes les 2&nbsp;h</small></div><div class="seg" data-seg="eco"><button data-v="auto">Auto 20&nbsp;%</button><button data-v="oui">Oui</button><button data-v="non">Non</button></div></div>
+          <div class="ligne"><div class="lib">Heures de nuit<small>Wi-Fi coupé, écran atténué. Le tactile reste actif. Le cadran permanent et le lever du poignet sont suspendus pendant ces heures.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
+          <div class="ligne"><div class="lib">Mode économie<small>Cadran minimal, écran éteint après 5 s</small></div><div class="seg" data-seg="eco"><button data-v="auto">Auto 20&nbsp;%</button><button data-v="oui">Oui</button><button data-v="non">Non</button></div></div>
         </div>
       </section>
 
@@ -208,7 +220,7 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
           <div class="ligne"><div class="lib">Réveil actif</div><button class="inter" role="switch" data-r="reveilActif"></button></div>
           <div class="ligne"><div class="lib">Heure</div><input type="time" class="champ" id="revH" aria-label="Heure du réveil"></div>
           <div class="ligne"><div class="lib">Jours</div><div class="jours" id="jours"></div></div>
-          <div class="ligne"><div class="lib">Répétition<small>Un appui sur le bouton du haut repousse de 9 minutes</small></div><button class="inter" role="switch" data-r="repousser"></button></div>
+          <div class="ligne"><div class="lib">Répétition<small>Un appui sur le bouton du bas repousse de 9 minutes</small></div><button class="inter" role="switch" data-r="repousser"></button></div>
         </div>
         <div style="margin-top:16px"><button class="btn" id="essaiReveil">Faire un essai sur la montre</button></div>
       </section>
@@ -220,7 +232,7 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
       </section>
 
       <section id="s-batterie">
-        <h2>Batterie</h2>
+        <h2>Autonomie</h2>
         <p class="sous">Le Wi-Fi se coupe après chaque synchronisation. Les notifications de l’iPhone passent par Bluetooth.</p>
         <p id="conso" class="sous"></p>
         <button id="sobre" class="btn">Éteindre après 5 s et couper le mode toujours allumé</button>
@@ -234,9 +246,15 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
       </section>
 
 
+      <section id="s-meteo"><h2>Météo</h2>
+        <div class="liste" style="margin-top:12px">
+          <div class="ligne"><div class="lib">Ville<small id="villeEtat"></small></div><div class="saisie"><input class="champ" id="ville" aria-label="Ville" style="width:220px"><button class="btn" data-valider="ville">Valider</button></div></div>
+          <div class="ligne"><div class="lib">Météo chaque heure hors mode nuit<small>Heure de Bruxelles. Pour actualiser entre deux relevés, touche l’écran Météo de la montre.</small></div></div>
+        </div>
+      </section>
       <section id="s-agenda">
         <h2>Agenda</h2>
-        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et toutes les heures (deux heures en mode économie), le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
+        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et chaque heure hors mode nuit, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
         <div class="liste" id="agendas"></div>
         <p class="sous" style="margin-top:14px">Colle le lien puis Valider. Si la montre n’est pas connectée, le lien attend dans ce navigateur et part à la prochaine connexion ; une fois envoyé, il est effacé d’ici et seul le nom reste. Ces liens donnent accès à tes agendas, garde-les pour toi.<br>
         Google : sur ordinateur, paramètres de chaque agenda › « Adresse secrète au format iCal » (<a href="https://support.google.com/calendar/answer/37648" target="_blank" rel="noopener">aide</a>). Pour un agenda partagé par quelqu’un d’autre, l’adresse peut manquer.<br>
@@ -244,17 +262,17 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
       </section>
 
       <section id="s-wifi">
-        <h2>Wi-Fi et météo</h2>
-        <p class="sous">Le Wi-Fi sert à la météo et à l’agenda. Jusqu’à 5 réseaux (maison, boulot…) : en automatique, la montre prend le premier de la liste qui est à portée. L’ordre de la liste est donc l’ordre de préférence.</p>
+        <h2>Connexions</h2>
+        <p class="sous">En mode automatique, la montre essaie le dernier réseau connu puis cherche les autres dans l’ordre de la liste.</p>
         <div class="liste">
-          <div class="ligne"><div class="lib">Réseau utilisé<small id="choixEtat">Change quand tu veux, ici ou sur la montre (Réglages › Réseau Wi-Fi)</small></div><div class="seg" id="choixReseau"></div></div>
+          <div class="ligne"><div class="lib">Wi-Fi</div><button class="inter" role="switch" aria-label="Wi-Fi" data-r="wifi"></button></div>
+          <div class="ligne"><div class="lib">Notifications de l’iPhone</div><button class="inter" role="switch" aria-label="Notifications de l’iPhone" data-r="iphone"></button></div>
+        </div>
+        <div class="liste">
+          <div class="ligne"><div class="lib">Réseau utilisé<small id="choixEtat">Choisis un réseau ou laisse la montre décider.</small></div><div class="seg" id="choixReseau"></div></div>
         </div>
         <div class="liste" id="reseaux" style="margin-top:12px"></div>
         <p class="sous" style="margin-top:14px">Partage de connexion de l’iPhone : mets-le en dernier (5), pour qu’il ne serve que hors de tes Wi-Fi. La montre ne capte que le Wi-Fi 2,4 GHz (ni 5 GHz, ni réseau mobile) : sur l’iPhone, active Réglages › Partage de connexion › « Maximiser la compatibilité » (<a href="https://support.apple.com/guide/platform-support/sup025284ac0" target="_blank" rel="noopener">aide Apple</a>). Les mots de passe attendent dans ce navigateur jusqu’à la connexion de la montre, puis sont effacés d’ici.</p>
-        <div class="liste" style="margin-top:12px">
-          <div class="ligne"><div class="lib">Ville<small id="villeEtat"></small></div><div class="saisie"><input class="champ" id="ville" aria-label="Ville" style="width:220px"><button class="btn" data-valider="ville">Valider</button></div></div>
-          <div class="ligne"><div class="lib">Météo à 7 h, 12 h et 17 h<small>Heure de Bruxelles. Pour actualiser entre deux relevés, touche l’écran Météo de la montre.</small></div></div>
-        </div>
       </section>
 
       <section id="s-firmware">
@@ -262,9 +280,9 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
         <p class="sous">Version du programme et journal de connexion.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Version sur la montre</div><span class="val" id="vMontre">—</span></div>
-          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.3.1</span></div>
+          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.4</span></div>
         </div>
-        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.3.1 s’installe par USB avec Arduino CLI.</p>
+        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.4 s’installe par USB avec Arduino CLI.</p>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" id="flasher" disabled>Installer par USB</button><button class="btn" id="capture" disabled>Capture de l’écran de la montre</button></div>
         <div class="journal" id="journal" aria-live="polite">En attente.</div>
       </section>
@@ -272,7 +290,7 @@ nav button{padding:0 6px;justify-content:center;min-height:42px}
 
     <aside>
       <div class="etat" id="etat"><span class="pt"></span><span id="etatTxt">Montre non connectée</span></div>
-      <div class="montre"><canvas id="apercu" width="410" height="502" aria-label="Aperçu du cadran"></canvas></div>
+      <div class="montre"><canvas id="apercu" width="410" height="502" aria-label="Aperçu du cadran"></canvas><img id="exemple" width="410" height="502" hidden alt="Aperçu de la montre avec des données d’exemple"></div>
       <dl class="infos">
         <dt>Batterie</dt><dd><span class="batt"><span class="j"><i id="battJ"></i></span><span id="battTxt">—</span></span></dd>
         <dt>iPhone</dt><dd id="iph">—</dd>

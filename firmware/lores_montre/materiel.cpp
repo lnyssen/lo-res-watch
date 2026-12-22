@@ -118,7 +118,7 @@ static void boutonsTick() {
 // Axe Z supposé sortant de l’écran ; IMU_SIGNE_Z = -1 si la montre réagit à l’envers.
 #define IMU_SIGNE_Z -1   // vérifié sur la montre le 21/12 : à plat écran vers le haut, +1 éteignait l’écran
 static void gestesTick(bool allume) {
-  if (!imuOk) return;
+  if (!imuOk || (!allume && !S.r.retourner && (!S.r.lever || nuitActive()))) return;
   static uint32_t dernier = 0, basDepuis = 0, faceDessousDepuis = 0, horsVueDepuis = 0; static bool retourne = false;
   uint32_t t = millis(); if (t - dernier < (allume ? 50u : 160u)) return; dernier = t;
   float ax, ay, az; if (!imu.getAccelerometer(ax, ay, az)) return;
@@ -163,5 +163,5 @@ void materielDemarrer() {
   Serial.printf("PMU %d, IMU %d, RTC %d, son %d, vibreur %d\n", pmuOk, imuOk, rtcOk, sonOk, vibOk);
   batterieTick();
 }
-void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(allume); batterieTick(); }
+void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(!enVeille(millisMontre())); batterieTick(); }
 void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 240); }

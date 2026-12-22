@@ -7,6 +7,7 @@
 #include "materiel.h"
 #include "ical.h"
 #include <WiFi.h>
+#include <Preferences.h>
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 #include <ArduinoJson.h>
@@ -14,7 +15,30 @@
 static volatile bool relancer = true, villeAChercher = true;
 static float lat = LAT_DEFAUT, lon = LON_DEFAUT;
 static volatile bool meteoVoulue = true, agendaVoulu = true;
-void reseauAgendaRelire() { agendaVoulu = true; }
+struct AgendaLocal { time_t maj; uint8_t nb; RendezVous rdv[NB_RDV]; };
+static AgendaLocal local{};
+static void stocker(const char *cle,const void *ptr,size_t taille){
+  Preferences cache;
+  if(cache.begin("lores-cache",false)){
+    if(taille) cache.putBytes(cle,ptr,taille); else cache.remove(cle);
+    cache.end();
+  }
+}
+static bool memeJour(time_t date){
+  time_t now=time(nullptr); tm a={},b={}; localtime_r(&date,&a); localtime_r(&now,&b);
+  return a.tm_year==b.tm_year && a.tm_yday==b.tm_yday;
+}
+static void restaurer(){
+  Preferences cache;
+  if(!cache.begin("lores-cache",true)) return;
+  if(cache.getBytesLength("met14")==sizeof(Meteo)) cache.getBytes("met14",&S.meteo,sizeof(Meteo));
+  if(cache.getBytesLength("ag14")==sizeof(local) && cache.getBytes("ag14",&local,sizeof(local))==sizeof(local)
+      && S.heureValide && memeJour(local.maj) && local.nb<=NB_RDV){
+    memcpy(S.rdv,local.rdv,sizeof S.rdv); S.nbRdv=local.nb; S.agendaMaj=local.maj; S.agendaRelie=true;
+  }
+  cache.end();
+}
+void reseauAgendaRelire() { stocker("ag14",nullptr,0); S.nbRdv=0; S.agendaRelie=false; agendaVoulu=true; }
 
 // ---------- réseaux Wi-Fi enregistrés ----------
 // Jusqu’à NB_WIFI réseaux, dans l’ordre de l’appli = ordre de préférence (mettre le partage de connexion
@@ -60,12 +84,17 @@ static bool essayer(int i) {
 }
 static bool relier() {
   if (choix >= 0) return essayer(choix);
-  // un seul balayage, puis on prend le premier réseau de la liste qui est visible
-  int n = WiFi.scanNetworks(false, false, false, 120);
-  bool vu[NB_WIFI] = {};
-  for (int j = 0; j < n; j++) { String s = WiFi.SSID(j); for (int i = 0; i < NB_WIFI; i++) if (nomsReseaux[i][0] && s == nomsReseaux[i]) vu[i] = true; }
+  static int precedent=-2;
+  if(precedent==-2) precedent=secretLire("dernierwifi").toInt()-1;
+  if(precedent>=0 && precedent<NB_WIFI && nomsReseaux[precedent][0] && essayer(precedent)) return true;
+  int n=WiFi.scanNetworks(false,false,false,180);
+  bool vu[NB_WIFI]={};
+  for(int j=0;j<n;j++) for(int i=0;i<NB_WIFI;i++)
+    if(nomsReseaux[i][0] && WiFi.SSID(j)==nomsReseaux[i]) vu[i]=true;
   WiFi.scanDelete();
-  for (int i = 0; i < NB_WIFI; i++) if (vu[i] && essayer(i)) return true;
+  for(int i=0;i<NB_WIFI;i++) if(vu[i] && i!=precedent && essayer(i)){
+    precedent=i; secretEcrire("dernierwifi",String(i+1)); return true;
+  }
   return false;
 }
 void reseauRelancer() { listeChangee = true; relancer = true; }
@@ -124,7 +153,7 @@ static void chargerMeteo() {
   for (int i = 0; i < 30; i++) { m.pluie[i] = doc["hourly"]["precipitation"][i] | 0.0f; m.tempH[i] = lroundf(doc["hourly"]["temperature_2m"][i] | 0.0f); }
   m.valide = true; m.exemple = false; m.maj = time(nullptr);
   Serial.println("Meteo valide");
-  S.meteo = m;
+  S.meteo = m; stocker("met14",&m,sizeof m);
 }
 
 // Le fichier est lu ligne par ligne au fil du téléchargement : un agenda de plusieurs Mo passe.
@@ -170,13 +199,19 @@ static void chargerAgendas() {
       }
       if(n) { ligne[n]=0; lecteur.ligneBrute(ligne); }
       Serial.printf("agenda fin %d en %lu ms, pile %u\n",i,(unsigned long)(millis()-debut),uxTaskGetStackHighWaterMark(nullptr));
-      lecteur.terminer(); ok++;
+      lecteur.terminer(); if(fin || reste==0) ok++;
     }
     http.end();
   }
+  if(lus && !ok) return;
   static RendezVous r[NB_RDV]; int n = lecteur.resultat(r, NB_RDV);
   for (int i = 0; i < n; i++) S.rdv[i] = r[i];
-  S.nbRdv = n; S.agendaRelie = lus > 0 && ok > 0; if (ok) S.agendaMaj = time(nullptr);
+  S.nbRdv = n; S.agendaRelie = lus > 0 && ok > 0; if(ok) {
+    S.agendaMaj=time(nullptr);
+    local={}; local.maj=S.agendaMaj; local.nb=n;
+    memcpy(local.rdv,S.rdv,n*sizeof(RendezVous));
+    if(!agendaVoulu) stocker("ag14",&local,sizeof local);
+  }
 }
 
 // ---------- tâche réseau ----------
@@ -190,17 +225,18 @@ static void tache(void *) {
     if (!S.r.wifi || nuitActive()) { if (WiFi.getMode() != WIFI_OFF) WiFi.mode(WIFI_OFF); S.wifiRelie = false; relancer = true; continue; }
     if (listeChangee) { listeChangee = false; chargerReseaux(); }
     if (!nbReseaux) { S.wifiRelie = false; S.wifiEchec=true; continue; }
-    static uint32_t dernierAgenda=0, derniereActivite=0;
+    static uint32_t derniereActivite=0;
     static const uint32_t attente[]={60000,120000,300000,600000,1800000};
     static uint8_t echecs=0;
     uint32_t t=millis();
     time_t instant=time(nullptr);
     struct tm locale={}; localtime_r(&instant,&locale);
-    bool meteo = meteoVoulue || (S.heureValide && creneauMeteo(locale)>dernierCreneau);
-    bool agenda = agendaVoulu || !dernierAgenda || t-dernierAgenda >= (economie()?120:60)*60000UL;
+    bool programme=S.heureValide && creneauMeteo(locale)>dernierCreneau;
+    bool meteo=meteoVoulue || programme;
+    bool agenda=agendaVoulu || programme;
     if (!relancer && !meteo && !agenda) {
       if (WiFi.getMode()!=WIFI_OFF && t-derniereActivite>8000) {
-        WiFi.mode(WIFI_OFF); S.wifiRelie=false; Serial.println("WiFi repos");
+        WiFi.disconnect(false,false); vTaskDelay(pdMS_TO_TICKS(150)); WiFi.mode(WIFI_OFF); S.wifiRelie=false; Serial.println("WiFi repos");
       }
       continue;
     }
@@ -233,12 +269,13 @@ static void tache(void *) {
     if (agenda) {
       agendaVoulu=false;
       if(S.heureValide) chargerAgendas();
-      dernierAgenda=millis();
+
     }
     derniereActivite=millis();
   }
 }
 
 void reseauDemarrer() {
+  restaurer();
   xTaskCreatePinnedToCore(tache, "reseau", 16384, nullptr, 1, nullptr, 0);
 }

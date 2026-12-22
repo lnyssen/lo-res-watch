@@ -15,8 +15,8 @@ RACINE = Path(__file__).resolve().parents[1]
 DOSSIER = RACINE / "polices"
 SORTIE = RACINE / "lores_montre" / "polices.h"
 
-MONO = DOSSIER / "IBMPlexMono-Regular.ttf"
-INTER = DOSSIER / "InterTight.ttf"
+
+SATOSHI = Path.home() / "Library/Fonts/Satoshi-Variable.ttf"
 
 TEXTE = (
     [chr(c) for c in range(0x20, 0x7F)]
@@ -27,23 +27,23 @@ CHIFFRES = list("0123456789:,.° −-")
 
 # nom C, fichier, graisse (None = police fixe), taille en px, jeu de caractères
 POLICES = [
-    ("M12", MONO, None, 12, TEXTE),
-    ("M13", MONO, None, 13, TEXTE),
-    ("M15", MONO, None, 15, TEXTE),
-    ("M18", MONO, None, 18, TEXTE),
-    ("M24", MONO, None, 24, TEXTE),
-    ("M30", MONO, None, 30, TEXTE),
-    ("M44", MONO, None, 44, CHIFFRES + list("ÉCOAPRSUN")),
-    ("I17", INTER, 400, 17, TEXTE),
-    ("I20", INTER, 400, 20, TEXTE),
-    ("I22", INTER, 600, 22, TEXTE),
-    ("I34", INTER, 700, 34, TEXTE),
+    ("M12", SATOSHI, 500, 12, TEXTE),
+    ("M13", SATOSHI, 500, 13, TEXTE),
+    ("M15", SATOSHI, 500, 15, TEXTE),
+    ("M18", SATOSHI, 500, 18, TEXTE),
+    ("M24", SATOSHI, 500, 24, TEXTE),
+    ("M30", SATOSHI, 500, 30, TEXTE),
+    ("M44", SATOSHI, 500, 44, CHIFFRES + list("ÉCOAPRSUN")),
+    ("I17", SATOSHI, 400, 17, TEXTE),
+    ("I20", SATOSHI, 400, 20, TEXTE),
+    ("I22", SATOSHI, 600, 22, TEXTE),
+    ("I34", SATOSHI, 700, 34, TEXTE),
     # gros chiffres pleins (taille = 5,4 × s de la maquette)
-    ("D54", MONO, None, 54, CHIFFRES),
-    ("D65", MONO, None, 65, CHIFFRES),
-    ("D86", MONO, None, 86, CHIFFRES),
-    ("D97", MONO, None, 97, CHIFFRES),
-    ("D108", MONO, None, 108, CHIFFRES),
+    ("D54", SATOSHI, 600, 54, CHIFFRES),
+    ("D65", SATOSHI, 600, 65, CHIFFRES),
+    ("D86", SATOSHI, 600, 86, CHIFFRES),
+    ("D97", SATOSHI, 600, 97, CHIFFRES),
+    ("D108", SATOSHI, 600, 108, CHIFFRES),
 ]
 
 
@@ -74,7 +74,7 @@ def glyphe(police, car):
 def main():
     out = [
         "// Fichier généré par firmware/outils/polices.py : ne pas modifier à la main.",
-        "// Polices : IBM Plex Mono et Inter Tight, licence SIL OFL 1.1 (voir firmware/polices/).",
+        "// Polices : Satoshi Variable, Indian Type Foundry.",
         "#pragma once",
         "#include <stdint.h>",
         '#include "police.h"',
@@ -89,6 +89,11 @@ def main():
         bitmap, glyphes = bytearray(), []
         for c in cars:
             g = glyphe(police, c)
+            if c.isdecimal() and nom.startswith(("D","M")):
+                # Chasse constante, y compris si Pillow ne propose pas OpenType.
+                largeur = round(taille * .63)
+                g["dx"] += (largeur - g["avance"]) // 2
+                g["avance"] = largeur
             glyphes.append((ord(c), len(bitmap), g))
             bitmap += g["data"]
         total += len(bitmap)

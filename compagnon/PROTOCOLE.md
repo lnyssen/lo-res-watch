@@ -27,14 +27,14 @@ L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie e
 - `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
 - Le JSON des réglages doit rester sous 512 octets (taille maximale d’une caractéristique BLE) : d’où l’écriture courte des heures.
-- `nuit` : heures de nuit `"HH:MM-HH:MM"`, `""` = désactivé. Écran au minimum (5 s, 20 %), ni poignet levé ni toujours allumé, notifications en silence, Wi-Fi coupé, Bluetooth au ralenti ; le réveil sonne.
+- `nuit` : heures de nuit `"HH:MM-HH:MM"`, `""` = désactivé. Wi-Fi coupé, écran atténué. Le tactile reste actif. Le cadran permanent et le lever du poignet sont suspendus pendant ces heures.
 - `lumAuto` : pas de capteur de lumière sur la carte ; après le coucher du soleil (Bruxelles), luminosité au tiers de `lum` (10 % au moins).
 - `veille` : secondes avant extinction (`"5"`, `"8"`, `"15"`)
 - `jours` : lundi → dimanche, 1 = le réveil sonne
 
 ## État (montre → appli)
 ```json
-{"batt":78,"charge":false,"iphone":true,"version":"0.1"}
+{"batt":78,"charge":false,"iphone":true,"version":"1.4"}
 ```
 Notifié quand la batterie change d’au moins 1 %, au branchement du câble et à la (dé)connexion de l’iPhone.
 
@@ -45,8 +45,8 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 | `sonner` | | trois bips courts |
 | `essai-reveil` | | joue le réveil une fois |
 | `wifi` | `n` (0 à 4), `ssid`, `mdp` | enregistre le réseau à l’emplacement `n` (absent = 0) ; `ssid` vide = retirer ; le mot de passe n’est jamais renvoyé. En automatique, la montre prend le premier emplacement à portée : l’ordre est l’ordre de préférence |
-| `wifi-choix` | `n` | `-1` = automatique, sinon seulement l’emplacement `n` ; aussi réglable sur la montre (Réglages › Réseau Wi-Fi), gardé après redémarrage |
-| `meteo` | `ville` | changement de ville et actualisation. Horaires fixes à 7 h, 12 h et 17 h à Bruxelles |
+| `wifi-choix` | `n` | `-1` = automatique, sinon seulement l’emplacement `n` ; gardé après redémarrage |
+| `meteo` | `ville` | changement de ville et actualisation. Chaque heure hors mode nuit, heure de Bruxelles |
 | `agenda` | `n` (0 à 7), `nom`, `url` | lien privé iCal (https) d’un agenda et son nom court ; `url` vide = retirer cet agenda ; le lien n’est jamais renvoyé |
 
 ## Applis
@@ -60,3 +60,5 @@ Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifi
 Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Les valeurs à additionner sont 2 (notifications), 4 (météo), 16 (agenda), 32 (minuteur), 128 (chronomètre) et 256 (réveil). Le cadran et les réglages restent accessibles. Si le message dépasse 512 octets, les booléens sont transmis en 0 ou 1.
 
 Le champ `o` est une permutation de `24578`. Chaque chiffre désigne un écran dans le cycle entre le cadran et les réglages. Les numéros 3 et 6 sont réservés. Les notifications restent accessibles par un glissement vertical.
+
+Le champ `min` contient huit durées en minutes de 1 à 99. Les champs `iphone` et `wifi` activent la réception des notifications et les synchronisations réseau.
