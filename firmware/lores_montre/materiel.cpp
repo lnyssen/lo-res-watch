@@ -25,32 +25,39 @@ uint32_t millisMontre() { return millis(); }
 
 // ---------- son : ES8311 + ampli, bips en signal carré ----------
 #define SON_FREQ 16000
-static void sonDemarrer() {
+// Le bus I2S n’est ouvert que pendant un bip (diagnostic du 22/12 : il tournait en permanence, horloge de 4 MHz
+// vers le codec). À chaque bip, on rouvre le bus et on reconfigure le codec : sans horloge, l’ES8311 perd son réglage
+// (22/12 : bus seul rouvert, Laurent n’entendait plus rien).
+static es8311_handle_t es = nullptr;
+static bool sonOuvrir() {
   i2s.setPins(I2S_BCLK, I2S_LRCK, I2S_DOUT, I2S_DIN, I2S_MCLK);   // même ordre que l’exemple Waveshare 08_ES8311
-  if (!i2s.begin(I2S_MODE_STD, SON_FREQ, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) return;
-  es8311_handle_t es = es8311_create(0, ES8311_ADDRRES_0);
-  if (!es) return;
+  if (!i2s.begin(I2S_MODE_STD, SON_FREQ, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) return false;
+  if (!es) es = es8311_create(0, ES8311_ADDRRES_0);
+  if (!es) { i2s.end(); return false; }
   const es8311_clock_config_t clk = {false, false, true, SON_FREQ * 256, SON_FREQ};
-  if (es8311_init(es, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) != ESP_OK) return;
+  if (es8311_init(es, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) != ESP_OK) { i2s.end(); return false; }
   es8311_sample_frequency_config(es, SON_FREQ * 256, SON_FREQ);
   es8311_voice_volume_set(es, 70, nullptr);
+  return true;
+}
+static void sonDemarrer() {
   pinMode(AMPLI_ACTIF, OUTPUT); digitalWrite(AMPLI_ACTIF, LOW);   // ampli coupé hors bip
-  sonOk = true;
-  i2s.end();   // diagnostic du 22/12 : le bus I2S tournait en permanence (horloge de 4 MHz vers le codec) ; on ne l’ouvre que pour biper
+  sonOk = sonOuvrir();
+  if (sonOk) i2s.end();
 }
 void sonBip(int freq, int ms) {
-  if (!sonOk) return;
-  if (!i2s.begin(I2S_MODE_STD, SON_FREQ, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) return;
-  delay(5);
-  digitalWrite(AMPLI_ACTIF, HIGH);
+  if (!sonOk || !sonOuvrir()) return;
   static int16_t bloc[256 * 2];
+  memset(bloc, 0, sizeof bloc);
+  for (int i = 0; i < 4; i++) i2s.write((uint8_t *)bloc, sizeof bloc);   // ~60 ms de silence : le codec se cale
+  digitalWrite(AMPLI_ACTIF, HIGH); delay(10);
   int total = SON_FREQ * ms / 1000, demi = SON_FREQ / (2 * freq), k = 0;
   while (total > 0) {
     int n = total > 256 ? 256 : total;
     for (int i = 0; i < n; i++, k++) { int16_t v = ((k / demi) & 1) ? 6000 : -6000; bloc[2 * i] = bloc[2 * i + 1] = v; }
     i2s.write((uint8_t *)bloc, n * 4); total -= n;
   }
-  memset(bloc, 0, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc);
+  memset(bloc, 0, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc);
   digitalWrite(AMPLI_ACTIF, LOW);
   i2s.end();
 }
