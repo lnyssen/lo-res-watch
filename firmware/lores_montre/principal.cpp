@@ -88,7 +88,7 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   cableAvant = S.charge;
   while (Serial.available()) {
     int c = Serial.read();
-    if (c == 'j') journalImprimer();
+    if (c == 'j') { journalImprimer(); journalCycle(); }
     if (c == 'b') { banc = 0; Serial.println("banc armé : il démarre quand on débranche le câble"); }
     if (c == 's') { sonSerie(3, 1000, 300, 300); Serial.println("bip"); }
     if (c == 'r') ESP.restart();

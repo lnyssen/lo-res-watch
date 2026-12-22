@@ -814,6 +814,11 @@ static int voisin(int de, int sens) {
   for(int k=0;k<n;k++) if(cycle[k]==de) pos=k;
   return cycle[(pos+sens+n)%n];
 }
+void journalCycle() {   // tour des écrans au bouton du haut, pour vérifier (journal série)
+  JOURNAL("masques %u, ordre %s, cycle :", S.r.masques, S.r.ordre);
+  int e = E_CADRAN; do { JOURNAL(" %s", NOMS_ECRANS[e]); e = voisin(e, 1); } while (e != E_CADRAN);
+  JOURNAL("\n");
+}
 void aller(int i) {
   i = (i + NB_ECRANS) % NB_ECRANS;
   if (masque(i)) return;

@@ -109,6 +109,10 @@ void reglagesCharger() {
     strcpy(S.r.cadran, "affiche"); strcpy(S.r.accent, "corail"); strcpy(S.r.typo, "dm"); S.r.aod = false;
     prefs.putBool("arty1", true); change = true;
   }
+  if (!prefs.getBool("ciel1", false)) {   // l’écran Ciel (bit 3) visible par défaut, quel que soit l’ancien masque
+    S.r.masques &= ~(1u << 3);
+    prefs.putBool("ciel1", true); change = true;
+  }
   prefs.end();
   if (change) reglagesSauver();
 }
