@@ -128,8 +128,7 @@ static float pluieProchaine() {
 }
 static TypeSignal signalType(uint32_t t) {
   if (battFaible()) return FAIBLE;
-  if (t < S.notifImpulsion) return NOTIF;
-  if (pluieProchaine() >= .1f) return PLUIE;
+  (void)t; (void)pluieProchaine;   // version lo-fi (22/12) : ni notifications ni météo dans l’onde
   return CALME;
 }
 static const char *signalNom(TypeSignal s) {
@@ -323,27 +322,12 @@ static void iconeIphone(int x, int yBase, uint16_t c, bool barre) {   // 18 × 3
   }
 }
 // bas du cadran Signal : température et ciel à gauche, notifications à droite, tout en 24 px et plus
+// bas des cadrans (version lo-fi du 22/12) : plus de météo ni de notifications, seulement le réveil s’il est actif, centré
 static void basSignal(int y) {
-  if (S.r.meteoCadran) {
-    if (S.meteo.valide) {
-      char t[8]; snprintf(t, sizeof t, "%d", S.meteo.temp);
-      int lt = monoTxt(t, 36, y + 54, 44, BLANC);
-      monoTxt("°", 36 + lt, y + 38, 30, BLANC);
-      char c[24]; strncpy(c, ciel(S.meteo.code), sizeof c - 1); c[sizeof c - 1] = 0;
-      tronquer(inter(22), c, 230 - (36 + lt + 26));
-      interTxt(c, 36 + lt + 26, y + 49, 22, BLANC);
-    } else monoTxt("MÉTÉO…", 36, y + 40, 24, GRIS);
-  }
-  if (!S.r.notifCadran) return;
-  // une seule ligne, avec une icône d’iPhone (« IPHONE ABSENT prend deux lignes », 21/12)
-  int n = nbNonLues(); int yb = y + 54;
-  // sans texte (« que veut dire RIEN ? », 21/12) : icône seule si relié, barrée si absent, + chiffre s’il y a du neuf
-  bool absent = !S.r.iphone || !S.iphoneRelie;
-  if (!n && !absent) return;
-  if (!n || !S.r.iphone) { iconeIphone(374 - 18, yb, absent ? GRIS : BLANC, absent); return; }
-  char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
-  int lc = monoTxt(c, 374, yb, 44, BLANC, DROITE);
-  if (absent) iconeIphone(374-lc-36,yb,GRIS,true); else monoTxt(n==1?"NON LUE":"NON LUES",374-lc-12,yb,18,GRIS,DROITE);
+  if (!S.r.reveilActif) return;
+  char r[6], b[24]; hm(r, S.r.revMin / 60, S.r.revMin % 60); snprintf(b, sizeof b, "RÉVEIL %s", r);
+  ligneH(36, 374, y - 8);
+  monoTxt(b, W / 2, y + 40, 24, rgb565(0xC8C8C8), CENTRE);
 }
 static void ligneCentre(const struct tm &d, uint32_t t, int y) {   // même ligne que Signal pour les autres cadrans (21/12)
   TypeSignal sg = signalType(t);
@@ -383,7 +367,7 @@ static void cadran(uint32_t t, uint32_t ta) {
   else if (!strcmp(S.r.cadran, "journee")) cadranJournee(d, t, ta, h);
   else if (!strcmp(S.r.cadran, "lissajous")) cadranLissajous(d, ta, h);
   else autre = false;
-  if (autre) { ligneCentre(d, t, 364); ligneH(36, 374, 398); basSignal(406); return; }
+  if (autre) { ligneCentre(d, t, 364); basSignal(406); return; }
   // Signal : tout le texte en 24 px au moins, gris éclairci, rien dans les 50 px du bas près des bords
   // (« textes vraiment trop petits, pas assez contrastés, écran incurvé en bas », essai du 21/12)
   chiffres(h, (W - largeurChiffres(h, 20)) / 2, 100, 20, BLANC);   // descendue : l’heure et la ligne du soleil forment un bloc (21/12)
@@ -405,7 +389,7 @@ static void cadran(uint32_t t, uint32_t ta) {
     snprintf(b, sizeof b, "%02d", (int)sec);
     if (xc > 330) monoTxt(b, xc - 6, 290, 24, accent(), DROITE); else monoTxt(b, xc + 6, 290, 24, accent());
   } else onde(36, 374, 298, 16, forme, &f, couleurOnde());
-  barres24(d, 332, 24); ligneH(36, 374, 398);   // descendu : il restait de la place en bas (21/12)
+  barres24(d, 332, 24);   // descendu : il restait de la place en bas (21/12)
   basSignal(406);
 }
 static void cadranRepos() {
