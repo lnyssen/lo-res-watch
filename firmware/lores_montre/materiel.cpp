@@ -134,10 +134,29 @@ static void gestesTick(bool allume) {
 }
 
 // ---------- batterie ----------
+// La jauge de l’AXP2101 n’a pas la courbe de cette batterie (22/12 : 16 % affichés à 3,95 V, alors qu’une
+// batterie lithium à 3,95 V est aux trois quarts). On calcule le pourcentage depuis la tension, moyennée
+// sur une minute, avec la courbe d’une batterie lithium-ion 3,7 V au repos. La jauge reste dans le journal.
+int batterieMv() { return pmuOk ? pmu.getBattVoltage() : -1; }
+int batterieJauge() { return pmuOk ? pmu.getBatteryPercent() : -1; }
+static int pourcentDepuisMv(int mv) {
+  static const int16_t T[][2] = {{4150,100},{4080,95},{4000,88},{3950,80},{3900,72},{3850,63},{3800,53},
+                                 {3760,43},{3730,35},{3700,27},{3680,20},{3650,14},{3600,8},{3500,3},{3400,0}};
+  if (mv >= T[0][0]) return 100;
+  for (int i = 1; i < 15; i++) if (mv >= T[i][0])
+    return T[i][1] + (T[i-1][1] - T[i][1]) * (mv - T[i][0]) / (T[i-1][0] - T[i][0]);
+  return 0;
+}
 static void batterieTick() {
-  static uint32_t dernier = 0; if (!pmuOk || millis() - dernier < (enVeille(millis()) ? 20000u : 5000u)) return; dernier = millis();
-  int p = pmu.getBatteryPercent(); bool c = pmu.isCharging() || pmu.isVbusIn();
-  if (p < 0 || p > 100) return;
+  static uint32_t dernier = 0; if (!pmuOk || (dernier && millis() - dernier < 5000u)) return; dernier = millis();
+  bool c = pmu.isCharging() || pmu.isVbusIn();
+  int mv = pmu.getBattVoltage(); if (mv < 3000 || mv > 4500) return;
+  static float moyenne = 0; static bool cAvant = false;
+  if (!moyenne || c != cAvant) moyenne = mv; else moyenne += (mv - moyenne) / 12.0f;   // ~1 min à 5 s par relevé
+  cAvant = c;
+  int p = pourcentDepuisMv((int)moyenne);
+  // sur batterie, le chiffre ne remonte pas (la tension remonte un peu quand l’écran s’éteint)
+  if (!c && p > S.batt && S.batt > 0 && millis() > 120000) p = S.batt;
   static int initial = -1;
   static uint32_t debut = 0;
   if (c || initial < 0 || p > initial) {
@@ -161,7 +180,10 @@ void materielDemarrer() {
   heureDepuisRtc();
   sonDemarrer(); vibDemarrer();
   Serial.printf("PMU %d, IMU %d, RTC %d, son %d, vibreur %d\n", pmuOk, imuOk, rtcOk, sonOk, vibOk);
+  if (pmuOk) Serial.printf("batterie %d mV, jauge AXP %d %%, charge %d, rails DC1 %d DC2 %d DC3 %d DC4 %d DC5 %d ALDO %d%d%d%d BLDO %d%d DLDO %d%d CPUS %d\n",
+      pmu.getBattVoltage(), pmu.getBatteryPercent(), pmu.isCharging(), pmu.isEnableDC1(), pmu.isEnableDC2(), pmu.isEnableDC3(), pmu.isEnableDC4(), pmu.isEnableDC5(),
+      pmu.isEnableALDO1(), pmu.isEnableALDO2(), pmu.isEnableALDO3(), pmu.isEnableALDO4(), pmu.isEnableBLDO1(), pmu.isEnableBLDO2(), pmu.isEnableDLDO1(), pmu.isEnableDLDO2(), pmu.isEnableCPUSLDO());
   batterieTick();
 }
 void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(!enVeille(millisMontre())); batterieTick(); }
-void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 240); }
+void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   // 160 MHz suffit à l’écran (22/12)

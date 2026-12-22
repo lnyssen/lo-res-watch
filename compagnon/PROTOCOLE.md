@@ -46,7 +46,7 @@ Notifié quand la batterie change d’au moins 1 %, au branchement du câble et 
 | `essai-reveil` | | joue le réveil une fois |
 | `wifi` | `n` (0 à 4), `ssid`, `mdp` | enregistre le réseau à l’emplacement `n` (absent = 0) ; `ssid` vide = retirer ; le mot de passe n’est jamais renvoyé. En automatique, la montre prend le premier emplacement à portée : l’ordre est l’ordre de préférence |
 | `wifi-choix` | `n` | `-1` = automatique, sinon seulement l’emplacement `n` ; gardé après redémarrage |
-| `meteo` | `ville` | changement de ville et actualisation. Chaque heure hors mode nuit, heure de Bruxelles |
+| `meteo` | `ville` | changement de ville et actualisation. Horaires fixes à 7 h, 12 h et 17 h à Bruxelles (et sur demande depuis l’écran météo), hors mode nuit |
 | `agenda` | `n` (0 à 7), `nom`, `url` | lien privé iCal (https) d’un agenda et son nom court ; `url` vide = retirer cet agenda ; le lien n’est jamais renvoyé |
 
 ## Applis

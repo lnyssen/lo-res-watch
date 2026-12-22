@@ -7,6 +7,7 @@
 #include "reglages.h"
 #include "ble.h"
 #include "reseau.h"
+#include <WiFi.h>
 
 static bool allume = true;
 static SemaphoreHandle_t reveilEntree;
@@ -17,6 +18,36 @@ static void ARDUINO_ISR_ATTR entreeActive() {
 }
 static uint32_t dernierDessin = 0;
 static time_t derniereSeconde = 0;
+
+
+// ---------- journal de consommation (22/12) ----------
+// Une ligne par minute en mémoire vive (la montre ne redémarre pas quand on la rebranche) : tension,
+// pourcentage calculé, jauge de l’AXP2101, secondes d’écran allumé, de Wi-Fi allumé, iPhone relié.
+// Le journal s’imprime sur le port série dès que le câble revient, puis sur demande (« j »).
+struct LigneJournal { uint32_t minute; int16_t mv; uint8_t pct, jauge, ecranS, wifiS; bool iphone, cable; };
+#define NB_JOURNAL 720   // 12 heures
+static LigneJournal journal[NB_JOURNAL]; static int nbJournal = 0;
+static uint32_t ecranMs = 0, wifiMs = 0, debutMinute = 0;
+static void journalImprimer() {
+  Serial.printf("journal : %d minutes (minute, mV, %%, jauge %%, écran s, wifi s, iphone, câble)\n", nbJournal);
+  for (int i = 0; i < nbJournal; i++) { LigneJournal &l = journal[i]; Serial.printf("J %lu %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.iphone, l.cable); }
+}
+static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
+  static bool cableAvant = true;
+  if (ecran) ecranMs += dt;
+  if (WiFi.getMode() != WIFI_OFF) wifiMs += dt;
+  if (S.charge && !cableAvant) { delay(1500); journalImprimer(); }   // rebranchée : on vide le journal
+  cableAvant = S.charge;
+  if (Serial.available() && Serial.read() == 'j') journalImprimer();
+  if (t - debutMinute < 60000) return;
+  debutMinute = t;
+  if (nbJournal == NB_JOURNAL) { memmove(journal, journal + 1, sizeof(LigneJournal) * (NB_JOURNAL - 1)); nbJournal--; }
+  LigneJournal &l = journal[nbJournal++];
+  l.minute = t / 60000; l.mv = batterieMv(); l.pct = S.batt; l.jauge = (uint8_t)batterieJauge();
+  l.ecranS = ecranMs / 1000 > 60 ? 60 : ecranMs / 1000; l.wifiS = wifiMs / 1000 > 60 ? 60 : wifiMs / 1000;
+  l.iphone = S.iphoneRelie; l.cable = S.charge; ecranMs = wifiMs = 0;
+  Serial.printf("J %lu %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.iphone, l.cable);
+}
 
 void reglagesChanges() { reglagesSauver(); bleReglagesChanges(); }
 
@@ -48,7 +79,9 @@ void setup() {
 }
 
 void loop() {
+  static uint32_t tAvant = millis();
   uint32_t t = millis();
+  journalTick(t, allume, t - tAvant); tAvant = t;
   bleTick();
   materielTick(allume);
   vie();
