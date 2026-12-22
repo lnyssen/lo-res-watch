@@ -61,4 +61,19 @@ Lecture : avec 400 mAh, 1 % de charge ≈ 4 mAh ≈ 1,5 à 2 mV autour de 3,8 V.
 
 ## Résultats
 
-À compléter après le banc d’essai.
+### Journal du 22/12 au matin (version 1.6, porté au poignet) — `mesures/journal-1.6-22dec-matin.txt`
+
+Colonnes de cette version : `J minute mV % jauge écran_s wifi_s iphone câble`.
+
+- Débranchée à la minute 17 (4 103 mV). **L’écran est resté allumé 60 s sur 60 chaque minute jusqu’à la minute 71** :
+  le mode toujours allumé était actif. De 4 103 à 3 684 mV (environ 100 % → 21 %) en 54 minutes, soit de l’ordre de
+  300 mA en moyenne, ce qui rejoint le chiffre de Waveshare (1 h écran allumé à fond).
+- À la minute 72, le pourcentage passe sous 20 % : le mode économie automatique coupe le toujours allumé, l’écran s’éteint.
+- Écran éteint (minutes 73 à 97) : de 3 675 à 3 600 mV en 24 minutes. Converti avec la courbe, de l’ordre de 100 mA,
+  mais la courbe est imprécise si bas et la tension remonte après une forte décharge : chiffre à confirmer par le banc.
+- iPhone jamais relié pendant ce test (colonne iphone = 0) : la montre annonçait en Bluetooth sans connexion.
+- **Conclusion provisoire : le toujours allumé a vidé la batterie.** Le processeur éveillé consomme ensuite, mais beaucoup moins.
+
+### Banc d’essai
+
+À compléter.
