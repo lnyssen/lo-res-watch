@@ -16,15 +16,16 @@ Tous les messages sont du **JSON en UTF-8**, au plus **512 octets** par écritur
 L’appli écrit l’objet complet ; la montre le garde en flash et le renvoie en notification quand on change un réglage sur la montre.
 
 ```json
-{"cadran":"signal","accent":"aucun","accentPerso":"#8570ff","secondes":true,"meteoCadran":true,"notifCadran":true,
+{"cadran":"affiche","typo":"dm","accent":"corail","accentPerso":"#8570ff","secondes":true,"meteoCadran":true,"notifCadran":true,
  "lum":80,"sons":true,"vib":true,"aod":false,"lever":true,"veille":"8","retourner":true,
  "ndd":true,"nddDe":"22:30","nddA":"07:00","eco":"auto",
  "reveilActif":true,"revH":"07:30","jours":[1,1,1,1,1,0,0],"repousser":true,
  "rappel":true,"rappelH":"21:00","seuil":30,
  "o":"24578","m":0,"nuit":"23:00-07:00","lumAuto":true}
 ```
-- `cadran` : `signal` | `binaire` | `journee` | `lissajous`
-- `accent` : `aucun` | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
+- `cadran` : `affiche` | `suisse` | `grille` | `lissajous` (cadrans « Casio arty », 2.0)
+- `typo` : `dm` (DM Sans ExtraBold) | `space` (Space Grotesk Bold) | `sora` (Sora Bold)
+- `accent` : `corail` (#FF7A6E, par défaut) | `aucun` (blanc) | `violet` (#8570FF) | `bleu` (#4AA8FF) | `menthe` (#3FD9A0) | `ambre` (#FFB23F) | `rose` (#FF6FB5) | `perso` (couleur dans `accentPerso`, `#rrggbb`). Le rouge #FF5A4F reste réservé à la batterie faible.
 - `eco` : `auto` (sous 20 %) | `oui` | `non`
 - Le JSON des réglages doit rester sous 512 octets (taille maximale d’une caractéristique BLE) : d’où l’écriture courte des heures.
 - `nuit` : heures de nuit `"HH:MM-HH:MM"`, `""` = désactivé. Wi-Fi coupé, écran atténué. Le tactile reste actif. Le cadran permanent et le lever du poignet sont suspendus pendant ces heures.
@@ -57,8 +58,8 @@ Clé = appli de l’iPhone. Le firmware fait la correspondance avec l’identifi
 
 ## Écrans visibles
 
-Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Les valeurs à additionner sont 2 (notifications), 4 (météo), 16 (agenda), 32 (minuteur), 128 (chronomètre) et 256 (réveil). Le cadran et les réglages restent accessibles. Si le message dépasse 512 octets, les booléens sont transmis en 0 ou 1.
+Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Les valeurs à additionner sont 2 (notifications), 4 (météo), 8 (ciel), 16 (agenda), 32 (minuteur), 128 (chronomètre) et 256 (réveil). Le cadran et les réglages restent accessibles. Si le message dépasse 512 octets, les booléens sont transmis en 0 ou 1.
 
-Le champ `o` est une permutation de `24578`. Chaque chiffre désigne un écran dans le cycle entre le cadran et les réglages. Les numéros 3 et 6 sont réservés. Les notifications restent accessibles par un glissement vertical.
+Le champ `o` est une permutation de `24578`. Chaque chiffre désigne un écran dans le cycle entre le cadran et les réglages. Le numéro 6 est réservé. L’écran Ciel (3) ferme le cycle quand il n’est pas masqué. Les notifications restent accessibles par un glissement vertical.
 
 Le champ `min` contient huit durées en minutes de 1 à 99. Les champs `iphone` et `wifi` activent la réception des notifications et les synchronisations réseau. Le champ `casio` (vrai ou faux) active le mode Casio : Bluetooth et Wi-Fi éteints, sommeil profond dès que l’écran s’éteint, réveil par un bouton ou à l’heure du réveil. Une fois la montre dans ce mode, l’appli ne peut plus la joindre : on le quitte depuis les Réglages de la montre.

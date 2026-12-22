@@ -57,15 +57,15 @@ int main(int argc, char **argv) {
   S.chrono.cumul = 83400; S.chrono.nbTours = 2; S.chrono.tours[0] = 61200; S.chrono.tours[1] = 30100;
 
   char nom[256];
-  const char *cadrans[] = {"simple", "signal", "binaire", "journee", "lissajous"};
+  const char *cadrans[] = {"affiche", "suisse", "grille", "lissajous"};
   for (auto c : cadrans) {
     strcpy(S.r.cadran, c); S.ecran = E_CADRAN; contact();
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/cadran-%s.ppm", dossier, c); ecrire(nom);
   }
-  strcpy(S.r.cadran, "signal");
-  const char *noms[] = {"cadran", "notifications", "meteo", "", "agenda", "minuteur", "", "chrono", "reveil", "reglages"};
+  strcpy(S.r.cadran, "affiche");
+  const char *noms[] = {"cadran", "notifications", "meteo", "ciel", "agenda", "minuteur", "", "chrono", "reveil", "reglages"};
   for (int e = 1; e < NB_ECRANS; e++) {
-    if (e==E_RESERVE || e==E_RESERVE_6) continue;
+    if (e==E_RESERVE_6) continue;
     S.ecran = (Ecran)e; contact(); S.notifs[0].lu = S.notifs[1].lu = false;
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/%02d-%s.ppm", dossier, e + 1, noms[e]); ecrire(nom);
   }

@@ -47,6 +47,27 @@ POLICES = [
 ]
 
 
+# Typos « Casio arty » (22/12), au choix dans l’appli et sur la montre : toutes sous licence SIL OFL.
+# Gambarino (licence Fontshare) n’y est pas : le dépôt est public.
+F = Path.home() / "Library/Fonts"
+ARTY_TYPOS = [
+    ("DM", F / "DMSans-ExtraBold.ttf", None),
+    ("SG", F / "SpaceGrotesk-VariableFont_wght.ttf", 700),
+    ("SO", F / "Sora-Bold.ttf", None),
+]
+CH = list("0123456789:")
+ARTY = []
+for pre, fichier, graisse in ARTY_TYPOS:
+    ARTY += [
+        (f"A{pre}24", fichier, graisse, 24, TEXTE),
+        (f"A{pre}28", fichier, graisse, 28, TEXTE),
+        (f"A{pre}C80", fichier, graisse, 80, CH),
+        (f"A{pre}C124", fichier, graisse, 124, CH),
+        (f"A{pre}C190", fichier, graisse, 190, CH),
+    ]
+SORTIE_ARTY = RACINE / "lores_montre" / "polices_arty.h"
+
+
 def charger(fichier, graisse, taille):
     f = ImageFont.truetype(str(fichier), taille)
     if graisse is not None:
@@ -67,14 +88,19 @@ def glyphe(police, car):
     if len(niveaux) % 2:
         niveaux.append(0)
     data = bytes((niveaux[i] << 4) | niveaux[i + 1] for i in range(0, len(niveaux), 2))
-    assert w < 256 and h < 256 and -128 <= gauche < 128 and -128 <= haut < 128 and avance < 256, car
+    assert w < 256 and h < 256 and -128 <= gauche < 128 and -1000 <= haut < 128 and avance < 256, car
     return dict(w=w, h=h, dx=gauche, dy=haut, avance=avance, data=data)
 
 
 def main():
+    ecrire(POLICES, SORTIE, "Satoshi Variable, Indian Type Foundry.")
+    ecrire(ARTY, SORTIE_ARTY, "DM Sans, Space Grotesk, Sora (SIL Open Font License 1.1).")
+
+
+def ecrire(POLICES, SORTIE, credit):
     out = [
         "// Fichier généré par firmware/outils/polices.py : ne pas modifier à la main.",
-        "// Polices : Satoshi Variable, Indian Type Foundry.",
+        f"// Polices : {credit}",
         "#pragma once",
         "#include <stdint.h>",
         '#include "police.h"',
@@ -89,7 +115,7 @@ def main():
         bitmap, glyphes = bytearray(), []
         for c in cars:
             g = glyphe(police, c)
-            if c.isdecimal() and nom.startswith(("D","M")):
+            if c.isdecimal() and (nom.startswith(("D","M")) or "C" in nom[3:]):
                 # Chasse constante, y compris si Pillow ne propose pas OpenType.
                 largeur = round(taille * .63)
                 g["dx"] += (largeur - g["avance"]) // 2

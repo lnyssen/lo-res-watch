@@ -18,7 +18,7 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   JsonDocument doc;
   if (deserializeJson(doc, json, n)) return false;
   Reglages &r = S.r;
-  copier(r.cadran, doc["cadran"]); copier(r.accent, doc["accent"]);
+  copier(r.cadran, doc["cadran"]); copier(r.accent, doc["accent"]); copier(r.typo, doc["typo"]);
   if (doc["accentPerso"].is<const char *>()) { const char *c = doc["accentPerso"]; if (c[0] == '#') r.accentPerso = strtoul(c + 1, nullptr, 16); }
   if (!doc["secondes"].isNull()) r.secondes = doc["secondes"];
   if (!doc["meteoCadran"].isNull()) r.meteoCadran = doc["meteoCadran"];
@@ -53,20 +53,20 @@ bool reglagesDepuisJson(const char *json, size_t n) {
     cycle[compte++]=*ordre;
   }
   if(bits==0x1b4) strcpy(r.ordre,cycle);
-  if (doc["m"].is<uint16_t>()) r.masques = doc["m"].as<uint16_t>() & 0x1b6;
+  if (doc["m"].is<uint16_t>()) r.masques = doc["m"].as<uint16_t>() & 0x1be;   // bit 3 : écran Ciel
   // « nuit » : "23:00-07:00", "" = désactivé
   if (doc["nuit"].is<const char *>()) { const char *p = doc["nuit"]; r.nuit = p[0]; if (p[0] && strlen(p) >= 11) { r.nuitDe = lireHeure(p, r.nuitDe); r.nuitA = lireHeure(p + 6, r.nuitA); } }
   if (!doc["lumAuto"].isNull()) r.lumAuto = doc["lumAuto"];
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
   r.casio = true;   // version lo-fi (22/12) : la montre dort toujours, plus de réglage
-  r.lever = false; r.aod = false;   // impossibles en sommeil profond : seuls les boutons réveillent
+  r.lever = false;   // impossible en sommeil profond : seuls les boutons réveillent (toujours allumé : réglage, 22/12)
   return true;
 }
 
 size_t reglagesVersJson(char *out, size_t max) {
   const Reglages &r = S.r; JsonDocument doc; char b[8];
-  doc["cadran"] = r.cadran; doc["accent"] = r.accent;
+  doc["cadran"] = r.cadran; doc["accent"] = r.accent; doc["typo"] = r.typo;
   snprintf(b, sizeof b, "#%06lx", (unsigned long)r.accentPerso); doc["accentPerso"] = b;
   doc["secondes"] = r.secondes; doc["meteoCadran"] = r.meteoCadran; doc["notifCadran"] = r.notifCadran;
   doc["lum"] = r.lum; doc["sons"] = r.sons; doc["vib"] = r.vib; doc["aod"] = r.aod; doc["lever"] = r.lever;
@@ -97,14 +97,20 @@ void reglagesCharger() {
   String j = prefs.getString("reglages", "");
   prefs.end();
   if (j.length()) reglagesDepuisJson(j.c_str(), j.length());
-  // version lo-fi (demande de Laurent du 22/12) appliquée une seule fois aux réglages existants :
-  // cadran simple, notifications, météo et agenda masqués, mode Casio actif
+  // migrations appliquées une seule fois aux réglages existants (22/12) :
+  // version lo-fi (notifications, météo et agenda masqués, sommeil permanent), puis « Casio arty »
   prefs.begin("lores", false);
+  bool change = false;
   if (!prefs.getBool("lofi1", false)) {
-    strcpy(S.r.cadran, "simple"); S.r.masques |= (1u << 1) | (1u << 2) | (1u << 4); S.r.casio = true;
-    prefs.putBool("lofi1", true); prefs.end(); reglagesSauver(); return;
+    S.r.masques |= (1u << 1) | (1u << 2) | (1u << 4); S.r.casio = true;
+    prefs.putBool("lofi1", true); change = true;
+  }
+  if (!prefs.getBool("arty1", false)) {
+    strcpy(S.r.cadran, "affiche"); strcpy(S.r.accent, "corail"); strcpy(S.r.typo, "dm"); S.r.aod = false;
+    prefs.putBool("arty1", true); change = true;
   }
   prefs.end();
+  if (change) reglagesSauver();
 }
 void reglagesSauver() {
   char b[700]; size_t n = reglagesVersJson(b, sizeof b);

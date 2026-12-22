@@ -39,4 +39,5 @@ int interTxt(const char *s, int x, int y, int taille, uint16_t c, Alignement a =
 // Gros chiffres pleins : s = échelle de la maquette (taille de police = 5,4 × s), y = haut du bloc.
 void chiffres(const char *s, int x, int y, int echelle, uint16_t c);
 int largeurChiffres(const char *s, int echelle);
+void pixelMelange(int x, int y, uint16_t c, uint8_t a);   // a : 0..15 (bords lissés)
 void ecranRepos(bool oui);   // toujours allumé : mode 8 couleurs économe de la dalle

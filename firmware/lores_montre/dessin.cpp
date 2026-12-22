@@ -157,6 +157,10 @@ static inline uint16_t melange(uint16_t fond, uint16_t c, uint8_t a /*0..15*/) {
   uint32_t b = ((c & 31) * a + (fond & 31) * (15 - a)) / 15;
   return (uint16_t)((r << 11) | (g << 5) | b);
 }
+void pixelMelange(int x, int y, uint16_t c, uint8_t a) {
+  if (!a || x < 0 || y < 0 || x >= LCD_W || y >= LCD_H) return;
+  uint16_t *px = fb + y * LCD_W + x; *px = melange(*px, c, a);
+}
 int largeur(const Police &p, const char *s) {
   int w = 0;
   while (*s) { const Glyphe *g = glyphePour(p, lireUtf8(s)); if (g) w += g->avance; }
