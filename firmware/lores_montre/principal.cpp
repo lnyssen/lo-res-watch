@@ -16,6 +16,30 @@ static void ARDUINO_ISR_ATTR entreeActive() {
   xSemaphoreGiveFromISR(reveilEntree,&prioritaire);
   if (prioritaire) portYIELD_FROM_ISR();
 }
+#ifdef LORES_ECONOME
+#include <driver/gpio.h>
+#include <esp_sleep.h>
+// Construction économe : le processeur dort entre deux relevés, et seules des interruptions « sur niveau »
+// peuvent le réveiller. Chacune se coupe elle-même dès qu’elle a sonné (sinon elle sonnerait sans fin tant
+// qu’on appuie) ; la boucle la réarme quand la broche est revenue au repos.
+static const uint8_t brochesEntree[3] = {TP_INT, BOUTON_BOOT, BOUTON_PWR};
+static const uint8_t niveauActif[3] = {LOW, LOW, HIGH};
+static void ARDUINO_ISR_ATTR entreeNiveau(void *arg) {
+  gpio_intr_disable((gpio_num_t)(uintptr_t)arg);
+  entreeActive();
+}
+static void entreesArmer() {
+  for (int i = 0; i < 3; i++) {
+    attachInterruptArg(brochesEntree[i], entreeNiveau, (void *)(uintptr_t)brochesEntree[i], niveauActif[i] == LOW ? ONLOW : ONHIGH);
+    gpio_wakeup_enable((gpio_num_t)brochesEntree[i], niveauActif[i] == LOW ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
+  }
+  esp_sleep_enable_gpio_wakeup();
+}
+static void entreesRearmer() {
+  for (int i = 0; i < 3; i++)
+    if (digitalRead(brochesEntree[i]) != niveauActif[i]) gpio_intr_enable((gpio_num_t)brochesEntree[i]);
+}
+#endif
 static uint32_t dernierDessin = 0;
 static time_t derniereSeconde = 0;
 
@@ -89,11 +113,14 @@ void setup() {
   materielDemarrer();
   reveilEntree=xSemaphoreCreateBinary();
   if (reveilEntree) {
+#ifdef LORES_ECONOME
+    entreesArmer();
+#else
     attachInterrupt(TP_INT, entreeActive, FALLING);
     attachInterrupt(BOUTON_BOOT, entreeActive, CHANGE);
     attachInterrupt(BOUTON_PWR, entreeActive, CHANGE);
+#endif
   }
-  materielReveils();
   bleDemarrer();
   reseauDemarrer();
   contact();
@@ -133,6 +160,7 @@ void loop() {
     bool aRedessiner = anim ? (t - dernierDessin >= 40)                       // ~25 images/s pendant 4 s
                             : (veille ? (s / 60 != derniereSeconde / 60) : (s != derniereSeconde)) || !dernierDessin;
     if (aRedessiner) {
+      ecranRepos(veille);
       if (veille) ecranLuminosite(20); else if (phase == 2) ecranLuminosite(80); else appliquerLuminosite();
       dessinerEcran(t);
       dessinEnvoyer();
@@ -142,8 +170,8 @@ void loop() {
   if (phase == 4 && veille && !S.charge) { materielDormir(1000); return; }
   // En veille, les entrées réveillent la boucle sans attendre le prochain relevé.
   if (veille && !S.reveil.sonne && reveilEntree && digitalRead(TP_INT) == HIGH)
-    #ifdef LORES_ECONOME
-    xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(160));   // sommeil léger entre deux relevés du toucher et des boutons
+#ifdef LORES_ECONOME
+    { entreesRearmer(); xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(160)); }   // sommeil léger entre deux relevés du toucher et des boutons
 #else
     xSemaphoreTake(reveilEntree,pdMS_TO_TICKS((!S.r.lever || nuitActive()) && !S.minuteur.marche ? 400 : 160));
 #endif

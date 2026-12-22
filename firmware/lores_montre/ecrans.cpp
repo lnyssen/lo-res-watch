@@ -61,7 +61,9 @@ static void hm(char *b, int h, int m) { snprintf(b, 6, "%02d:%02d", h % 100, m %
 static void virgule(char *s) { for (; *s; s++) if (*s == '.') *s = ','; }
 
 uint32_t delaiVeille() { return economie() || nuitActive() ? 5000 : (uint32_t)S.r.veille * 1000; }
-bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > delaiVeille(); }
+// écart signé : un contact noté après la lecture de t (dans la même boucle) donnait un écart « négatif »
+// lu comme 49 jours, donc une mise en veille immédiate (banc d’essai du 22/12, phase écran allumé)
+bool enVeille(uint32_t t) { return S.poignetBaisse || (int32_t)(t - S.dernierContact) > (int32_t)delaiVeille(); }
 
 // ---------- barre du haut et batterie ----------
 // En-tête en 18 px : à 15 px, date et batterie étaient trop petites sur la vraie montre (essai du 21/12).

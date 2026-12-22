@@ -15,6 +15,7 @@ bool dessinDemarrer() {
 }
 void dessinEnvoyer() {}
 void ecranAllumer(bool) {}
+void ecranRepos(bool) {}
 void ecranLuminosite(uint8_t) {}
 #else
 #include <Arduino_GFX_Library.h>
@@ -45,6 +46,7 @@ bool dessinDemarrer() {
 // la dernière image envoyée et on n’envoie que la bande de lignes qui a changé (17 ms mesurés sur la montre).
 static uint16_t *envoye = nullptr;
 static bool toutRenvoyer = true;
+static bool repos = false;   // dalle en mode « idle » (toujours allumé)
 void dessinEnvoyer() {
   if (!allume) return;
   if (!envoye) envoye = (uint16_t *)ps_malloc(LCD_W * LCD_H * 2);
@@ -65,7 +67,15 @@ void ecranAllumer(bool oui) {
   if (oui == allume) return;
   allume = oui;
   if (oui) toutRenvoyer = true;
-  if (oui) dalle->displayOn(); else dalle->displayOff();
+  if (oui) { dalle->displayOn(); bus->sendCommand(0x38); repos = false; } else dalle->displayOff();
+}
+// Toujours allumé : mode « idle » de la dalle (commande 0x39 du standard MIPI) : 8 couleurs et rafraîchissement
+// interne ralenti, nettement moins gourmand (discussion Waveshare, issue n° 6). 0x38 pour revenir aux couleurs.
+void ecranRepos(bool oui) {
+  if (oui == repos || !allume) return;
+  repos = oui;
+  bus->sendCommand(oui ? 0x39 : 0x38);
+  toutRenvoyer = true;
 }
 void ecranLuminosite(uint8_t pourcent) {
   if (pourcent > 100) pourcent = 100;

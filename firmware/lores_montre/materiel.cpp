@@ -210,13 +210,8 @@ void materielEconomie(bool) {
   esp_err_t e = esp_pm_configure(&pm);
   Serial.printf("gestion d’énergie : sommeil léger %s (%d)\n", dormir ? "oui" : "non", (int)e);
 }
-// Pas de réveil par niveau sur les broches : il remplacerait les interruptions sur front (toucher, boutons) par
-// des interruptions sur niveau, qui se répètent sans fin tant qu’on appuie. La boucle se réveille toutes les
-// 160 ms en veille et lit le toucher et les boutons ; le processeur dort entre deux.
-void materielReveils() {}
 #else
 void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   // 160 MHz suffit à l’écran (22/12)
-void materielReveils() {}
 #endif
 
 // ---------- sommeil léger (banc d’essai du 22/12) ----------
