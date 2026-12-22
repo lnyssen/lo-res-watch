@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
   S.chrono.cumul = 83400; S.chrono.nbTours = 2; S.chrono.tours[0] = 61200; S.chrono.tours[1] = 30100;
 
   char nom[256];
-  const char *cadrans[] = {"signal", "binaire", "journee", "lissajous"};
+  const char *cadrans[] = {"simple", "signal", "binaire", "journee", "lissajous"};
   for (auto c : cadrans) {
     strcpy(S.r.cadran, c); S.ecran = E_CADRAN; contact();
     dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/cadran-%s.ppm", dossier, c); ecrire(nom);

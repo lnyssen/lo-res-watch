@@ -158,7 +158,6 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
       <button data-s="cadran" aria-current="true">Cadran <small id="navCad"></small></button>
       <button data-s="ecrans">Écrans</button>
       <button data-s="reveil">Réveil <small id="navRev"></small></button>
-      <button data-s="notifs">Notifications</button>
       <button data-s="reglages">Réglages</button>
       <button data-s="batterie">Batterie</button>
       <button data-s="wifi">Connexions</button>
@@ -235,14 +234,9 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
 
       <section id="s-batterie">
         <h2>Batterie</h2>
-        <div class="liste">
-          <div class="ligne"><div class="lib">Mode Casio<small>Plusieurs jours d’autonomie, réveil par bouton</small></div><button class="inter" role="switch" aria-label="Mode Casio" data-r="casio"></button></div>
-        </div>
-        <p class="sous" style="margin-top:12px">En mode Casio, la montre dort dès que l’écran s’éteint et se rallume avec un des deux boutons. Plus de notifications, de météo ni de toujours allumé, et l’appli ne joint plus la montre. Pour la rejoindre : maintiens le bouton du haut 2 secondes, le Bluetooth reste ouvert 3 minutes. Pour quitter ce mode, remets-le sur Non pendant ces 3 minutes, ou dans les Réglages de la montre.</p>
-        <p class="sous" style="margin-top:12px">Sans le mode Casio, le Wi-Fi ne s’allume que pour la météo et l’agenda, et les notifications de l’iPhone passent par Bluetooth.</p>
         <p id="conso" class="sous"></p>
-        <button id="sobre" class="btn">Éteindre après 5 s et couper le mode toujours allumé</button>
-        <p class="sous" style="margin-top:12px">Ces réglages conservent les alarmes et les notifications.</p>
+        <button id="sobre" class="btn" hidden>Éteindre après 5 s et couper le mode toujours allumé</button>
+        
         <div class="liste">
           <div class="ligne"><div class="lib">Autonomie<small id="autoDetail">Mesurée quand la montre est connectée</small></div><span class="val" id="autoVal">—</span></div>
           <div class="ligne"><div class="lib">Rappel de recharge</div><button class="inter" role="switch" data-r="rappel"></button></div>
@@ -286,7 +280,7 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
         <p class="sous">Version du programme et journal de connexion.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Version sur la montre</div><span class="val" id="vMontre">—</span></div>
-          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.8</span></div>
+          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.9</span></div>
         </div>
         <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.8 s’installe par USB (voir firmware/README.md).</p>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" id="flasher" disabled>Installer par USB</button><button class="btn" id="capture" disabled>Capture de l’écran de la montre</button></div>
@@ -296,6 +290,7 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
 
     <aside>
       <div class="etat" id="etat"><span class="pt"></span><span id="etatTxt">Montre non connectée</span></div>
+      <p class="sous" id="aideConnexion">Garde le bouton du haut 2 s pour connecter la montre (3 min).</p>
       <div class="montre"><canvas id="apercu" width="410" height="502" aria-label="Aperçu du cadran"></canvas><img id="exemple" width="410" height="502" hidden alt="Aperçu de la montre avec des données d’exemple"></div>
       <dl class="infos">
         <dt>Batterie</dt><dd><span class="batt"><span class="j"><i id="battJ"></i></span><span id="battTxt">—</span></span></dd>

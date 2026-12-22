@@ -6,7 +6,7 @@
 
 // ---------- réglages : même forme que compagnon/PROTOCOLE.md ----------
 struct Reglages {
-  char cadran[12] = "signal";          // signal | binaire | journee | lissajous
+  char cadran[12] = "simple";          // simple | signal | binaire | journee | lissajous
   char accent[8] = "aucun";            // aucun | violet | bleu | menthe | ambre | rose | perso
   uint32_t accentPerso = 0x8570FF;
   bool secondes = true, meteoCadran = true, notifCadran = true;
@@ -20,13 +20,13 @@ struct Reglages {
   bool rappel = true; uint16_t rappelMin = 21 * 60; uint8_t seuil = 30;
   uint8_t minutes[8]={1,3,5,10,15,20,30,60};
   char ordre[8] = "24578";
-  uint16_t masques = 0; // un bit par écran facultatif
+  uint16_t masques = (1u << 1) | (1u << 2) | (1u << 4); // un bit par écran facultatif (lo-fi : notifs, météo, agenda masqués)
   // économie de batterie
   bool nuit = true; uint16_t nuitDe = 23 * 60, nuitA = 7 * 60;   // heures de nuit : réveil seul actif
   bool lumAuto = true;                                           // luminosité baissée après le coucher du soleil
   // propres à la montre (pas dans le JSON de l’appli)
   bool iphone = true, wifi = true;
-  bool casio = false;                  // mode Casio : sommeil profond, réveil par bouton (choix de Laurent du 22/12)
+  bool casio = true;                   // mode Casio : sommeil profond, réveil par bouton (choix de Laurent du 22/12)
 };
 
 // ---------- données ----------
