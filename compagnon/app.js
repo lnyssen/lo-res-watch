@@ -14,6 +14,7 @@ const BLE = {
 
 // ---------- données ----------
 const CADRANS = [
+  {id:'simple',nom:'Simple',desc:'Date, batterie, l’heure en grand et le réveil. Rien qui bouge.'},
   {id:'signal',nom:'Signal',desc:'Heure rayée, onde des secondes, journée en 24 barres.'},
   {id:'binaire',nom:'Binaire',desc:'Horloge 8-4-2-1 en cases rayées.'},
   {id:'journee',nom:'Journée',desc:'Les 1 440 minutes du jour en 24 × 60 points.'},
@@ -30,11 +31,11 @@ const HEXA = /^#[0-9a-f]{6}$/i;
 const JOURS = ['L','M','M','J','V','S','D'];
 const NOMS_JOURS = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
 const DEFAUT = {
-  cadran:'signal', accent:'aucun', accentPerso:'#8570ff', secondes:true, meteoCadran:true, notifCadran:true,
+  cadran:'simple', accent:'aucun', accentPerso:'#8570ff', secondes:true, meteoCadran:true, notifCadran:true,
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  min:[1,3,5,10,15,20,30,60], wifi:true, iphone:true, casio:false, o:'24578', m:0,
+  min:[1,3,5,10,15,20,30,60], wifi:true, iphone:true, casio:true, o:'24578', m:0,
   ville:'Bruxelles',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
@@ -333,7 +334,7 @@ $('agendas').addEventListener('click', async e=>{
 dessinerAgendas();
 
 // navigation, avec ancre (#reglages, #reveil…)
-const groupes={cadran:['cadran'],ecrans:['ecrans','meteo','agenda'],reveil:['reveil','minuteur'],notifs:['notifs'],reglages:['reglages'],batterie:['batterie'],wifi:['wifi','firmware']};
+const groupes={cadran:['cadran'],ecrans:['ecrans'],reveil:['reveil','minuteur'],reglages:['reglages'],batterie:['batterie'],wifi:['wifi','firmware']};
 let vue='cadran';
 function apercuVue(nom){
   vue=nom;
@@ -439,7 +440,7 @@ function majTout(){
       $('ordre').append(ligne);
     });
   }
-  $('conso').textContent=R.casio?'Mode Casio actif · réveil par bouton':(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo à 7 h, 12 h et 17 h';
+  $('conso').textContent='Extinction après '+R.veille+' s · Luminosité '+R.lum+' % · la montre dort dès que l’écran s’éteint';
 
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));
@@ -462,6 +463,7 @@ function majTout(){
   $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
   $('navRev').textContent=R.reveilActif?R.revH:'NON';
   $('etat').classList.toggle('co',co);
+  $('aideConnexion').hidden = L.mode==='ble';
   $('etatTxt').textContent = L.mode==='ble' ? (L.device?.name||'Lo-Res')+' connectée' : L.mode==='demo' ? 'Montre simulée (démo)' : 'Montre non connectée';
   $('connecter').textContent = co ? 'Déconnecter' : 'Connecter';
   $('sonner').disabled = !co;

@@ -98,13 +98,8 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
   return S.wifiRelie ? wifi(x0 - 8, y) : x0;
 }
 // NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
-// Ne pas déranger et heures de nuit : un croissant de lune dessiné (à la place de « NPD » / « NUIT », 21/12)
-static void lune(int x, int yBase, uint16_t c) {
-  static const char *const I[] = {"...####.", ".###....", ".##.....", "##......", "##......", "##......", ".##.....", ".###...#", "...####."};
-  for (int r = 0; r < 9; r++) for (int k = 0; I[r][k]; k++) if (I[r][k] == '#') rect(x + k * 2, yBase - 18 + r * 2, 2, 2, c);
-}
 static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
-  if (nuit || npd) { if (x + 16 > xMax - 4) return; lune(x, Y_ENTETE, BLANC); x += 16 + 12; }
+  (void)nuit; (void)npd;   // croissant de lune retiré : il se lisait comme un « C » (Laurent, 22/12)
   if (eco) {
     int w = largeur(mono(T_ENTETE), "ÉCO");
     if (x + w > xMax - 4) return;
@@ -133,8 +128,7 @@ static float pluieProchaine() {
 }
 static TypeSignal signalType(uint32_t t) {
   if (battFaible()) return FAIBLE;
-  if (t < S.notifImpulsion) return NOTIF;
-  if (pluieProchaine() >= .1f) return PLUIE;
+  (void)t; (void)pluieProchaine;   // version lo-fi (22/12) : ni notifications ni météo dans l’onde
   return CALME;
 }
 static const char *signalNom(TypeSignal s) {
@@ -328,35 +322,37 @@ static void iconeIphone(int x, int yBase, uint16_t c, bool barre) {   // 18 × 3
   }
 }
 // bas du cadran Signal : température et ciel à gauche, notifications à droite, tout en 24 px et plus
+// bas des cadrans (version lo-fi du 22/12) : plus de météo ni de notifications, seulement le réveil s’il est actif, centré
 static void basSignal(int y) {
-  if (S.r.meteoCadran) {
-    if (S.meteo.valide) {
-      char t[8]; snprintf(t, sizeof t, "%d", S.meteo.temp);
-      int lt = monoTxt(t, 36, y + 54, 44, BLANC);
-      monoTxt("°", 36 + lt, y + 38, 30, BLANC);
-      char c[24]; strncpy(c, ciel(S.meteo.code), sizeof c - 1); c[sizeof c - 1] = 0;
-      tronquer(inter(22), c, 230 - (36 + lt + 26));
-      interTxt(c, 36 + lt + 26, y + 49, 22, BLANC);
-    } else monoTxt("MÉTÉO…", 36, y + 40, 24, GRIS);
-  }
-  if (!S.r.notifCadran) return;
-  // une seule ligne, avec une icône d’iPhone (« IPHONE ABSENT prend deux lignes », 21/12)
-  int n = nbNonLues(); int yb = y + 54;
-  // sans texte (« que veut dire RIEN ? », 21/12) : icône seule si relié, barrée si absent, + chiffre s’il y a du neuf
-  bool absent = !S.r.iphone || !S.iphoneRelie;
-  if (!n && !absent) return;
-  if (!n || !S.r.iphone) { iconeIphone(374 - 18, yb, absent ? GRIS : BLANC, absent); return; }
-  char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
-  int lc = monoTxt(c, 374, yb, 44, BLANC, DROITE);
-  if (absent) iconeIphone(374-lc-36,yb,GRIS,true); else monoTxt(n==1?"NON LUE":"NON LUES",374-lc-12,yb,18,GRIS,DROITE);
+  if (!S.r.reveilActif) return;
+  char r[6], b[24]; hm(r, S.r.revMin / 60, S.r.revMin % 60); snprintf(b, sizeof b, "RÉVEIL %s", r);
+  ligneH(36, 374, y - 8);
+  monoTxt(b, W / 2, y + 40, 24, rgb565(0xC8C8C8), CENTRE);
 }
 static void ligneCentre(const struct tm &d, uint32_t t, int y) {   // même ligne que Signal pour les autres cadrans (21/12)
   TypeSignal sg = signalType(t);
   if (sg != CALME) monoTxt(signalNom(sg), W / 2, y, 24, sg == FAIBLE ? ROUGE : BLANC, CENTRE);
   else ligneSoleil(d, y);
 }
+// Cadran « simple » (version lo-fi du 22/12) : date, batterie, l’heure en grand, le réveil s’il est actif.
+// Rien qui bouge, rien de décoratif.
+static void cadranSimple(const struct tm &d) {
+  char b[32];
+  snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);
+  monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
+  batterie(374, Y_ENTETE);
+  ligneH(36, 374, Y_LIGNE_ENTETE);
+  char h[6]; hm(h, d.tm_hour, d.tm_min);
+  chiffres(h, (W - largeurChiffres(h, 22)) / 2, 150, 22, BLANC);
+  if (S.r.secondes) { snprintf(b, sizeof b, "%02d", d.tm_sec); monoTxt(b, W / 2, 340, 30, GRIS_CLAIR, CENTRE); }
+  if (S.r.reveilActif) {
+    char r[6]; hm(r, S.r.revMin / 60, S.r.revMin % 60); snprintf(b, sizeof b, "RÉVEIL %s", r);
+    monoTxt(b, W / 2, 410, 24, GRIS_CLAIR, CENTRE);
+  }
+}
 static void cadran(uint32_t t, uint32_t ta) {
   struct tm d = maintenant();
+  if (!strcmp(S.r.cadran, "simple")) { cadranSimple(d); return; }
   if (economie()) { cadranEco(d); return; }
   char b[48];
   snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);   // sans l’année : en 24 px elle touchait la batterie
@@ -371,7 +367,7 @@ static void cadran(uint32_t t, uint32_t ta) {
   else if (!strcmp(S.r.cadran, "journee")) cadranJournee(d, t, ta, h);
   else if (!strcmp(S.r.cadran, "lissajous")) cadranLissajous(d, ta, h);
   else autre = false;
-  if (autre) { ligneCentre(d, t, 364); ligneH(36, 374, 398); basSignal(406); return; }
+  if (autre) { ligneCentre(d, t, 364); basSignal(406); return; }
   // Signal : tout le texte en 24 px au moins, gris éclairci, rien dans les 50 px du bas près des bords
   // (« textes vraiment trop petits, pas assez contrastés, écran incurvé en bas », essai du 21/12)
   chiffres(h, (W - largeurChiffres(h, 20)) / 2, 100, 20, BLANC);   // descendue : l’heure et la ligne du soleil forment un bloc (21/12)
@@ -393,7 +389,7 @@ static void cadran(uint32_t t, uint32_t ta) {
     snprintf(b, sizeof b, "%02d", (int)sec);
     if (xc > 330) monoTxt(b, xc - 6, 290, 24, accent(), DROITE); else monoTxt(b, xc + 6, 290, 24, accent());
   } else onde(36, 374, 298, 16, forme, &f, couleurOnde());
-  barres24(d, 332, 24); ligneH(36, 374, 398);   // descendu : il restait de la place en bas (21/12)
+  barres24(d, 332, 24);   // descendu : il restait de la place en bas (21/12)
   basSignal(406);
 }
 static void cadranRepos() {
@@ -606,13 +602,13 @@ static void ecranReveil() {
 }
 static void ecranReglages(){
   barre(E_REGLAGES);
-  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie","Lever du poignet","Mode Casio"};
+  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie"};
   char lum[8]; snprintf(lum,sizeof lum,"%d%%",S.r.lum);
-  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",S.r.lever?"OUI":"NON",S.r.casio?"OUI":"NON"};
-  for(int i=0;i<6;i++){
+  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON"};
+  for(int i=0;i<4;i++){
     int y=112+i*62;
     interTxt(lib[i],36,y,22,BLANC);monoTxt(val[i],374,y,18,GRIS,DROITE);
-    if(i<5)ligneH(36,374,y+26,FONCE);
+    if(i<3)ligneH(36,374,y+26,FONCE);
   }
   if(S.autonomieMin>=0){char b[32];snprintf(b,sizeof b,"ENV. %d H %02d",S.autonomieMin/60,S.autonomieMin%60);monoTxt(b,205,462,18,GRIS,CENTRE);}
 }
@@ -638,6 +634,8 @@ static void ecranReveilSonne() {
 
 // ---------- boucle de dessin ----------
 bool animationEnCours(uint32_t t) {
+  // cadran simple : rien ne bouge, l’écran ne se redessine qu’à chaque seconde (sauf chrono et réveil qui sonne)
+  if (!strcmp(S.r.cadran, "simple") && !S.reveil.sonne && !(S.chrono.marche && S.ecran == E_CHRONO)) return false;
   return t < S.actifJusqua || t < S.notifImpulsion || S.reveil.sonne || S.chrono.marche && S.ecran == E_CHRONO && t < S.actifJusqua;
 }
 void dessinerEcran(uint32_t t) {
@@ -719,9 +717,6 @@ static void toucherReglage(int id){
     case 1:S.silence=!S.silence;return;
     case 2:r.ndd=!r.ndd;break;
     case 3:strcpy(r.eco,!strcmp(r.eco,"auto")?"oui":!strcmp(r.eco,"oui")?"non":"auto");break;
-    case 4:r.lever=!r.lever;break;
-    // mode Casio : en le quittant, la montre redémarre pour rallumer le Bluetooth et le Wi-Fi (reglagesChanges)
-    case 5:r.casio=!r.casio;break;
     default:return;
   }
   reglagesChanges();
@@ -734,7 +729,7 @@ void toucher(int x, int y, int dx, int dy) {
   if(abs(dx)>40 || abs(dy)>40){
     if(detail>=0 && S.ecran==E_NOTIFS){detail=-1;contact();return;}
     if(abs(dx)>abs(dy)) aller(S.ecran==E_NOTIFS||S.ecran==E_REGLAGES?E_CADRAN:voisin(S.ecran,dx<0?1:-1));
-    else if(S.ecran==E_CADRAN) aller(dy>0?E_NOTIFS:E_REGLAGES);
+    else if(S.ecran==E_CADRAN) { if(dy<0) aller(E_REGLAGES); else if(!masque(E_NOTIFS)) aller(E_NOTIFS); }
     else if(S.ecran==E_NOTIFS || S.ecran==E_REGLAGES) aller(E_CADRAN);
     return;
   }
@@ -747,7 +742,7 @@ void toucher(int x, int y, int dx, int dy) {
       }
       break;
     case E_REGLAGES:
-      if(y>=80 && y<452) toucherReglage((y-80)/62);
+      if(y>=80 && y<328) toucherReglage((y-80)/62);
       return;
     case E_CHRONO:
       if (y > 340 && y < 436) {

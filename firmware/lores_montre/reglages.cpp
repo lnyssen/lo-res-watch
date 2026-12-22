@@ -59,7 +59,8 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["lumAuto"].isNull()) r.lumAuto = doc["lumAuto"];
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
-  if (!doc["casio"].isNull()) r.casio = doc["casio"];
+  r.casio = true;   // version lo-fi (22/12) : la montre dort toujours, plus de réglage
+  r.lever = false; r.aod = false;   // impossibles en sommeil profond : seuls les boutons réveillent
   return true;
 }
 
@@ -96,6 +97,14 @@ void reglagesCharger() {
   String j = prefs.getString("reglages", "");
   prefs.end();
   if (j.length()) reglagesDepuisJson(j.c_str(), j.length());
+  // version lo-fi (demande de Laurent du 22/12) appliquée une seule fois aux réglages existants :
+  // cadran simple, notifications, météo et agenda masqués, mode Casio actif
+  prefs.begin("lores", false);
+  if (!prefs.getBool("lofi1", false)) {
+    strcpy(S.r.cadran, "simple"); S.r.masques |= (1u << 1) | (1u << 2) | (1u << 4); S.r.casio = true;
+    prefs.putBool("lofi1", true); prefs.end(); reglagesSauver(); return;
+  }
+  prefs.end();
 }
 void reglagesSauver() {
   char b[700]; size_t n = reglagesVersJson(b, sizeof b);

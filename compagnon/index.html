@@ -158,7 +158,6 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
       <button data-s="cadran" aria-current="true">Cadran <small id="navCad"></small></button>
       <button data-s="ecrans">Écrans</button>
       <button data-s="reveil">Réveil <small id="navRev"></small></button>
-      <button data-s="notifs">Notifications</button>
       <button data-s="reglages">Réglages</button>
       <button data-s="batterie">Batterie</button>
       <button data-s="wifi">Connexions</button>
@@ -200,12 +199,12 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
           <div class="ligne"><div class="lib">Luminosité auto<small>La montre n’a pas de capteur de lumière : après le coucher du soleil, elle passe au tiers de la luminosité réglée</small></div><button class="inter" role="switch" data-r="lumAuto"></button></div>
           <div class="ligne"><div class="lib">Sons<small>Bips des notifications, du réveil et du minuteur</small></div><button class="inter" role="switch" data-r="sons"></button></div>
           <div class="ligne"><div class="lib">Vibreur<small>Sons coupés + vibreur = mode silencieux.</small></div><button class="inter" role="switch" data-r="vib"></button></div>
-          <div class="ligne"><div class="lib">Toujours allumé<small>Heure discrète au repos. Active aussi le lever du poignet pour retrouver le cadran complet.</small></div><button class="inter" role="switch" data-r="aod"></button></div>
-          <div class="ligne"><div class="lib">Lever pour allumer</div><button class="inter" role="switch" data-r="lever"></button></div>
+          
+          
           <div class="ligne"><div class="lib">Extinction de l’écran<small>Après le dernier geste</small></div><div class="seg" data-seg="veille"><button data-v="5">5&nbsp;s</button><button data-v="8">8&nbsp;s</button><button data-v="15">15&nbsp;s</button></div></div>
           <div class="ligne"><div class="lib">Retourner la montre = silence</div><button class="inter" role="switch" data-r="retourner"></button></div>
           <div class="ligne"><div class="lib">Ne pas déranger<small>Plage horaire, aucun bip</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nddDe" aria-label="Début"><span class="m">→</span><input type="time" class="champ" id="nddA" aria-label="Fin"><button class="inter" role="switch" data-r="ndd"></button></div></div>
-          <div class="ligne"><div class="lib">Heures de nuit<small>Wi-Fi coupé, écran atténué. Le tactile reste actif. Le cadran permanent et le lever du poignet sont suspendus pendant ces heures.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
+          <div class="ligne"><div class="lib">Heures de nuit<small>Écran atténué pendant ces heures.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
           <div class="ligne"><div class="lib">Mode économie<small>Cadran minimal, écran éteint après 5 s</small></div><div class="seg" data-seg="eco"><button data-v="auto">Auto 20&nbsp;%</button><button data-v="oui">Oui</button><button data-v="non">Non</button></div></div>
         </div>
       </section>
@@ -235,14 +234,9 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
 
       <section id="s-batterie">
         <h2>Batterie</h2>
-        <div class="liste">
-          <div class="ligne"><div class="lib">Mode Casio<small>Plusieurs jours d’autonomie, réveil par bouton</small></div><button class="inter" role="switch" aria-label="Mode Casio" data-r="casio"></button></div>
-        </div>
-        <p class="sous" style="margin-top:12px">En mode Casio, la montre dort dès que l’écran s’éteint et se rallume avec un des deux boutons. Plus de notifications, de météo ni de toujours allumé, et l’appli ne joint plus la montre. Pour la rejoindre : maintiens le bouton du haut 2 secondes, le Bluetooth reste ouvert 3 minutes. Pour quitter ce mode, remets-le sur Non pendant ces 3 minutes, ou dans les Réglages de la montre.</p>
-        <p class="sous" style="margin-top:12px">Sans le mode Casio, le Wi-Fi ne s’allume que pour la météo et l’agenda, et les notifications de l’iPhone passent par Bluetooth.</p>
         <p id="conso" class="sous"></p>
-        <button id="sobre" class="btn">Éteindre après 5 s et couper le mode toujours allumé</button>
-        <p class="sous" style="margin-top:12px">Ces réglages conservent les alarmes et les notifications.</p>
+        <button id="sobre" class="btn" hidden>Éteindre après 5 s et couper le mode toujours allumé</button>
+        
         <div class="liste">
           <div class="ligne"><div class="lib">Autonomie<small id="autoDetail">Mesurée quand la montre est connectée</small></div><span class="val" id="autoVal">—</span></div>
           <div class="ligne"><div class="lib">Rappel de recharge</div><button class="inter" role="switch" data-r="rappel"></button></div>
@@ -286,7 +280,7 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
         <p class="sous">Version du programme et journal de connexion.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Version sur la montre</div><span class="val" id="vMontre">—</span></div>
-          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.8</span></div>
+          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.9</span></div>
         </div>
         <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.8 s’installe par USB (voir firmware/README.md).</p>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" id="flasher" disabled>Installer par USB</button><button class="btn" id="capture" disabled>Capture de l’écran de la montre</button></div>
@@ -296,6 +290,7 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
 
     <aside>
       <div class="etat" id="etat"><span class="pt"></span><span id="etatTxt">Montre non connectée</span></div>
+      <p class="sous" id="aideConnexion">Garde le bouton du haut 2 s pour connecter la montre (3 min).</p>
       <div class="montre"><canvas id="apercu" width="410" height="502" aria-label="Aperçu du cadran"></canvas><img id="exemple" width="410" height="502" hidden alt="Aperçu de la montre avec des données d’exemple"></div>
       <dl class="infos">
         <dt>Batterie</dt><dd><span class="batt"><span class="j"><i id="battJ"></i></span><span id="battTxt">—</span></span></dd>
