@@ -58,6 +58,18 @@ static uint32_t ecranMs = 0, wifiMs = 0, debutMinute = 0, allumages = 0;
 // 1 écran éteint, Bluetooth relié (20 min) · 2 écran allumé à 80 % sur le cadran (15 min)
 // 3 toujours allumé à 20 % (20 min) · 4 Bluetooth coupé, processeur en sommeil léger (jusqu’au rebranchement).
 // La pente de la tension dans chaque phase donne la consommation de chaque poste.
+// Mode Casio : la mémoire normale s’efface à chaque sommeil profond ; ce petit journal (heure, mV à chaque réveil)
+// vit dans la mémoire de l’horloge et survit. « c » sur le port série l’affiche.
+struct LigneCasio { uint32_t quand; int16_t mv; uint8_t cause; };
+RTC_DATA_ATTR static LigneCasio journalCasio[96]; RTC_DATA_ATTR static int nbCasio = 0;
+static void casioNoter(uint8_t cause) {
+  if (nbCasio == 96) { memmove(journalCasio, journalCasio + 1, sizeof(LigneCasio) * 95); nbCasio--; }
+  journalCasio[nbCasio++] = {(uint32_t)time(nullptr), (int16_t)batterieMv(), cause};
+}
+static void casioImprimer() {
+  Serial.printf("journal Casio : %d réveils (heure unix, mV, cause)\n", nbCasio);
+  for (int i = 0; i < nbCasio; i++) Serial.printf("C %lu %d %d\n", (unsigned long)journalCasio[i].quand, journalCasio[i].mv, journalCasio[i].cause);
+}
 static int banc = -1; static uint32_t bancDebut = 0; static bool aodAvant = false, wifiAvant = true;
 static int bancPhase(uint32_t t) {
   if (banc < 1) return banc < 0 ? 0 : -1;
@@ -72,7 +84,7 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   static bool cableAvant = true;
   if (ecran) ecranMs += dt;
   if (WiFi.getMode() != WIFI_OFF) wifiMs += dt;
-  if (S.charge && !cableAvant) { delay(1500); journalImprimer(); }   // rebranchée : on vide le journal
+  if (S.charge && !cableAvant) { delay(1500); journalImprimer(); casioImprimer(); }   // rebranchée : on vide le journal
   cableAvant = S.charge;
   while (Serial.available()) {
     int c = Serial.read();
@@ -80,6 +92,7 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
     if (c == 'b') { banc = 0; Serial.println("banc armé : il démarre quand on débranche le câble"); }
     if (c == 's') { sonSerie(3, 1000, 300, 300); Serial.println("bip"); }
     if (c == 'r') ESP.restart();
+    if (c == 'c') casioImprimer();
   }
   if (banc == 0 && !S.charge) { banc = 1; bancDebut = t; aodAvant = S.r.aod; wifiAvant = S.r.wifi; S.r.wifi = false; S.r.aod = false; Serial.println("banc : phase 1"); }
   if (banc >= 1 && S.charge) { banc = -1; S.r.aod = aodAvant; S.r.wifi = wifiAvant; Serial.println("banc terminé (câble rebranché) ; « r » pour redémarrer"); }
@@ -123,7 +136,7 @@ void setup() {
 #endif
   }
   if (!S.r.casio) { bleDemarrer(); reseauDemarrer(); }
-  else Serial.printf("mode Casio (réveil %d)\n", (int)esp_sleep_get_wakeup_cause());
+  else { Serial.printf("mode Casio (réveil %d)\n", (int)esp_sleep_get_wakeup_cause()); casioNoter((uint8_t)esp_sleep_get_wakeup_cause()); }
   contact();
 }
 
@@ -142,6 +155,7 @@ void loop() {
   bool veille = enVeille(t);
   if (S.r.casio && veille && !S.charge && banc < 1 && !S.reveil.sonne && !S.reveil.repousseJusqua &&
       !S.minuteur.marche && !S.chrono.marche) {
+    casioNoter(99);   // 99 = endormissement
     ecranAllumer(false); materielSommeilProfond(secondesAvantReveil());
   }
   bool voulu = !veille || (aodEffectif() && !S.r.casio) || S.reveil.sonne;
