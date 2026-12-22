@@ -26,6 +26,7 @@ struct Reglages {
   bool lumAuto = true;                                           // luminosité baissée après le coucher du soleil
   // propres à la montre (pas dans le JSON de l’appli)
   bool iphone = true, wifi = true;
+  bool casio = false;                  // mode Casio : sommeil profond, réveil par bouton (choix de Laurent du 22/12)
 };
 
 // ---------- données ----------

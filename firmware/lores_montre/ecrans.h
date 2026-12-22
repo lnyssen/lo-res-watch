@@ -7,6 +7,8 @@ bool animationEnCours(uint32_t t);       // vrai si l’image change plus d’un
 bool enVeille(uint32_t t);
 
 // Gestes
+uint32_t secondesAvantReveil();           // mode Casio : réveil programmé suivant
+void redemarrerMontre();                 // sur la montre : ESP.restart()
 void contact();                          // un geste : rallume, relance l’animation 4 s
 void aller(int ecran);
 void ecranSuivant();

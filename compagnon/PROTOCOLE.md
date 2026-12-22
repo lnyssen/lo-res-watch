@@ -61,4 +61,4 @@ Le champ facultatif `m` vaut 0 par défaut. Chaque bit à 1 masque un écran. Le
 
 Le champ `o` est une permutation de `24578`. Chaque chiffre désigne un écran dans le cycle entre le cadran et les réglages. Les numéros 3 et 6 sont réservés. Les notifications restent accessibles par un glissement vertical.
 
-Le champ `min` contient huit durées en minutes de 1 à 99. Les champs `iphone` et `wifi` activent la réception des notifications et les synchronisations réseau.
+Le champ `min` contient huit durées en minutes de 1 à 99. Les champs `iphone` et `wifi` activent la réception des notifications et les synchronisations réseau. Le champ `casio` (vrai ou faux) active le mode Casio : Bluetooth et Wi-Fi éteints, sommeil profond dès que l’écran s’éteint, réveil par un bouton ou à l’heure du réveil. Une fois la montre dans ce mode, l’appli ne peut plus la joindre : on le quitte depuis les Réglages de la montre.

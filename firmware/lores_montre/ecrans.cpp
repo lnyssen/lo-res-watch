@@ -606,13 +606,13 @@ static void ecranReveil() {
 }
 static void ecranReglages(){
   barre(E_REGLAGES);
-  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie","Lever du poignet"};
+  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie","Lever du poignet","Mode Casio"};
   char lum[8]; snprintf(lum,sizeof lum,"%d%%",S.r.lum);
-  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",S.r.lever?"OUI":"NON"};
-  for(int i=0;i<5;i++){
-    int y=116+i*76;
+  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",S.r.lever?"OUI":"NON",S.r.casio?"OUI":"NON"};
+  for(int i=0;i<6;i++){
+    int y=112+i*62;
     interTxt(lib[i],36,y,22,BLANC);monoTxt(val[i],374,y,18,GRIS,DROITE);
-    if(i<4)ligneH(36,374,y+29,FONCE);
+    if(i<5)ligneH(36,374,y+26,FONCE);
   }
   if(S.autonomieMin>=0){char b[32];snprintf(b,sizeof b,"ENV. %d H %02d",S.autonomieMin/60,S.autonomieMin%60);monoTxt(b,205,462,18,GRIS,CENTRE);}
 }
@@ -720,6 +720,8 @@ static void toucherReglage(int id){
     case 2:r.ndd=!r.ndd;break;
     case 3:strcpy(r.eco,!strcmp(r.eco,"auto")?"oui":!strcmp(r.eco,"oui")?"non":"auto");break;
     case 4:r.lever=!r.lever;break;
+    // mode Casio : en le quittant, on redémarre pour rallumer le Bluetooth et le Wi-Fi
+    case 5:r.casio=!r.casio;reglagesChanges();if(!r.casio)redemarrerMontre();return;
     default:return;
   }
   reglagesChanges();
@@ -745,7 +747,7 @@ void toucher(int x, int y, int dx, int dy) {
       }
       break;
     case E_REGLAGES:
-      if(y>=70 && y<450) toucherReglage((y-70)/76);
+      if(y>=80 && y<452) toucherReglage((y-80)/62);
       return;
     case E_CHRONO:
       if (y > 340 && y < 436) {
@@ -795,6 +797,17 @@ void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
   // (« ça manque de réactivité », 21/12). Bip + double vibration pour les applis réglées sur « bip ».
   if (bip) { if (S.r.sons) sonSerie(2, 1320, 60, 50); if (S.r.vib) vibrerSerie(2, 120, 120); }
   else if (S.r.vib) vibrer(90);
+}
+// secondes jusqu’au prochain réveil programmé (0 = aucun) : le mode Casio s’y réveille tout seul
+uint32_t secondesAvantReveil() {
+  if (!S.r.reveilActif || !S.heureValide) return 0;
+  struct tm d = maintenant(); int s = d.tm_hour * 3600 + d.tm_min * 60 + d.tm_sec, jour = (d.tm_wday + 6) % 7;
+  for (int k = 0; k < 8; k++) {
+    if (!S.r.jours[(jour + k) % 7]) continue;
+    int dt = k * 86400 + S.r.revMin * 60 - s;
+    if (dt > 0) return dt + 2;
+  }
+  return 0;
 }
 void vie() {
   if (masque(S.ecran)) aller(E_CADRAN);

@@ -8,6 +8,7 @@
 #include "ble.h"
 #include "reseau.h"
 #include <WiFi.h>
+#include <esp_sleep.h>
 
 static bool allume = true;
 static SemaphoreHandle_t reveilEntree;
@@ -121,8 +122,8 @@ void setup() {
     attachInterrupt(BOUTON_PWR, entreeActive, CHANGE);
 #endif
   }
-  bleDemarrer();
-  reseauDemarrer();
+  if (!S.r.casio) { bleDemarrer(); reseauDemarrer(); }
+  else Serial.printf("mode Casio (réveil %d)\n", (int)esp_sleep_get_wakeup_cause());
   contact();
 }
 
@@ -139,7 +140,11 @@ void loop() {
   if (phase == 3) S.r.aod = true;
   if (phase == 4) { S.r.aod = false; bleCouper(); }
   bool veille = enVeille(t);
-  bool voulu = !veille || aodEffectif() || S.reveil.sonne;
+  if (S.r.casio && veille && !S.charge && banc < 1 && !S.reveil.sonne && !S.reveil.repousseJusqua &&
+      !S.minuteur.marche && !S.chrono.marche) {
+    ecranAllumer(false); materielSommeilProfond(secondesAvantReveil());
+  }
+  bool voulu = !veille || (aodEffectif() && !S.r.casio) || S.reveil.sonne;
   if (voulu != allume) {
     allume = voulu;
     if (allume && !veille) allumages++;

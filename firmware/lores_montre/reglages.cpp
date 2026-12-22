@@ -59,6 +59,7 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["lumAuto"].isNull()) r.lumAuto = doc["lumAuto"];
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
+  if (!doc["casio"].isNull()) r.casio = doc["casio"];
   return true;
 }
 
@@ -77,6 +78,7 @@ size_t reglagesVersJson(char *out, size_t max) {
   ecrireHeure(b, r.rappelMin); doc["rappelH"] = String(b); doc["seuil"] = r.seuil;
   for(auto v:r.minutes) doc["min"].add(v);
   doc["o"] = r.ordre;
+  doc["casio"] = r.casio;
   doc["m"] = r.masques;
   { char p[12];
     if (r.nuit) { ecrireHeure(p, r.nuitDe); p[5] = '-'; ecrireHeure(p + 6, r.nuitA); doc["nuit"] = String(p); } else doc["nuit"] = "";

@@ -15,6 +15,7 @@ void sonSerie(int, int, int, int) {}
 void vibrer(int) {}
 void vibrerSerie(int, int, int) {}
 void reglagesChanges() {}
+void redemarrerMontre() {}
 void meteoDemander() {}
 const char *reseauNom(int i) { static const char *N[] = {"Maison", "Boulot", "", "", "Mon iPhone"}; return i >= 0 && i < 5 ? N[i] : ""; }
 int reseauChoix() { return -1; }

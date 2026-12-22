@@ -5,6 +5,7 @@
 #include "ble.h"
 #include <Wire.h>
 #include <esp_sleep.h>
+#include <driver/rtc_io.h>
 #include <sys/time.h>
 #include <ESP_I2S.h>
 #define XPOWERS_CHIP_AXP2101
@@ -22,6 +23,7 @@ static I2SClass i2s;
 static bool pmuOk = false, imuOk = false, rtcOk = false, sonOk = false;
 
 uint32_t millisMontre() { return millis(); }
+void redemarrerMontre() { delay(300); ESP.restart(); }
 
 // ---------- son : ES8311 + ampli, bips en signal carré ----------
 #define SON_FREQ 16000
@@ -118,6 +120,8 @@ static void boutonsTick() {
   static bool pwrAvant = false, bootAvant = false; static uint32_t pwrDepuis = 0;
   bool pwr = digitalRead(BOUTON_PWR) == HIGH, boot = digitalRead(BOUTON_BOOT) == LOW;
   uint32_t t = millis();
+  static bool premier = true;   // le bouton qui vient de réveiller la montre (mode Casio) n’est pas un appui
+  if (premier) { premier = false; pwrAvant = pwr; bootAvant = boot; pwrDepuis = t; }
   if (pwr && !pwrAvant) pwrDepuis = t;
   // Sur la montre, BOOT est le bouton du HAUT et PWR celui du BAS (vérifié par Laurent le 21/12) :
   // haut = écran suivant, bas = retour au cadran (ou repousser le réveil). PWR maintenu 6 s = arrêt matériel.
@@ -219,6 +223,19 @@ void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   
 
 // ---------- sommeil léger (banc d’essai du 22/12) ----------
 // Pas utilisable avec le Bluetooth allumé : le cœur Arduino est compilé sans « modem sleep » du Bluetooth.
+// Mode Casio : tout s’éteint sauf l’horloge. Réveil par l’un des deux boutons, ou à l’heure du réveil.
+// Au réveil la montre redémarre (≈ 0,5 s) et reprend l’heure du RTC.
+void materielSommeilProfond(uint32_t secondes) {
+  Wire.beginTransmission(TP_ADRESSE); Wire.write(0xA5); Wire.write(0x03); Wire.endTransmission();   // toucher en hibernation
+  if (imuOk) imu.disableAccelerometer();
+  digitalWrite(AMPLI_ACTIF, LOW);
+  esp_sleep_enable_ext0_wakeup((gpio_num_t)BOUTON_PWR, 1);                     // bouton du bas : haut quand on appuie
+  rtc_gpio_pullup_en((gpio_num_t)BOUTON_BOOT); rtc_gpio_pulldown_dis((gpio_num_t)BOUTON_BOOT);
+  esp_sleep_enable_ext1_wakeup(1ULL << BOUTON_BOOT, ESP_EXT1_WAKEUP_ANY_LOW);   // bouton du haut : bas quand on appuie
+  if (secondes) esp_sleep_enable_timer_wakeup((uint64_t)secondes * 1000000ULL);
+  Serial.printf("mode Casio : sommeil profond (réveil programmé dans %lu s)\n", (unsigned long)secondes); Serial.flush();
+  esp_deep_sleep_start();
+}
 void materielDormir(uint32_t ms) {
   Serial.flush();
   esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
