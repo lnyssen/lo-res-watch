@@ -115,6 +115,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
 .bandeau.on{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bandeau .btn{min-height:36px}
 @media(max-width:899px){aside{order:-1}nav button{flex:none}nav small,nav .sep{display:none}.montre{width:min(200px,60%)}.contenu{padding:20px 16px 28px}.ligne{flex-wrap:wrap}.ligne input[type=range]{width:150px}}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -125,12 +126,11 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
       <button data-s="cadran" aria-current="true">Cadran <small id="navCad">SIGNAL</small></button>
       <button data-s="reglages">Réglages</button>
       <button data-s="reveil">Réveil <small id="navRev">07:30</small></button>
-      <button data-s="notifs">Notifications</button>
+      <button hidden data-s="notifs">Notifications</button>
       <button data-s="batterie">Batterie</button>
-      <button data-s="tram">Tram <small id="navTram">—</small></button>
-      <button data-s="agenda">Agenda</button>
-      <div class="sep"></div>
-      <button data-s="wifi">Wi-Fi et météo</button>
+      <button hidden data-s="tram">Tram <small id="navTram">—</small></button>
+      <button hidden data-s="agenda">Agenda</button>
+      <button hidden data-s="wifi">Wi-Fi et météo</button>
       <button data-s="firmware">Firmware</button>
     </nav>
 
@@ -161,7 +161,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
           <div class="ligne"><div class="lib">Extinction de l’écran<small>Après le dernier geste</small></div><div class="seg" data-seg="veille"><button data-v="5">5&nbsp;s</button><button data-v="8">8&nbsp;s</button><button data-v="15">15&nbsp;s</button></div></div>
           <div class="ligne"><div class="lib">Retourner la montre = silence</div><button class="inter" role="switch" data-r="retourner"></button></div>
           <div class="ligne"><div class="lib">Ne pas déranger<small>Plage horaire, aucun bip</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nddDe" aria-label="Début"><span class="m">→</span><input type="time" class="champ" id="nddA" aria-label="Fin"><button class="inter" role="switch" data-r="ndd"></button></div></div>
-          <div class="ligne"><div class="lib">Heures de nuit<small>Écran au minimum, ni poignet levé ni toujours allumé, notifications en silence, Wi-Fi coupé, Bluetooth au ralenti. Le réveil sonne quand même.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
+          <div class="ligne"><div class="lib">Heures de nuit<small>Écran au minimum, ni poignet levé ni toujours allumé. Le réveil sonne quand même.</small></div><div style="display:flex;gap:8px;align-items:center"><input type="time" class="champ" id="nuitDe" aria-label="Début de la nuit"><span class="m">→</span><input type="time" class="champ" id="nuitA" aria-label="Fin de la nuit"><button class="inter" role="switch" data-r="nuitOn" aria-label="Heures de nuit"></button></div></div>
           <div class="ligne"><div class="lib">Mode économie<small>Cadran minimal, pas de secondes, météo toutes les 2&nbsp;h</small></div><div class="seg" data-seg="eco"><button data-v="auto">Auto 20&nbsp;%</button><button data-v="oui">Oui</button><button data-v="non">Non</button></div></div>
         </div>
       </section>
@@ -178,7 +178,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <div style="margin-top:16px"><button class="btn" id="essaiReveil">Faire un essai sur la montre</button></div>
       </section>
 
-      <section id="s-notifs">
+      <section id="s-notifs" hidden>
         <h2>Notifications</h2>
         <p class="sous">L’iPhone envoie ses notifications directement à la montre. Ici, on choisit lesquelles passent, lesquelles allument l’écran et lesquelles bipent. Une notification qui n’allume pas l’écran reste dans la liste, sans dépenser de batterie. La liste se remplit avec les applis vues par la montre.</p>
         <div class="liste" id="applis"></div>
@@ -195,7 +195,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         </div>
       </section>
 
-      <section id="s-tram">
+      <section id="s-tram" hidden>
         <h2>Tram</h2>
         <p class="sous">Les prochains passages à tes arrêts, jusqu’à quatre, sur la montre. Pour chacun : le nom écrit comme à l’arrêt, la ligne, le terminus vers lequel tu vas et le temps de marche, pour que la montre dise « Pars maintenant » au bon moment. La montre les demande elle-même à la STIB par le Wi-Fi, seulement écran Tram ouvert et aux heures choisies ci-dessous, puis toutes les minutes tant que l’écran reste ouvert.</p>
         <div class="liste">
@@ -212,7 +212,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         <p class="sous" style="margin-top:14px">La clé se crée sur le <a href="https://data.belgianmobility.io/en/data.html" target="_blank" rel="noopener">portail Belgian Mobility</a> (compte gratuit). Sans clé, la STIB limite à 100 demandes par jour : pas assez pour un tram à la minute.</p>
       </section>
 
-      <section id="s-agenda">
+      <section id="s-agenda" hidden>
         <h2>Agenda</h2>
         <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et toutes les 15 minutes, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
         <div class="liste" id="agendas"></div>
@@ -221,7 +221,7 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
         Outlook : Paramètres › Calendrier › Calendriers partagés › « Publier un calendrier », lien ICS (<a href="https://support.microsoft.com/en-US/Outlook/share-your-calendar-in-outlook-com" target="_blank" rel="noopener">aide</a>). Sur un compte pro, l’administrateur peut l’avoir bloqué.</p>
       </section>
 
-      <section id="s-wifi">
+      <section id="s-wifi" hidden>
         <h2>Wi-Fi et météo</h2>
         <p class="sous">Le Wi-Fi sert à la météo, à l’agenda et au tram. Jusqu’à 5 réseaux (maison, boulot…) : en automatique, la montre prend le premier de la liste qui est à portée. L’ordre de la liste est donc l’ordre de préférence.</p>
         <div class="liste">
@@ -253,9 +253,10 @@ aside{border-left:1px solid var(--line);padding:22px 20px;display:grid;gap:16px;
       <div class="montre"><canvas id="apercu" width="410" height="502" aria-label="Aperçu du cadran"></canvas></div>
       <dl class="infos">
         <dt>Batterie</dt><dd><span class="batt"><span class="j"><i id="battJ"></i></span><span id="battTxt">—</span></span></dd>
-        <dt>iPhone</dt><dd id="iph">—</dd>
+        <dt hidden>iPhone</dt><dd id="iph" hidden>—</dd>
         <dt>Heure</dt><dd id="synchro">—</dd>
       </dl>
+      <p class="m" id="aideCo" style="margin:0 0 8px">Sur la montre : Réglages, page 3, « Connexion appli ». Le Bluetooth reste ouvert 3 minutes.</p>
       <button class="btn prim" id="connecter">Connecter</button>
       <button class="btn" id="sonner" disabled>Faire sonner la montre</button>
       <div class="envoi" id="envoi" aria-live="polite"></div>
