@@ -113,7 +113,7 @@ void appuiLongHaut() {
   if (!S.r.casio) return;
   if (!radiosLancees) { bleDemarrer(); radiosLancees = true; }
   appliJusqua = millis() + 180000; contact();
-  S.message = "APPLI 3 MIN"; S.messageT = millisMontre();
+  S.message = "Appli : 3 min"; S.messageT = millisMontre();
 }
 // quitter le mode Casio (sur la montre ou depuis l’appli) : on redémarre pour rallumer le Bluetooth et le Wi-Fi
 void reglagesChanges() { reglagesSauver(); bleReglagesChanges(); if (casioAuDemarrage && !S.r.casio) redemarrerMontre(); }

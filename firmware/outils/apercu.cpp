@@ -78,6 +78,11 @@ int main(int argc, char **argv) {
   S.banniere = -1; S.notifImpulsion = 0; strcpy(S.r.accent, "aucun");
   S.batt = 14; contact(); dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/economie-batterie-faible.ppm", dossier); ecrire(nom);
   S.batt = 78; S.r.aod = true; S.poignetBaisse = true; dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/toujours-allume.ppm", dossier); ecrire(nom);
+  // états en mouvement : réveil qui sonne, message « Appli : 3 min »
+  S.r.aod = false; S.poignetBaisse = false; strcpy(S.r.accent, "corail"); S.ecran = E_CADRAN; contact();
+  S.reveil.sonne = true; dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/reveil-sonne.ppm", dossier); ecrire(nom);
+  S.reveil.sonne = false; S.message = "Appli : 3 min"; S.messageT = millisMontre(); contact();
+  dessinerEcran(millisMontre()); snprintf(nom, sizeof nom, "%s/message-appli.ppm", dossier); ecrire(nom);
   printf("aperçus écrits dans %s\n", dossier);
   return 0;
 }

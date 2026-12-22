@@ -17,7 +17,7 @@ const CADRANS = [   // « Casio arty » (22/12) : quatre affiches douces, rien n
   {id:'affiche',nom:'Affiche du jour',desc:'L’heure en grand et cinq formes arrondies qui changent chaque jour.'},
   {id:'suisse',nom:'Affiche suisse',desc:'Les heures en haut, les minutes en bas, la date en colonne.'},
   {id:'grille',nom:'Grille douce',desc:'L’heure sur une grille de points ronds, un seul point en couleur.'},
-  {id:'lissajous',nom:'Lissajous',desc:'Une figure en trait fin tirée de l’heure, l’heure dessous.'}
+  {id:'lissajous',nom:'Lissajous',desc:'Une figure franche tirée de l’heure, qui tourne avec les minutes.'}
 ];
 const TYPOS = [
   {id:'dm',nom:'DM Sans',css:'800 {s}px "DM Sans"'},
@@ -161,24 +161,33 @@ function dessiner(cv, id, d, batt){
   const bcol=batt<=20?ROUGE:BLANC, date=JOURS_COURTS[d.getDay()]+' '+p2(d.getDate())+'.'+p2(d.getMonth()+1);
   const entete=()=>{txt(date,36,52,24,BLANC);txt(batt+'%',374,52,24,bcol,'right')};
   const reveil=y=>{if(R.reveilActif) txt('Réveil '+R.revH,205,y,24,GRIS_DOUX,'center')};
+  // ligne ciel (exemple) : l’horizon, le point dessus = lever, dessous = coucher, puis la lune
+  const ciel=y=>{
+    c.font=T.css.replace('{s}',24); const lv='08:43', cc='16:39', wl=c.measureText(lv).width, wc=c.measureText(cc).width;
+    let x=205-(20+8+wl+22+20+8+wc+22+19)/2;
+    const soleil=(x,lever)=>{pave(x,y-7,20,1.8,.9,GRIS_DOUX); disque(x+10,lever?y-13.5:y-.5,3,GRIS_DOUX)};
+    soleil(x,true); x+=28; txt(lv,x,y,24,GRIS_DOUX); x+=wl+22;
+    soleil(x,false); x+=28; txt(cc,x,y,24,GRIS_DOUX); x+=wc+22;
+    disque(x+9,y-8.5,8.5,GRIS_DOUX);
+  };
   if(id==='suisse'){
     txt(p2(hh),30,210,190,BLANC); txt(p2(mm),374,420,190,BLANC,'right');
     pave(36,252,104,10,5,A);
     txt(JOURS_LONGS[d.getDay()],36,318,28,BLANC); txt(p2(d.getDate())+'.'+p2(d.getMonth()+1),36,354,28,GRIS_DOUX);
-    txt(batt+'%',374,58,24,batt<=20?ROUGE:GRIS_DOUX,'right');
+    txt(batt+'%',374,58,24,batt<=20?ROUGE:GRIS_DOUX,'right'); ciel(470);
   } else if(id==='grille'){
     entete();
     let v=hh%28, vy=Math.floor(v/7), vx=v%7; if(vy>=2) vy+=2;
     for(let gy=0;gy<6;gy++) for(let gx=0;gx<7;gx++){const a=gy===vy&&gx===vx; disque(55+gx*50,100+gy*50,a?6:(gx+gy)%3?5:7,a?A:'#2E2E30')}
-    txt(heure,205,272,124,BLANC,'center'); reveil(424);
+    txt(heure,205,272,124,BLANC,'center'); ciel(404); reveil(450);
   } else if(id==='lissajous'){
     entete();
-    const a=hh%4+2; let b=mm%5+2; if(b%a===0) b++;
-    c.strokeStyle='#8a8a86'; c.lineWidth=2.5; c.beginPath();
-    for(let k=0;k<=1200;k++){const t=k/1200*Math.PI*2, x=205+150*Math.sin(a*t+Math.PI/4), y=215+115*Math.sin(b*t); k?c.lineTo(x,y):c.moveTo(x,y)}
-    c.stroke(); txt(heure,205,424,80,BLANC,'center'); txt(a+' : '+b,205,466,24,A,'center');
+    const a=hh%3+1, b=a+1, ph=Math.PI/2+.35*Math.sin(mm*Math.PI/30);
+    c.strokeStyle=BLANC; c.lineWidth=5.6; c.lineJoin='round'; c.beginPath();
+    for(let k=0;k<=1200;k++){const t=k/1200*Math.PI*2, x=205+150*Math.sin(a*t+ph), y=210+112*Math.sin(b*t); k?c.lineTo(x,y):c.moveTo(x,y)}
+    c.stroke(); txt(heure,205,418,80,BLANC,'center'); ciel(462);
   } else {
-    entete(); txt(heure,205,228,124,BLANC,'center');
+    entete(); txt(heure,205,228,124,BLANC,'center'); ciel(292);
     let g=(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate())>>>0;
     for(let i=0;i<5;i++){
       g=(Math.imul(g,1103515245)+12345)>>>0; const k=(g>>>16)%3, x=62+i*60, y=330, col=i===2?A:GRIS_DOUX;
