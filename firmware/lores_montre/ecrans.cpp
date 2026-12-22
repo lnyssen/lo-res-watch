@@ -600,15 +600,20 @@ static void ecranReveil() {
   cadre(36,360,338,90,BLANC);
   monoTxt(r.reveilActif?"ACTIVÉ":"DÉSACTIVÉ",205,413,24,BLANC,CENTRE);
 }
+// les cinq cadrans, choisis aussi sur la montre (Réglages, dernière ligne), Laurent 22/12
+static const char *const CADRANS_ID[] = {"simple", "signal", "binaire", "journee", "lissajous"};
+static const char *const CADRANS_NOM[] = {"SIMPLE", "SIGNAL", "BINAIRE", "JOURNÉE", "LISSAJOUS"};
+static int cadranIndex() { for (int i = 0; i < 5; i++) if (!strcmp(S.r.cadran, CADRANS_ID[i])) return i; return 0; }
+static const char *nomCadran() { return CADRANS_NOM[cadranIndex()]; }
 static void ecranReglages(){
   barre(E_REGLAGES);
-  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie"};
+  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie","Cadran"};
   char lum[8]; snprintf(lum,sizeof lum,"%d%%",S.r.lum);
-  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON"};
-  for(int i=0;i<4;i++){
+  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",nomCadran()};
+  for(int i=0;i<5;i++){
     int y=112+i*62;
     interTxt(lib[i],36,y,22,BLANC);monoTxt(val[i],374,y,18,GRIS,DROITE);
-    if(i<3)ligneH(36,374,y+26,FONCE);
+    if(i<4)ligneH(36,374,y+26,FONCE);
   }
   if(S.autonomieMin>=0){char b[32];snprintf(b,sizeof b,"ENV. %d H %02d",S.autonomieMin/60,S.autonomieMin%60);monoTxt(b,205,462,18,GRIS,CENTRE);}
 }
@@ -716,6 +721,7 @@ static void toucherReglage(int id){
     case 0:r.lum=r.lum>=100?40:r.lum>=70?100:70;break;
     case 1:S.silence=!S.silence;return;
     case 2:r.ndd=!r.ndd;break;
+    case 4:strcpy(r.cadran,CADRANS_ID[(cadranIndex()+1)%5]);break;
     case 3:strcpy(r.eco,!strcmp(r.eco,"auto")?"oui":!strcmp(r.eco,"oui")?"non":"auto");break;
     default:return;
   }
@@ -742,7 +748,7 @@ void toucher(int x, int y, int dx, int dy) {
       }
       break;
     case E_REGLAGES:
-      if(y>=80 && y<328) toucherReglage((y-80)/62);
+      if(y>=80 && y<390) toucherReglage((y-80)/62);
       return;
     case E_CHRONO:
       if (y > 340 && y < 436) {
