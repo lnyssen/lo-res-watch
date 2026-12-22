@@ -337,17 +337,17 @@ static void ligneCentre(const struct tm &d, uint32_t t, int y) {   // même lign
 // Cadran « simple » (version lo-fi du 22/12) : date, batterie, l’heure en grand, le réveil s’il est actif.
 // Rien qui bouge, rien de décoratif.
 static void cadranSimple(const struct tm &d) {
+  // sans ligne sous l’en-tête ni secondes qui défilent (« oublie ça », Laurent 22/12) : l’heure en très grand
   char b[32];
   snprintf(b, sizeof b, "%s %02d.%02d", JOURS[d.tm_wday], d.tm_mday, d.tm_mon + 1);
   monoTxt(b, 36, Y_ENTETE, T_ENTETE, BLANC);
   batterie(374, Y_ENTETE);
-  ligneH(36, 374, Y_LIGNE_ENTETE);
   char h[6]; hm(h, d.tm_hour, d.tm_min);
-  chiffres(h, (W - largeurChiffres(h, 22)) / 2, 150, 22, BLANC);
-  if (S.r.secondes) { snprintf(b, sizeof b, "%02d", d.tm_sec); monoTxt(b, W / 2, 340, 30, GRIS_CLAIR, CENTRE); }
+  int e = 26; while (e > 18 && largeurChiffres(h, e) > W - 40) e--;
+  chiffres(h, (W - largeurChiffres(h, e)) / 2, 150, e, BLANC);
   if (S.r.reveilActif) {
     char r[6]; hm(r, S.r.revMin / 60, S.r.revMin % 60); snprintf(b, sizeof b, "RÉVEIL %s", r);
-    monoTxt(b, W / 2, 410, 24, GRIS_CLAIR, CENTRE);
+    monoTxt(b, W / 2, 400, 24, rgb565(0xC8C8C8), CENTRE);
   }
 }
 static void cadran(uint32_t t, uint32_t ta) {
@@ -600,15 +600,20 @@ static void ecranReveil() {
   cadre(36,360,338,90,BLANC);
   monoTxt(r.reveilActif?"ACTIVÉ":"DÉSACTIVÉ",205,413,24,BLANC,CENTRE);
 }
+// les cinq cadrans, choisis aussi sur la montre (Réglages, dernière ligne), Laurent 22/12
+static const char *const CADRANS_ID[] = {"simple", "signal", "binaire", "journee", "lissajous"};
+static const char *const CADRANS_NOM[] = {"SIMPLE", "SIGNAL", "BINAIRE", "JOURNÉE", "LISSAJOUS"};
+static int cadranIndex() { for (int i = 0; i < 5; i++) if (!strcmp(S.r.cadran, CADRANS_ID[i])) return i; return 0; }
+static const char *nomCadran() { return CADRANS_NOM[cadranIndex()]; }
 static void ecranReglages(){
   barre(E_REGLAGES);
-  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie"};
+  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie","Cadran"};
   char lum[8]; snprintf(lum,sizeof lum,"%d%%",S.r.lum);
-  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON"};
-  for(int i=0;i<4;i++){
+  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",nomCadran()};
+  for(int i=0;i<5;i++){
     int y=112+i*62;
     interTxt(lib[i],36,y,22,BLANC);monoTxt(val[i],374,y,18,GRIS,DROITE);
-    if(i<3)ligneH(36,374,y+26,FONCE);
+    if(i<4)ligneH(36,374,y+26,FONCE);
   }
   if(S.autonomieMin>=0){char b[32];snprintf(b,sizeof b,"ENV. %d H %02d",S.autonomieMin/60,S.autonomieMin%60);monoTxt(b,205,462,18,GRIS,CENTRE);}
 }
@@ -716,6 +721,7 @@ static void toucherReglage(int id){
     case 0:r.lum=r.lum>=100?40:r.lum>=70?100:70;break;
     case 1:S.silence=!S.silence;return;
     case 2:r.ndd=!r.ndd;break;
+    case 4:strcpy(r.cadran,CADRANS_ID[(cadranIndex()+1)%5]);break;
     case 3:strcpy(r.eco,!strcmp(r.eco,"auto")?"oui":!strcmp(r.eco,"oui")?"non":"auto");break;
     default:return;
   }
@@ -742,7 +748,7 @@ void toucher(int x, int y, int dx, int dy) {
       }
       break;
     case E_REGLAGES:
-      if(y>=80 && y<328) toucherReglage((y-80)/62);
+      if(y>=80 && y<390) toucherReglage((y-80)/62);
       return;
     case E_CHRONO:
       if (y > 340 && y < 436) {
