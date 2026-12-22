@@ -24,13 +24,24 @@ static time_t derniereSeconde = 0;
 // Une ligne par minute en mémoire vive (la montre ne redémarre pas quand on la rebranche) : tension,
 // pourcentage calculé, jauge de l’AXP2101, secondes d’écran allumé, de Wi-Fi allumé, iPhone relié.
 // Le journal s’imprime sur le port série dès que le câble revient, puis sur demande (« j »).
-struct LigneJournal { uint32_t minute; int16_t mv; uint8_t pct, jauge, ecranS, wifiS; bool iphone, cable; };
+struct LigneJournal { uint32_t minute; int16_t mv; uint8_t pct, jauge, ecranS, wifiS, allumages; int8_t phase; bool iphone, cable; };
 #define NB_JOURNAL 720   // 12 heures
 static LigneJournal journal[NB_JOURNAL]; static int nbJournal = 0;
-static uint32_t ecranMs = 0, wifiMs = 0, debutMinute = 0;
+static uint32_t ecranMs = 0, wifiMs = 0, debutMinute = 0, allumages = 0;
+// ---------- banc d’essai (diagnostic du 22/12) ----------
+// « b » sur le port série arme le banc ; il démarre quand on débranche le câble, une phase après l’autre :
+// 1 écran éteint, Bluetooth relié (20 min) · 2 écran allumé à 80 % sur le cadran (15 min)
+// 3 toujours allumé à 20 % (20 min) · 4 Bluetooth coupé, processeur en sommeil léger (jusqu’au rebranchement).
+// La pente de la tension dans chaque phase donne la consommation de chaque poste.
+static int banc = -1; static uint32_t bancDebut = 0; static bool aodAvant = false, wifiAvant = true;
+static int bancPhase(uint32_t t) {
+  if (banc < 1) return banc < 0 ? 0 : -1;
+  uint32_t m = (t - bancDebut) / 60000;
+  return m < 20 ? 1 : m < 35 ? 2 : m < 55 ? 3 : 4;
+}
 static void journalImprimer() {
-  Serial.printf("journal : %d minutes (minute, mV, %%, jauge %%, écran s, wifi s, iphone, câble)\n", nbJournal);
-  for (int i = 0; i < nbJournal; i++) { LigneJournal &l = journal[i]; Serial.printf("J %lu %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.iphone, l.cable); }
+  Serial.printf("journal : %d minutes (minute, mV, %%, jauge %%, écran s, wifi s, allumages, phase, iphone, câble)\n", nbJournal);
+  for (int i = 0; i < nbJournal; i++) { LigneJournal &l = journal[i]; Serial.printf("J %lu %d %d %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.allumages, l.phase, l.iphone, l.cable); }
 }
 static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   static bool cableAvant = true;
@@ -38,15 +49,24 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   if (WiFi.getMode() != WIFI_OFF) wifiMs += dt;
   if (S.charge && !cableAvant) { delay(1500); journalImprimer(); }   // rebranchée : on vide le journal
   cableAvant = S.charge;
-  if (Serial.available() && Serial.read() == 'j') journalImprimer();
+  while (Serial.available()) {
+    int c = Serial.read();
+    if (c == 'j') journalImprimer();
+    if (c == 'b') { banc = 0; Serial.println("banc armé : il démarre quand on débranche le câble"); }
+    if (c == 's') { sonBip(1000, 150); Serial.println("bip"); }
+    if (c == 'r') ESP.restart();
+  }
+  if (banc == 0 && !S.charge) { banc = 1; bancDebut = t; aodAvant = S.r.aod; wifiAvant = S.r.wifi; S.r.wifi = false; S.r.aod = false; Serial.println("banc : phase 1"); }
+  if (banc >= 1 && S.charge) { banc = -1; S.r.aod = aodAvant; S.r.wifi = wifiAvant; Serial.println("banc terminé (câble rebranché) ; « r » pour redémarrer"); }
   if (t - debutMinute < 60000) return;
   debutMinute = t;
   if (nbJournal == NB_JOURNAL) { memmove(journal, journal + 1, sizeof(LigneJournal) * (NB_JOURNAL - 1)); nbJournal--; }
   LigneJournal &l = journal[nbJournal++];
   l.minute = t / 60000; l.mv = batterieMv(); l.pct = S.batt; l.jauge = (uint8_t)batterieJauge();
   l.ecranS = ecranMs / 1000 > 60 ? 60 : ecranMs / 1000; l.wifiS = wifiMs / 1000 > 60 ? 60 : wifiMs / 1000;
-  l.iphone = S.iphoneRelie; l.cable = S.charge; ecranMs = wifiMs = 0;
-  Serial.printf("J %lu %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.iphone, l.cable);
+  l.allumages = allumages > 255 ? 255 : allumages; l.phase = banc >= 1 ? bancPhase(t) : 0;
+  l.iphone = S.iphoneRelie; l.cable = S.charge; ecranMs = wifiMs = allumages = 0;
+  Serial.printf("J %lu %d %d %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.allumages, l.phase, l.iphone, l.cable);
 }
 
 void reglagesChanges() { reglagesSauver(); bleReglagesChanges(); }
@@ -86,10 +106,15 @@ void loop() {
   materielTick(allume);
   vie();
 
+  int phase = banc >= 1 ? bancPhase(t) : 0;
+  if (phase == 2) { contact(); if (S.ecran != E_CADRAN) retourCadran(); }
+  if (phase == 3) S.r.aod = true;
+  if (phase == 4) { S.r.aod = false; bleCouper(); }
   bool veille = enVeille(t);
   bool voulu = !veille || aodEffectif() || S.reveil.sonne;
   if (voulu != allume) {
     allume = voulu;
+    if (allume && !veille) allumages++;
     ecranAllumer(allume);
 
     dernierDessin = 0;
@@ -104,12 +129,13 @@ void loop() {
     bool aRedessiner = anim ? (t - dernierDessin >= 40)                       // ~25 images/s pendant 4 s
                             : (veille ? (s / 60 != derniereSeconde / 60) : (s != derniereSeconde)) || !dernierDessin;
     if (aRedessiner) {
-      if (veille) ecranLuminosite(20); else appliquerLuminosite();
+      if (veille) ecranLuminosite(20); else if (phase == 2) ecranLuminosite(80); else appliquerLuminosite();
       dessinerEcran(t);
       dessinEnvoyer();
       dernierDessin = t ? t : 1; derniereSeconde = s;
     }
   }
+  if (phase == 4 && veille && !S.charge) { materielDormir(1000); return; }
   // En veille, les entrées réveillent la boucle sans attendre le prochain relevé.
   if (veille && !S.reveil.sonne && reveilEntree && digitalRead(TP_INT) == HIGH)
     xSemaphoreTake(reveilEntree,pdMS_TO_TICKS((!S.r.lever || nuitActive()) && !S.minuteur.marche ? 400 : 160));

@@ -4,6 +4,7 @@
 #include "ecrans.h"
 #include "ble.h"
 #include <Wire.h>
+#include <esp_sleep.h>
 #include <sys/time.h>
 #include <ESP_I2S.h>
 #define XPOWERS_CHIP_AXP2101
@@ -35,9 +36,12 @@ static void sonDemarrer() {
   es8311_voice_volume_set(es, 70, nullptr);
   pinMode(AMPLI_ACTIF, OUTPUT); digitalWrite(AMPLI_ACTIF, LOW);   // ampli coupé hors bip
   sonOk = true;
+  i2s.end();   // diagnostic du 22/12 : le bus I2S tournait en permanence (horloge de 4 MHz vers le codec) ; on ne l’ouvre que pour biper
 }
 void sonBip(int freq, int ms) {
   if (!sonOk) return;
+  if (!i2s.begin(I2S_MODE_STD, SON_FREQ, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) return;
+  delay(5);
   digitalWrite(AMPLI_ACTIF, HIGH);
   static int16_t bloc[256 * 2];
   int total = SON_FREQ * ms / 1000, demi = SON_FREQ / (2 * freq), k = 0;
@@ -48,6 +52,7 @@ void sonBip(int freq, int ms) {
   }
   memset(bloc, 0, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc);
   digitalWrite(AMPLI_ACTIF, LOW);
+  i2s.end();
 }
 void sonSerie(int nb, int freq, int ms, int pause) { for (int i = 0; i < nb; i++) { sonBip(freq, ms); if (i + 1 < nb) delay(pause); } }
 
@@ -187,3 +192,15 @@ void materielDemarrer() {
 }
 void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(!enVeille(millisMontre())); batterieTick(); }
 void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   // 160 MHz suffit à l’écran (22/12)
+
+// ---------- sommeil léger (banc d’essai du 22/12) ----------
+// Pas utilisable avec le Bluetooth allumé : le cœur Arduino est compilé sans « modem sleep » du Bluetooth.
+void materielDormir(uint32_t ms) {
+  Serial.flush();
+  esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
+  gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);
+  gpio_wakeup_enable((gpio_num_t)BOUTON_BOOT, GPIO_INTR_LOW_LEVEL);
+  gpio_wakeup_enable((gpio_num_t)BOUTON_PWR, GPIO_INTR_HIGH_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  esp_light_sleep_start();
+}

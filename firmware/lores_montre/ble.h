@@ -7,3 +7,4 @@ void bleDemarrer();
 void bleTick();            // dans loop() : traite ce qui est arrivé par Bluetooth
 void bleEtatChange();      // batterie, câble ou iPhone ont changé : prévenir l’appli
 void bleReglagesChanges(); // réglage changé sur la montre : renvoyer le JSON à l’appli
+void bleCouper();          // banc d’essai : arrête le Bluetooth jusqu’au redémarrage

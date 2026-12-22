@@ -55,8 +55,11 @@ static void majEtat(bool notifier) {
   char b[96]; snprintf(b, sizeof b, "{\"batt\":%d,\"charge\":%s,\"iphone\":%s,\"version\":\"%s\"}", S.batt, S.charge ? "true" : "false", S.iphoneRelie ? "true" : "false", LORES_VERSION);
   cEtat->setValue((uint8_t *)b, strlen(b)); if (notifier) cEtat->notify();
 }
-void bleEtatChange() { if (cEtat) majEtat(true); }
+static bool coupe = false;   // banc d’essai : Bluetooth arrêté jusqu’au redémarrage
+void bleCouper() { if (coupe) return; coupe = true; cEtat = nullptr; cReglages = nullptr; NimBLEDevice::deinit(true); Serial.println("Bluetooth coupé (banc d’essai)"); }
+void bleEtatChange() { if (cEtat && !coupe) majEtat(true); }
 void bleReglagesChanges() {
+  if (coupe || !cReglages) return;
   static char b[700]; size_t n = reglagesVersJson(b, sizeof b);
   cReglages->setValue((uint8_t *)b, n); cReglages->notify();
 }
@@ -186,6 +189,7 @@ static void bleRythme(bool nuit) {
 }
 static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après une nouvelle connexion
 void bleTick() {
+  if (coupe) return;
   static uint32_t verif = 0;
   if (millis() - verif > 10000 || nuitAvant < 0) {
     verif = millis(); int n = nuitActive() || (economie() && !S.macRelie);
