@@ -23,7 +23,7 @@ Etat S;
 static uint32_t tGele = 0;   // temps de l’animation, figé 4 s après le dernier geste
 
 static const char *JOURS[] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
-static const char *NOMS_ECRANS[] = {"CADRAN", "NOTIFS", "MÉTÉO", "TRAM", "AGENDA", "MINUTEUR", "MUSIQUE", "CHRONO", "RÉVEIL", "RÉGLAGES"};
+static const char *NOMS_ECRANS[] = {"CADRAN", "NOTIFS", "MÉTÉO", "", "AGENDA", "MINUTEUR", "", "CHRONO", "RÉVEIL", "RÉGLAGES"};
 
 // ---------- règles communes ----------
 bool battFaible() { return S.batt <= 20; }
@@ -33,12 +33,6 @@ static int minuteDuJour() { time_t q = time(nullptr); struct tm d; localtime_r(&
 // Heures de nuit : écran au minimum, pas de toujours allumé ni de poignet levé, notifications en silence,
 // Wi-Fi coupé et Bluetooth au ralenti. Le réveil sonne quand même.
 bool nuitActive() { return S.heureValide && S.r.nuit && dansPlage(minuteDuJour(), S.r.nuitDe, S.r.nuitA); }
-bool tramHeure() {
-  if (!S.heureValide) return false;
-  int m = minuteDuJour();
-  for (int i = 0; i < 2; i++) if (S.r.tramH[i] && dansPlage(m, S.r.tramDe[i], S.r.tramA[i])) return true;
-  return false;
-}
 bool aodEffectif() { return S.r.aod && !economie() && !nuitActive(); }
 bool nddActif(const struct tm &t) {
   if (S.silence) return true;
@@ -67,7 +61,9 @@ static void hm(char *b, int h, int m) { snprintf(b, 6, "%02d:%02d", h % 100, m %
 static void virgule(char *s) { for (; *s; s++) if (*s == '.') *s = ','; }
 
 uint32_t delaiVeille() { return economie() || nuitActive() ? 5000 : (uint32_t)S.r.veille * 1000; }
-bool enVeille(uint32_t t) { return S.poignetBaisse || t - S.dernierContact > delaiVeille(); }
+// écart signé : un contact noté après la lecture de t (dans la même boucle) donnait un écart « négatif »
+// lu comme 49 jours, donc une mise en veille immédiate (banc d’essai du 22/12, phase écran allumé)
+bool enVeille(uint32_t t) { return S.poignetBaisse || (int32_t)(t - S.dernierContact) > (int32_t)delaiVeille(); }
 
 // ---------- barre du haut et batterie ----------
 // En-tête en 18 px : à 15 px, date et batterie étaient trop petites sur la vraie montre (essai du 21/12).
@@ -92,18 +88,14 @@ static int batterie(int xd, int y) {   // renvoie le bord gauche de ce qui est d
   char b[8]; snprintf(b, sizeof b, "%d%%", S.batt);   // sans espace (demandé le 21/12)
   uint16_t c = battFaible() ? ROUGE : BLANC;
   int tw = monoTxt(b, xd, y, T_ENTETE, c, DROITE);
-  // 5 barres, une par tranche de 20 % (1–20 % = 1 barre … 81–100 % = 5), demandé le 21/12
-  // jauge réduite de moitié (« elle prend beaucoup de place », 21/12) : 5 barres de 4 px, 28 px en tout
-  int x0 = xd - tw - 8 - 28;
-  int on = S.batt <= 0 ? 0 : (S.batt + 19) / 20;
-  for (int i = 0; i < 5; i++) rect(x0 + i * 6, y - 16, 4, 16, i < on ? c : FONCE);
+  int x0=xd-tw;
   if (S.charge) {   // en charge : un éclair dessiné en pixels (le « + » ne se comprenait pas)
     static const char *E[] = {"....##", "...##.", "..##..", ".#####", "...##.", "..##..", ".##...", "##...."};
     int xe = x0 - 8 - 12, ye = y - 16;
     for (int r = 0; r < 8; r++) for (int k = 0; k < 6; k++) if (E[r][k] == '#') rect(xe + k * 2, ye + r * 2, 2, 2, c);
     x0 = xe;
   }
-  return wifi(x0 - 8, y);
+  return S.wifiRelie ? wifi(x0 - 8, y) : x0;
 }
 // NUIT / NPD / ÉCO après le titre, seulement s’il reste la place avant la batterie
 // Ne pas déranger et heures de nuit : un croissant de lune dessiné (à la place de « NPD » / « NUIT », 21/12)
@@ -120,7 +112,7 @@ static void drapeaux(int x, int xMax, bool nuit, bool npd, bool eco) {
   }
 }
 static void barre(Ecran e) {
-  int tw = monoTxt(NOMS_ECRANS[e], 36, Y_ENTETE, T_ENTETE, GRIS);   // sans numéro : en 24 px, « 02 / NOTIFICATIONS » touchait la batterie
+  int tw = monoTxt(NOMS_ECRANS[e], 36, Y_ENTETE, T_ENTETE, BLANC);   // sans numéro : en 24 px, « 02 / NOTIFICATIONS » touchait la batterie
   struct tm t = maintenant();
   int xb = batterie(374, Y_ENTETE);
   drapeaux(36 + tw + 10, xb, nuitActive(), nddActif(t), economie());
@@ -129,7 +121,16 @@ static void barre(Ecran e) {
 
 // ---------- le signal : ce que l’onde raconte ----------
 enum TypeSignal { CALME, NOTIF, PLUIE, FAIBLE };
-static float pluieProchaine() { return S.meteo.valide ? fmaxf(S.meteo.pluie[0], S.meteo.pluie[1]) : 0; }
+static int heurePrevision() {
+  const Meteo &m=S.meteo;
+  if (!m.valide || m.exemple || !m.maj) return 0;
+  long h=time(nullptr)/3600-m.maj/3600;
+  return h<0 ? 0 : h>18 ? 18 : (int)h;
+}
+static float pluieProchaine() {
+  int h=heurePrevision();
+  return S.meteo.valide ? fmaxf(S.meteo.pluie[h], S.meteo.pluie[h+1]) : 0;
+}
 static TypeSignal signalType(uint32_t t) {
   if (battFaible()) return FAIBLE;
   if (t < S.notifImpulsion) return NOTIF;
@@ -146,7 +147,7 @@ static float forme(float u, void *ctx) {
     case CALME: return sinf(u * PI * 4 + f->ph) * .5f;
     case NOTIF: { float c = fmodf(f->ph * .08f, 1.4f) - .2f, d = (u - c) * 14; return expf(-d * d) * cosf(d * 9); }
     case PLUIE: {
-      const float *p = S.meteo.pluie; float x = u * 11; int i = (int)x; if (i > 11) i = 11; float fr = x - i;
+      const float *p = S.meteo.pluie + heurePrevision(); float x = u * 11; int i = (int)x; if (i > 11) i = 11; float fr = x - i;
       float v = p[i] * (1 - fr) + p[i < 11 ? i + 1 : 11] * fr; return fminf(1, v / 2) * 2 - 1;
     }
     default: return 0;
@@ -282,7 +283,7 @@ static void cadranLissajous(const struct tm &d, uint32_t ta, const char *h) {
     rect((int)lroundf(cx + r * sinf(a * th + dl) - 1), (int)lroundf(cy + r * .92f * sinf(b * th) - 1), 2, 2, BLANC);
   }
   monoTxt(h, 36, 316, 30, BLANC);
-  char l[40]; snprintf(l, sizeof l, "A %d · B %d · Δ %.1f", a, b, dl); virgule(l);
+  char l[40]; snprintf(l, sizeof l, "A %d · B %d · D %.1f", a, b, dl); virgule(l);
   monoTxt(l, 374, 312, 18, GRIS_CLAIR, DROITE);
 }
 // coupe s (UTF-8) pour qu’il tienne dans lmax avec la police p
@@ -335,9 +336,7 @@ static void basSignal(int y) {
       monoTxt("°", 36 + lt, y + 38, 30, BLANC);
       char c[24]; strncpy(c, ciel(S.meteo.code), sizeof c - 1); c[sizeof c - 1] = 0;
       tronquer(inter(22), c, 230 - (36 + lt + 26));
-      interTxt(c, 36 + lt + 26, y + 34, 22, BLANC);
-      char l[24]; snprintf(l, sizeof l, "%d / %d", S.meteo.tmin, S.meteo.tmax);
-      monoTxt(l, 36 + lt + 26, y + 58, 24, GRIS);
+      interTxt(c, 36 + lt + 26, y + 49, 22, BLANC);
     } else monoTxt("MÉTÉO…", 36, y + 40, 24, GRIS);
   }
   if (!S.r.notifCadran) return;
@@ -345,10 +344,11 @@ static void basSignal(int y) {
   int n = nbNonLues(); int yb = y + 54;
   // sans texte (« que veut dire RIEN ? », 21/12) : icône seule si relié, barrée si absent, + chiffre s’il y a du neuf
   bool absent = !S.r.iphone || !S.iphoneRelie;
+  if (!n && !absent) return;
   if (!n || !S.r.iphone) { iconeIphone(374 - 18, yb, absent ? GRIS : BLANC, absent); return; }
   char c[4]; snprintf(c, sizeof c, "%d", n > 9 ? 9 : n);
   int lc = monoTxt(c, 374, yb, 44, BLANC, DROITE);
-  iconeIphone(374 - lc - (absent ? 20 : 12) - 18, yb, absent ? GRIS : BLANC, absent);
+  if (absent) iconeIphone(374-lc-36,yb,GRIS,true); else monoTxt(n==1?"NON LUE":"NON LUES",374-lc-12,yb,18,GRIS,DROITE);
 }
 static void ligneCentre(const struct tm &d, uint32_t t, int y) {   // même ligne que Signal pour les autres cadrans (21/12)
   TypeSignal sg = signalType(t);
@@ -411,22 +411,33 @@ static void cadranRepos() {
 
 // ---------- écrans secondaires ----------
 static void heureDe(time_t q, char *b) { struct tm t; localtime_r(&q, &t); hm(b, t.tm_hour, t.tm_min); }
+static int detail=-1, debutListe=0;
+static Notif lecture;
 static void ecranNotifs() {
   barre(E_NOTIFS);
-  if (!S.r.iphone) { monoTxt("IPHONE COUPÉ", 36, 100, 14, GRIS); monoTxt("À RÉACTIVER DANS RÉGLAGES", 36, 124, 12, GRIS); return; }
-  if (!S.nbNotifs) { monoTxt(S.iphoneRelie ? "RIEN DE NEUF" : "IPHONE PAS RELIÉ", 36, 100, 14, GRIS); return; }
-  int y = 64;
-  for (int i = 0; i < S.nbNotifs && i < 4; i++) {
-    const Notif &n = S.notifs[i];
-    char ls[2][96]; int nl = couper(inter(17), n.texte, 330, ls, 2);
-    int hc = 70 + nl * 22; if (y + hc > 500) break;
-    if (n.lu) cadre(36, y + 18, 8, 8, GRIS); else rect(36, y + 18, 8, 8, BLANC);
-    monoTxt(n.app, 54, y + 27, 12, GRIS);
-    char h[6]; heureDe(n.quand, h); monoTxt(h, 374, y + 27, 12, GRIS, DROITE);
-    interTxt(n.titre, 36, y + 54, 22, n.lu ? rgb565(0xBDBDBD) : BLANC);
-    for (int k = 0; k < nl; k++) interTxt(ls[k], 36, y + 78 + k * 22, 17, GRIS_CLAIR);
-    y += hc; ligneH(36, 374, y);
+  if(detail>=0) {
+    char titre[48]; snprintf(titre,sizeof titre,"%s",lecture.titre); tronquer(inter(22),titre,338);
+    monoTxt(lecture.app,36,103,18,GRIS);
+    interTxt(titre,36,145,22,BLANC);
+    char lignes[11][96]={}; int n=couper(inter(20),lecture.texte,338,lignes,11);
+    for(int i=0;i<n;i++) interTxt(lignes[i],36,184+24*i,20,GRIS_CLAIR);
+    monoTxt("RETOUR",205,464,18,GRIS,CENTRE); return;
   }
+  if(!S.nbNotifs || !S.r.iphone) {
+    monoTxt(!S.r.iphone?"IPHONE COUPÉ":S.iphoneRelie?"RIEN DE NEUF":"IPHONE PAS RELIÉ",36,134,24,GRIS);return;
+  }
+  if(debutListe>=S.nbNotifs) debutListe=0;
+  for(int i=0;i<2 && i+debutListe<S.nbNotifs;i++){
+    const Notif &n=S.notifs[i+debutListe]; int y=74+i*182;
+    char h[6],titre[48],ls[3][96]={}; heureDe(n.quand,h);
+    monoTxt(n.app,36,y+25,18,GRIS); monoTxt(h,374,y+25,18,GRIS,DROITE);
+    snprintf(titre,sizeof titre,"%s",n.titre); tronquer(inter(22),titre,338);
+    interTxt(titre,36,y+62,22,BLANC);
+    int nl=couper(inter(20),n.texte,338,ls,3);
+    for(int k=0;k<nl;k++) interTxt(ls[k],36,y+94+25*k,20,GRIS_CLAIR);
+    if(!i && S.nbNotifs>debutListe+1) ligneH(36,374,y+166,FONCE);
+  }
+  if(S.nbNotifs>2) monoTxt(debutListe+2<S.nbNotifs?"SUITE":"DÉBUT",205,464,18,GRIS,CENTRE);
 }
 static const char *dirVent(int deg) { static const char *D[] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}; return D[((deg % 360 + 360) % 360 + 22) / 45 % 8]; }
 // lever et coucher du soleil (NOAA simplifié, comme la maquette), en minutes UTC
@@ -458,122 +469,35 @@ static void heureSoleil(const struct tm &d, bool matin, char *b) {
 static void ecranMeteo() {
   barre(E_METEO);
   const Meteo &m = S.meteo;
-  if (!m.valide) { monoTxt(S.r.wifi ? "CHARGEMENT…" : "WI-FI COUPÉ", 36, 100, 14, GRIS); return; }
+  if (!m.valide) { monoTxt(!S.r.wifi ? "WI-FI COUPÉ" : nuitActive() ? "MODE NUIT" : S.wifiEchec ? "WI-FI INDISPONIBLE" : m.erreur ? "TOUCHER POUR RÉESSAYER" : "CHARGEMENT…", 36, 100, 14, GRIS); return; }
   char b[48];
-  snprintf(b, sizeof b, "%s · %s", m.ville, m.exemple ? "DONNÉES D’EXEMPLE" : "OPEN-METEO");
-  monoTxt(b, 36, 80, 12, m.exemple ? BLANC : GRIS);
-  snprintf(b, sizeof b, "%d", m.temp); chiffres(b, 36, 100, 16, BLANC);
-  int xt = 36 + largeurChiffres(b, 16) + 12; monoTxt("°C", xt - 4, 122, 30, BLANC);
-  interTxt(ciel(m.code), 200, 122, 22, BLANC);
-  snprintf(b, sizeof b, "ressenti %d °C", m.ressenti); interTxt(b, 200, 148, 17, GRIS_CLAIR);
-  snprintf(b, sizeof b, "max %d · min %d", m.tmax, m.tmin); interTxt(b, 200, 172, 17, GRIS_CLAIR);
-  int tmin = 99, tmaxv = -99, iTmin = 0, iTmax = 0;
-  for (int i = 0; i < 12; i++) { if (m.tempH[i] < tmin) { tmin = m.tempH[i]; iTmin = i; } if (m.tempH[i] > tmaxv) { tmaxv = m.tempH[i]; iTmax = i; } }
-  float etendue = tmaxv > tmin ? tmaxv - tmin : 1;
-  for (int i = 0; i < 12; i++) {
-    int x = 36 + i * 28 + 8; float y = 232 - (m.tempH[i] - tmin) / etendue * 28;
-    rect(x, (int)y, 4, 4, BLANC);
-    if (i) { float py = 232 - (m.tempH[i - 1] - tmin) / etendue * 28; for (int k = 1; k < 7; k++) rect(x - 28 + k * 4, (int)(py + (y - py) * k / 7 + 1), 2, 2, FONCE); }
-    if (i == iTmax) { snprintf(b, sizeof b, "%d°", m.tempH[i]); monoTxt(b, x + 2, (int)y - 8, 13, BLANC, CENTRE); }
-    else if (i == iTmin) { snprintf(b, sizeof b, "%d°", m.tempH[i]); monoTxt(b, x + 2, (int)y + 20, 13, GRIS, CENTRE); }
-  }
+  snprintf(b,sizeof b,"%s",m.ville); tronquer(mono(18),b,338);
+  monoTxt(b,36,102,18,GRIS);
+  snprintf(b,sizeof b,"%d",m.temp); chiffres(b,36,128,18,BLANC);
+  monoTxt("°",38+largeurChiffres(b,18),154,24,BLANC);
+  interTxt(ciel(m.code),36,251,34,BLANC);
+  snprintf(b,sizeof b,"%d° / %d°",m.tmin,m.tmax);
+  monoTxt(b,374,196,18,GRIS,DROITE);
+  int offset=heurePrevision();
+  const float *pluie=m.pluie+offset;
   float pmax = 2; int iP = 0;
-  for (int i = 0; i < 12; i++) { if (m.pluie[i] > pmax) pmax = m.pluie[i]; if (m.pluie[i] > m.pluie[iP]) iP = i; }
+  for (int i = 0; i < 12; i++) { if (pluie[i] > pmax) pmax = pluie[i]; if (pluie[i] > pluie[iP]) iP = i; }
   for (int i = 0; i < 12; i++) {
-    int x = 36 + i * 28, h = (int)lroundf(m.pluie[i] / pmax * 70);
-    if (h) raye(x, 320 - h, 18, h, BLANC, 3, 2);
-    rect(x, 321, 18, 1, FONCE);
-    if (i == iP && m.pluie[i] >= .1f) { snprintf(b, sizeof b, "%.1f mm", m.pluie[i]); virgule(b); monoTxt(b, x + 9 < 350 ? x + 9 : 350, 312 - h, 13, BLANC, CENTRE); }
+    int x = 36 + i * 28, h = (int)lroundf(pluie[i] / pmax * 56);
+    if (h) raye(x, 366 - h, 18, h, BLANC, 3, 2);
+    rect(x, 367, 18, 1, FONCE);
   }
   struct tm d = maintenant();
-  for (int k = 0; k <= 9; k += 3) { snprintf(b, sizeof b, "%02dH", (d.tm_hour + k) % 24); monoTxt(b, 36 + k * 28, 340, 12, GRIS); }
-  char pl[32];
-  if (m.pluie[iP] < .1f) strcpy(pl, "AUCUNE"); else { snprintf(pl, sizeof pl, "%02d H · %.1f MM", (d.tm_hour + iP) % 24, m.pluie[iP]); virgule(pl); }
-  char lev[6], cou[6], sol[16]; heureSoleil(d, true, lev); heureSoleil(d, false, cou); snprintf(sol, sizeof sol, "%s / %s", lev, cou);
-  char vent[24]; snprintf(vent, sizeof vent, "%d KM/H %s", m.vent, dirVent(m.dirVent));
-  char maj[24]; long age = (long)(time(nullptr) - m.maj) / 60;
-  if (!S.r.wifi) strcpy(maj, "WI-FI COUPÉ"); else if (m.exemple) strcpy(maj, "PAS ENCORE");
-  else if (age < 1) strcpy(maj, "À L’INSTANT"); else snprintf(maj, sizeof maj, "IL Y A %ld MIN", age);
-  const char *rows[4][2] = {{"VENT", vent}, {"PLUIE MAX", pl}, {"SOLEIL", sol}, {"MISE À JOUR", maj}};
-  for (int i = 0; i < 4; i++) { int y = 376 + i * 30; ligneH(36, 374, y - 20); monoTxt(rows[i][0], 36, y, 12, GRIS); monoTxt(rows[i][1], 374, y, 14, BLANC, DROITE); }
+  if (m.maj && !m.exemple) { time_t base=m.maj+offset*3600; localtime_r(&base,&d); }
+  for (int k = 0; k <= 9; k += 3) { snprintf(b, sizeof b, "%02dH", (d.tm_hour + k) % 24); monoTxt(b, 36 + k * 28, 394, 12, GRIS); }
+  char heure[6]; heureDe(m.maj,heure);
+  snprintf(b,sizeof b,"%s · %s",m.erreur || S.wifiEchec || !S.r.wifi?"EN MÉMOIRE":"RELEVÉ",heure);
+  monoTxt(b,205,458,18,GRIS,CENTRE);
+  if(pluie[iP]<.1f) strcpy(b,"PAS DE PLUIE");
+  else snprintf(b,sizeof b,"PLUIE MAX · %.1f MM",pluie[iP]);
+  virgule(b); monoTxt(b,36,285,18,GRIS);
 }
-// prochains passages encore à venir (minutes), corrigés du temps écoulé depuis la dernière réponse STIB
-static int passages(const Tram &T, int p[3]) {
-  int ecoule = (int)((time(nullptr) - T.maj) / 60), n = 0;
-  for (int i = 0; i < 3; i++) if (T.minutes[i] >= 0 && T.minutes[i] - ecoule >= 0) p[n++] = T.minutes[i] - ecoule;
-  return n;
-}
-static void ecranTramSeul(const ArretTram &A, const Tram &T) {   // un seul arrêt : grand format
-  char b[64];
-  monoTxt(A.arret, 36, 92, 15, BLANC);
-  if (!T.valide) { monoTxt(T.etat, 36, 140, 15, GRIS); return; }
-  int ecoule = (int)((time(nullptr) - T.maj) / 60);
-  int y = 124; ligneH(36, 374, y);
-  cadre(36, y + 18, 56, 40, BLANC); monoTxt(A.ligne, 64, y + 45, 20, BLANC, CENTRE);
-  snprintf(b, sizeof b, "VERS %s", T.destination[0] ? T.destination : A.sens); monoTxt(b, 106, y + 44, 15, BLANC);
-  int p[3], np = passages(T, p);
-  if (!np) { monoTxt("PLUS DE PASSAGE PRÉVU", 36, y + 110, 15, GRIS); return; }
-  snprintf(b, sizeof b, "%d", p[0]); chiffres(b, 36, y + 76, 12, BLANC);
-  monoTxt(p[0] <= 1 ? "À QUAI" : "MIN", 36 + largeurChiffres(b, 12) + 12, y + 136, 15, BLANC);
-  b[0] = 0; for (int i = 1; i < np; i++) { char m[12]; snprintf(m, sizeof m, "%s%d MIN", i > 1 ? " · " : "", p[i]); strncat(b, m, sizeof b - strlen(b) - 1); }
-  monoTxt(np > 1 ? b : "-", 374, y + 136, 15, GRIS, DROITE);
-  // « Pars maintenant » : le premier tram qu’on peut encore attraper à pied
-  ligneH(36, 374, y + 170);
-  int cible = -1; for (int i = 0; i < np; i++) if (p[i] >= A.marche) { cible = p[i]; break; }
-  if (cible < 0) monoTxt("TROP TARD POUR CES PASSAGES", 36, y + 210, 15, GRIS);
-  else if (cible - A.marche <= 1) monoTxt("PARS MAINTENANT", 36, y + 210, 22, accent());
-  else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - A.marche); monoTxt(b, 36, y + 210, 22, BLANC); }
-  snprintf(b, sizeof b, "%d MIN DE MARCHE", A.marche); monoTxt(b, 36, y + 238, 15, GRIS);
-}
-static void ecranTramListe() {   // plusieurs arrêts : une ligne chacun
-  char b[64];
-  const int h = 92, y0 = 64;
-  for (int i = 0; i < S.nbArrets; i++) {
-    const ArretTram &A = S.arrets[i]; const Tram &T = S.trams[i];
-    int y = y0 + i * h;
-    if (i) ligneH(36, 374, y);
-    cadre(36, y + 14, 56, 40, BLANC); monoTxt(A.ligne, 64, y + 41, 20, BLANC, CENTRE);
-    // nom de l’arrêt et sens, coupés pour laisser la place aux minutes
-    char l[1][96];
-    couper(mono(15), A.arret, 170, l, 1); monoTxt(l[0], 106, y + 30, 15, BLANC);
-    snprintf(b, sizeof b, "VERS %s", T.destination[0] ? T.destination : A.sens);
-    couper(mono(15), b, 170, l, 1); monoTxt(l[0], 106, y + 52, 15, GRIS);
-    int p[3], np = T.valide ? passages(T, p) : 0;
-    if (!T.valide || !np) {
-      couper(mono(15), T.valide ? "PLUS DE PASSAGE" : T.etat, 268, l, 1); monoTxt(l[0], 106, y + 78, 15, GRIS);
-      continue;
-    }
-    // prochain passage, en grand à droite
-    if (p[0] <= 1) monoTxt("À QUAI", 374, y + 46, 22, BLANC, DROITE);
-    else { snprintf(b, sizeof b, "%d", p[0]); int w = monoTxt("MIN", 374, y + 46, 15, BLANC, DROITE); monoTxt(b, 374 - w - 8, y + 46, 44, BLANC, DROITE); }
-    // départ conseillé et passages suivants
-    int cible = -1; for (int k = 0; k < np; k++) if (p[k] >= A.marche) { cible = p[k]; break; }
-    if (cible < 0) monoTxt("TROP TARD", 106, y + 78, 15, GRIS);
-    else if (cible - A.marche <= 1) monoTxt("PARS MAINTENANT", 106, y + 78, 15, accent());
-    else { snprintf(b, sizeof b, "PARS DANS %d MIN", cible - A.marche); monoTxt(b, 106, y + 78, 15, BLANC); }
-    b[0] = 0; for (int k = 1; k < np; k++) { char m[8]; snprintf(m, sizeof m, "%s%d", k > 1 ? " · " : "", p[k]); strncat(b, m, sizeof b - strlen(b) - 1); }
-    if (np > 1) monoTxt(b, 374, y + 78, 15, GRIS, DROITE);
-  }
-}
-static void ecranTram() {
-  barre(E_TRAM);
-  if (!S.nbArrets) {
-    monoTxt("AUCUN ARRÊT RÉGLÉ", 36, 100, 15, GRIS);
-    monoTxt("AJOUTE TES ARRÊTS DANS L’APPLI,", 36, 140, 15, GRIS);
-    monoTxt("RUBRIQUE TRAM.", 36, 162, 15, GRIS);
-    return;
-  }
-  if (S.nbArrets == 1) ecranTramSeul(S.arrets[0], S.trams[0]); else ecranTramListe();
-  time_t maj = 0; for (int i = 0; i < S.nbArrets; i++) if (S.trams[i].maj > maj) maj = S.trams[i].maj;
-  char b[64];
-  if (!tramHeure()) {   // tram à la demande : hors des plages choisies, rien n’est demandé à la STIB
-    char p[48] = "", h[12];
-    for (int i = 0; i < 2; i++) if (S.r.tramH[i]) { snprintf(h, sizeof h, "%s%dH%02d", p[0] ? " · " : "", S.r.tramDe[i] / 60, S.r.tramDe[i] % 60); strncat(p, h, sizeof p - strlen(p) - 1); }
-    snprintf(b, sizeof b, "HORS HEURES TRAM%s%s", p[0] ? " · " : "", p);
-  } else if (maj) snprintf(b, sizeof b, "STIB · IL Y A %d MIN", (int)((time(nullptr) - maj) / 60)); else strcpy(b, "STIB");
-  monoTxt(b, W / 2, 462, 18, GRIS, CENTRE);   // centré et remonté : les coins du bas sont arrondis
-}
-static void ecranAgendaAlertes() {   // sans lien iCal : les alertes du Calendrier de l’iPhone
+static void ecranAgendaAlertes() {
   if (!S.nbAgenda) {
     monoTxt("AUCUN AGENDA RELIÉ", 36, 110, 24, BLANC);
     monoTxt("AJOUTE TES LIENS ICAL", 36, 150, 18, GRIS);
@@ -592,47 +516,40 @@ static void ecranAgendaAlertes() {   // sans lien iCal : les alertes du Calendri
 }
 static void ecranAgenda() {
   barre(E_AGENDA);
+  if(S.agendaMaj){
+    tm dernier={},jour=maintenant();localtime_r(&S.agendaMaj,&dernier);
+    if(dernier.tm_yday!=jour.tm_yday || dernier.tm_year!=jour.tm_year){
+      monoTxt("AGENDA À ACTUALISER",36,134,24,GRIS);return;
+    }
+  }
   if (!S.nbRdv) {
     if (S.agendaRelie) { monoTxt("RIEN AUJOURD’HUI", 36, 110, 24, GRIS); return; }
     ecranAgendaAlertes(); return;
   }
   time_t now = time(nullptr); struct tm tn; localtime_r(&now, &tn);
-  // ligne de temps 8 h – 22 h, comme la maquette
-  const int x0 = 36, x1 = 374, h0 = 8, h1 = 22;
-  auto X = [&](time_t q) { struct tm t; localtime_r(&q, &t); float v = (t.tm_hour + t.tm_min / 60.0f - h0) / (h1 - h0); if (v < 0) v = 0; if (v > 1) v = 1; return (int)(x0 + (x1 - x0) * v); };
   char b[64];
-  for (int h = h0; h <= h1; h++) {
-    int x = x0 + (x1 - x0) * (h - h0) / (h1 - h0); rect(x, 96, 1, h % 2 ? 4 : 8, h % 2 ? FONCE : GRIS);
-    if (h % 4 == 0) { snprintf(b, sizeof b, "%02d", h); monoTxt(b, x + (h == h0 ? 10 : 0), 130, 18, GRIS, CENTRE); }
-  }
-  ligneH(x0, x1, 104, FONCE); rect(x0, 103, X(now) - x0, 3, BLANC);
   int suiv = -1; for (int i = 0; i < S.nbRdv; i++) if (!S.rdv[i].journee && S.rdv[i].debut > now) { suiv = i; break; }
-  for (int i = 0; i < S.nbRdv; i++) {
-    const RendezVous &r = S.rdv[i]; if (r.journee) continue; int x = X(r.debut);
-    if (i == suiv) rect(x - 4, 84, 8, 8, accent()); else if (r.debut < now) rect(x - 2, 88, 4, 4, rgb565(0x6A6A6A)); else cadre(x - 4, 84, 8, 8, BLANC);
-  }
-  rect(X(now), 78, 1, 30, BLANC);
   if (suiv >= 0) {
     const RendezVous &r = S.rdv[suiv]; int dm = (int)((r.debut - now + 59) / 60);
     if (dm < 60) snprintf(b, sizeof b, "DANS %d MIN", dm); else snprintf(b, sizeof b, "DANS %d H %02d", dm / 60, dm % 60);
     // tout en 18 px et plus (« agenda encore peu lisible », 21/12) ; le nom de l’agenda sort de la liste
-    monoTxt(b, 36, 166, 18, BLANC);
-    char h[6]; heureDe(r.debut, h); chiffres(h, 36, 180, 10, BLANC);
+    monoTxt(b, 36, 104, 18, BLANC);
+    char h[6]; heureDe(r.debut, h); chiffres(h, 36, 128, 16, BLANC);
     char ls[2][96]; couper(inter(34), r.titre, 338, ls, 1); interTxt(ls[0], 36, 272, 34, BLANC);
     snprintf(b, sizeof b, "%s", r.lieu[0] ? r.lieu : r.agenda); tronquer(inter(22), b, 338);
     interTxt(b, 36, 302, 22, GRIS_CLAIR);
   } else monoTxt("PLUS RIEN AUJOURD’HUI", 36, 180, 24, GRIS);
-  int y = 320; ligneH(36, 374, y);
+  int y = suiv>=0?320:208; ligneH(36, 374, y);
   for (int i = 0; i < S.nbRdv && y + 36 <= 440; i++) {
-    const RendezVous &r = S.rdv[i]; if (i == suiv) continue;   // le prochain est déjà en grand au-dessus
+    const RendezVous &r = S.rdv[i]; if (i == suiv || (!r.journee && r.debut < now)) continue;   // le prochain est déjà en grand au-dessus
     bool passe = !r.journee && r.debut < now; y += 36;
     char h[6]; if (r.journee) strcpy(h, "JOUR"); else heureDe(r.debut, h);
     int lh = monoTxt(h, 36, y, 24, passe ? GRIS : BLANC);
     char t2[48]; strncpy(t2, r.titre, sizeof t2 - 1); t2[sizeof t2 - 1] = 0; tronquer(inter(22), t2, 374 - (36 + lh + 14));
     interTxt(t2, 36 + lh + 14, y, 22, passe ? GRIS : BLANC);
   }
-  long age = (long)(now - S.agendaMaj) / 60;
-  if (age < 1) strcpy(b, "AGENDAS · À L’INSTANT"); else snprintf(b, sizeof b, "AGENDAS · IL Y A %ld MIN", age);
+
+  char releve[6]; heureDe(S.agendaMaj,releve); snprintf(b,sizeof b,"MIS À JOUR À %s",releve);
   monoTxt(b, W / 2, 474, 18, GRIS, CENTRE);   // sous la liste, centré : les coins du bas sont arrondis
 }
 static uint32_t resteMinuteur() {
@@ -642,44 +559,17 @@ static uint32_t resteMinuteur() {
 }
 static void ecranMinuteur() {
   barre(E_MINUTEUR);
-  const Minuteur &M = S.minuteur; uint32_t r = resteMinuteur(); char b[32];
-  snprintf(b, sizeof b, "DURÉE %lu MIN", (unsigned long)(M.duree / 60)); monoTxt(b, 36, 92, 13, BLANC);
-  monoTxt(M.marche ? "EN COURS" : r < M.duree ? "EN PAUSE" : "À L’ARRÊT", 374, 92, 13, M.marche ? BLANC : GRIS, DROITE);
-  snprintf(b, sizeof b, "%02lu:%02lu", (unsigned long)(r / 60), (unsigned long)(r % 60));
-  chiffres(b, (W - largeurChiffres(b, 18)) / 2, 130, 18, BLANC);
-  int w = (int)(338 * r / (M.duree ? M.duree : 1)); rect(36, 268, w, 10, accent()); rect(36 + w, 277, 338 - w, 1, FONCE);
-  ligneH(36, 374, 330);
-  uint16_t off = M.marche ? GRIS : BLANC;
-  cadre(36, 344, 104, 92, GRIS); monoTxt("− 1 MIN", 88, 396, 15, off, CENTRE);
-  cadre(146, 344, 118, 92, BLANC); monoTxt(M.marche ? "ARRÊT" : (r < M.duree && r > 0) ? "REPRENDRE" : "DÉPART", 205, 396, 15, BLANC, CENTRE);
-  cadre(270, 344, 104, 92, GRIS); monoTxt("+ 1 MIN", 322, 396, 15, off, CENTRE);
-  monoTxt(S.r.sons && S.r.vib ? "BIP ET VIBREUR À LA FIN" : S.r.sons ? "BIP À LA FIN" : S.r.vib ? "VIBREUR À LA FIN" : "SONS COUPÉS", W / 2, 462, 18, GRIS, CENTRE);
-}
-static float posMusique() {
-  const Musique &M = S.musique;
-  float p = M.ecoule + (M.joue ? (millisMontre() - M.recuA) / 1000.0f : 0);
-  return M.duree > 0 && p > M.duree ? M.duree : p;
-}
-static void mmss(float s, char *b) { int x = s < 0 ? 0 : (int)s; snprintf(b, 12, "%d:%02d", x / 60, x % 60); }
-static void ecranMusique() {
-  barre(E_MUSIQUE);
-  if (!S.r.iphone) { monoTxt("IPHONE COUPÉ", 36, 100, 15, GRIS); return; }
-  const Musique &M = S.musique;
-  if (!M.connue) { monoTxt(S.iphoneRelie ? "RIEN EN LECTURE" : "IPHONE PAS RELIÉ", 36, 100, 15, GRIS); }
-  else {
-    monoTxt(M.joue ? "EN LECTURE" : "EN PAUSE", 36, 92, 13, M.joue ? BLANC : GRIS);
-    char ls[2][96]; int nl = couper(inter(34), M.titre, 338, ls, 2);
-    for (int k = 0; k < nl; k++) interTxt(ls[k], 36, 146 + k * 40, 34, BLANC);
-    interTxt(M.artiste, 36, 196 + (nl > 1 ? 40 : 0), 20, GRIS_PALE);
-    float p = posMusique(); int w = M.duree > 0 ? (int)(338 * p / M.duree) : 0;
-    raye(36, 250, w, 12, accent(), 3, 1); rect(36 + w, 261, 338 - w, 1, FONCE);
-    char a[12], d[12]; mmss(p, a); mmss(M.duree, d); monoTxt(a, 36, 286, 13, GRIS); monoTxt(d, 374, 286, 13, GRIS, DROITE);
+  const Minuteur &m=S.minuteur; uint32_t r=resteMinuteur(); char b[12];
+  hm(b,r/60,r%60); chiffres(b,(410-largeurChiffres(b,18))/2,100,18,BLANC);
+  for(int i=0;i<8;i++){
+    int x=36+i%4*86,y=208+i/4*70;
+    bool choisi=m.duree==S.r.minutes[i]*60;
+    if(choisi) rect(x,y,78,60,BLANC);
+    snprintf(b,sizeof b,"%d’",S.r.minutes[i]);
+    monoTxt(b,x+39,y+38,24,choisi?NOIR:m.marche?GRIS:BLANC,CENTRE);
   }
-  cadre(36, 326, 104, 100, GRIS); triangle(98, 356, 40, BLANC, -1); rect(64, 356, 6, 40, BLANC);
-  cadre(146, 326, 118, 100, BLANC);
-  if (M.joue) { rect(188, 356, 12, 40, BLANC); rect(210, 356, 12, 40, BLANC); } else triangle(192, 356, 40, BLANC, 1);
-  cadre(270, 326, 104, 100, GRIS); triangle(302, 356, 40, BLANC, 1); rect(332, 356, 6, 40, BLANC);
-  monoTxt("APPLI EN COURS SUR L’IPHONE", W / 2, 462, 18, GRIS, CENTRE);
+  cadre(36,366,338,84,BLANC);
+  monoTxt(m.marche?"PAUSE":r<m.duree?"REPRENDRE":"DÉMARRER",205,416,24,BLANC,CENTRE);
 }
 static uint32_t tempsChrono() { const Chrono &C = S.chrono; return C.cumul + (C.marche ? millisMontre() - C.debutMs : 0); }
 static void fmtChrono(uint32_t ms, bool dix, char *b) {
@@ -698,86 +588,33 @@ static void ecranChrono(uint32_t t) {
     int y = 232 + k * 28; char l[12]; snprintf(l, sizeof l, "TOUR %d", C.nbTours - k);
     monoTxt(l, 36, y, 13, GRIS); fmtChrono(C.tours[k], true, b); monoTxt(b, 374, y, 15, BLANC, DROITE);
   }
-  ligneH(36, 374, 322);
+  if (C.nbTours) ligneH(36, 374, 322);
   cadre(36, 340, 160, 96, GRIS); monoTxt(C.marche ? "TOUR" : "REMISE À 0", 116, 394, 15, (C.marche || ms) ? BLANC : GRIS, CENTRE);
-  cadre(214, 340, 160, 96, BLANC); monoTxt(C.marche ? "ARRÊT" : "DÉPART", 294, 394, 18, BLANC, CENTRE);
+  rect(214, 340, 160, 96, BLANC); monoTxt(C.marche ? "PAUSE" : "DÉPART", 294, 394, 24, NOIR, CENTRE);
 }
 static void ecranReveil() {
   barre(E_REVEIL);
   const Reglages &r = S.r; char h[6]; hm(h, r.revMin / 60, r.revMin % 60);
-  monoTxt(r.reveilActif ? "ACTIVÉ · TROIS BIPS COURTS" : "DÉSACTIVÉ", 36, 92, 13, r.reveilActif ? BLANC : GRIS);
-  chiffres(h, (W - largeurChiffres(h, 18)) / 2, 124, 18, r.reveilActif ? BLANC : GRIS);
-  // jours (lundi → dimanche)
-  const char *J = "LMMJVSD";
-  for (int i = 0; i < 7; i++) {
-    char c[2] = {J[i], 0}; int x = 36 + i * 50;
-    if (r.jours[i]) rect(x, 236, 40, 2, accent());
-    monoTxt(c, x + 20, 230, 13, r.jours[i] ? BLANC : GRIS, CENTRE);
+  chiffres(h,(410-largeurChiffres(h,20))/2,133,20,r.reveilActif?BLANC:GRIS);
+  for(int i=0;i<7;i++){
+    char c[2]={"LMMJVSD"[i],0};int x=55+50*i;
+    if(r.jours[i]) rect(x-18,248,36,44,BLANC);
+    monoTxt(c,x,278,24,r.jours[i]?NOIR:GRIS,CENTRE);
   }
-  // deux rangées de deux grandes zones : heures, puis minutes (≈ 14 × 6 mm chacune)
-  const char *L[4] = {"HEURE −", "HEURE +", "MIN − 5", "MIN + 5"};
-  for (int i = 0; i < 4; i++) { int x = i % 2 ? 210 : 36, y = i < 2 ? 256 : 334; cadre(x, y, 164, 70, GRIS); monoTxt(L[i], x + 82, y + 41, 15, BLANC, CENTRE); }
-  cadre(60, 408, 290, 54, r.reveilActif ? BLANC : GRIS); monoTxt(r.reveilActif ? "DÉSACTIVER" : "ACTIVER", W / 2, 442, 18, BLANC, CENTRE);   // rétréci : coins arrondis
+  cadre(36,360,338,90,BLANC);
+  monoTxt(r.reveilActif?"ACTIVÉ":"DÉSACTIVÉ",205,413,24,BLANC,CENTRE);
 }
-
-// Réglages sur la montre : 2 pages de 5 lignes
-enum IdReg { R_LUM, R_LUMAUTO, R_CADRAN, R_ACCENT, R_SONS, R_AOD, R_LEVER, R_RETOURNER, R_NDD, R_NUIT, R_ECO, R_RAPPEL, R_IPHONE, R_WIFI, R_RESEAU, NB_REG };
-static const char *NOMS_REG[] = {"Luminosité", "Luminosité auto", "Cadran", "Accent couleur", "Sons et vibreur", "Toujours allumé", "Lever pour allumer",
-                                 "Retourner = silence", "Ne pas déranger", "Heures de nuit", "Mode économie", "Rappel recharge", "iPhone", "Wi-Fi", "Réseau Wi-Fi"};
-static const int Y_REG0 = 62, H_REG = 76, PAR_PAGE = 5;
-static const char *valeurReg(int id, char *b) {
-  const Reglages &r = S.r;
-  switch (id) {
-    case R_LUM: snprintf(b, 12, "%d %%", r.lum); return b;
-    case R_CADRAN: { static const char *N[][2] = {{"signal", "SIGNAL"}, {"binaire", "BINAIRE"}, {"journee", "JOURNÉE"}, {"lissajous", "LISSAJOUS"}};
-      for (auto &n : N) if (!strcmp(n[0], r.cadran)) return n[1]; return "SIGNAL"; }
-    case R_ACCENT: return nomAccent();
-    case R_SONS: return r.sons && r.vib ? "BIP + VIBREUR" : r.sons ? "BIP" : r.vib ? "VIBREUR" : "SILENCE";
-    case R_AOD: return r.aod ? "OUI" : "NON";
-    case R_LEVER: return r.lever ? "OUI" : "NON";
-    case R_RETOURNER: return r.retourner ? "OUI" : "NON";
-    case R_NDD: return r.ndd ? "OUI" : "NON";
-    case R_LUMAUTO: return r.lumAuto ? "OUI" : "NON";
-    case R_NUIT: if (!r.nuit) return "NON"; snprintf(b, 16, "%d H – %d H", r.nuitDe / 60, r.nuitA / 60); return b;
-    case R_ECO: return !strcmp(r.eco, "auto") ? "AUTO 20 %" : !strcmp(r.eco, "oui") ? "OUI" : "NON";
-    case R_RAPPEL: if (!r.rappel) return "NON"; snprintf(b, 12, "%d H", r.rappelMin / 60); return b;
-    case R_IPHONE: return !r.iphone ? "COUPÉ" : S.iphoneRelie ? "RELIÉ" : "EN ATTENTE";
-    case R_WIFI: return !r.wifi ? "NON" : S.wifiRelie ? "OUI" : "PAS RÉGLÉ";
-    case R_RESEAU: { int c = reseauChoix(); const char *nom = c < 0 ? (reseauActuel() >= 0 ? reseauNom(reseauActuel()) : "") : reseauNom(c);
-      if (c < 0 && !nom[0]) return "AUTO";
-      static char rb[24]; snprintf(rb, sizeof rb, c < 0 ? "AUTO · %.11s" : "%.16s", nom);
-      for (char *p = rb; *p; p++) *p = toupper((unsigned char)*p); return rb; }
-  }
-  return "";
-}
-static void ecranReglages() {
+static void ecranReglages(){
   barre(E_REGLAGES);
-  const Reglages &r = S.r; int p = S.pageReglages, nb = (NB_REG + PAR_PAGE - 1) / PAR_PAGE;
-  for (int i = 0; i < PAR_PAGE; i++) {
-    int id = p * PAR_PAGE + i; if (id >= NB_REG) break;
-    int y = Y_REG0 + i * H_REG, yc = y + H_REG / 2; char b[16]; const char *v = valeurReg(id, b);
-    bool on = strcmp(v, "NON") && strcmp(v, "COUPÉ");
-    interTxt(NOMS_REG[id], 36, yc + 8, 22, BLANC);
-    if (id == R_ECO && economie()) monoTxt("ACTIF EN CE MOMENT", 36, yc + 30, 12, battFaible() ? ROUGE : BLANC);
-    if (id == R_AOD && r.aod && !aodEffectif()) monoTxt("SUSPENDU (ÉCONOMIE)", 36, yc + 30, 12, ROUGE);
-    if (id == R_LEVER) monoTxt(r.lever ? "SINON : TOUCHER L’ÉCRAN" : "TOUCHER L’ÉCRAN POUR ALLUMER", 36, yc + 30, 12, GRIS);
-    if (id == R_NDD) { char l[32]; snprintf(l, sizeof l, "DE %02d:%02d À %02d:%02d", r.nddDe / 60, r.nddDe % 60, r.nddA / 60, r.nddA % 60); monoTxt(l, 36, yc + 30, 12, GRIS); }
-    if (id == R_LUM) {
-      const int lv[3] = {40, 70, 100};
-      for (int k = 0; k < 3; k++) { if (lv[k] <= r.lum) raye(270 + k * 16, yc - 13, 12, 26, accent(), 3, 2); else rect(270 + k * 16, yc + 12, 12, 1, FONCE); }
-      monoTxt(v, 374, yc + 6, 15, BLANC, DROITE);
-    } else if (!strcmp(v, "OUI") || !strcmp(v, "NON")) {
-      cadre(318, yc - 15, 56, 30, on ? BLANC : GRIS);
-      if (on) raye(346, yc - 11, 24, 22, accent(), 3, 2); else rect(322, yc - 1, 24, 2, GRIS);
-      monoTxt(v, 306, yc + 6, 13, on ? BLANC : GRIS, DROITE);
-    } else if (id == R_ACCENT) {
-      monoTxt(v, 340, yc + 6, 15, BLANC, DROITE);
-      if (!strcmp(r.accent, "aucun")) cadre(350, yc - 12, 24, 24, GRIS); else rect(350, yc - 12, 24, 24, accent());
-    } else monoTxt(v, 374, yc + 6, 15, on ? BLANC : GRIS, DROITE);
-    ligneH(36, 374, y + H_REG);
+  const char *lib[]={"Luminosité","Silence","Ne pas déranger","Économie","Lever du poignet","Mode Casio"};
+  char lum[8]; snprintf(lum,sizeof lum,"%d%%",S.r.lum);
+  const char *val[]={lum,S.silence?"OUI":"NON",S.r.ndd?"PROGRAMMÉ":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",S.r.lever?"OUI":"NON",S.r.casio?"OUI":"NON"};
+  for(int i=0;i<6;i++){
+    int y=112+i*62;
+    interTxt(lib[i],36,y,22,BLANC);monoTxt(val[i],374,y,18,GRIS,DROITE);
+    if(i<5)ligneH(36,374,y+26,FONCE);
   }
-  char b[24]; snprintf(b, sizeof b, "%d / %d · %s", p + 1, nb, p + 1 < nb ? "SUITE" : "DÉBUT");   // centré : coins arrondis
-  monoTxt(b, W / 2, 466, 18, BLANC, CENTRE);
+  if(S.autonomieMin>=0){char b[32];snprintf(b,sizeof b,"ENV. %d H %02d",S.autonomieMin/60,S.autonomieMin%60);monoTxt(b,205,462,18,GRIS,CENTRE);}
 }
 static void banniere(uint32_t t) {
   if (S.banniere < 0) return;
@@ -795,8 +632,8 @@ static void ecranReveilSonne() {
   dessinEffacer();
   monoTxt("RÉVEIL", 36, 60, 15, BLANC);
   char h[6]; hm(h, S.r.revMin / 60, S.r.revMin % 60); chiffres(h, (W - largeurChiffres(h, 20)) / 2, 150, 20, BLANC);
-  if (S.r.repousser) { cadre(36, 300, 338, 48, GRIS); monoTxt("REPOUSSER 9 MIN : BOUTON", W / 2, 330, 13, GRIS, CENTRE); }
-  cadre(36, 360, 338, 96, BLANC); monoTxt("TOUCHER POUR ARRÊTER", W / 2, 414, 15, BLANC, CENTRE);
+  if (S.r.repousser) { cadre(36, 300, 338, 48, GRIS); monoTxt("BOUTON BAS · +9 MIN", W / 2, 330, 13, GRIS, CENTRE); }
+  cadre(36, 360, 338, 96, BLANC); monoTxt("TOUCHER POUR ARRÊTER", W / 2, 414, 24, BLANC, CENTRE);
 }
 
 // ---------- boucle de dessin ----------
@@ -806,23 +643,15 @@ bool animationEnCours(uint32_t t) {
 void dessinerEcran(uint32_t t) {
   if (animationEnCours(t)) tGele = t;
   dessinEffacer();
-  // Retour au cadran seulement après 30 s d’écran éteint : avant, chaque mise en veille (même d’une seconde,
-  // montre tenue droite dans la main) ramenait au cadran, d’où « je vais page 2 des réglages et ça revient au cadran » (21/12)
-  static uint32_t veilleDepuis = 0;
   if (enVeille(t)) {
-    if (!veilleDepuis) veilleDepuis = t;
-    if (t - veilleDepuis > 30000) S.ecran = E_CADRAN;
     if (aodEffectif()) cadranRepos();
   } else {
-    veilleDepuis = 0;
     switch (S.ecran) {
       case E_CADRAN: cadran(t, tGele); break;
       case E_NOTIFS: ecranNotifs(); break;
       case E_METEO: ecranMeteo(); break;
-      case E_TRAM: ecranTram(); break;
       case E_AGENDA: ecranAgenda(); break;
       case E_MINUTEUR: ecranMinuteur(); break;
-      case E_MUSIQUE: ecranMusique(); break;
       case E_CHRONO: ecranChrono(t); break;
       case E_REVEIL: ecranReveil(); break;
       case E_REGLAGES: ecranReglages(); break;
@@ -844,16 +673,23 @@ void contact() { S.dernierContact = millisMontre(); S.poignetBaisse = false; rel
 void lireToutesNotifs() { for (int i = 0; i < S.nbNotifs; i++) S.notifs[i].lu = true; }
 // écran voisin dans le cycle (boutons, glissés gauche / droite) : les notifications n’en font plus partie,
 // on y va en glissant vers le bas depuis le cadran, comme sur l’iPhone (demandé le 21/12)
+static bool masque(int i) {
+  if (i == E_RESERVE || i == E_RESERVE_6) return true;
+  return i != E_CADRAN && i != E_REGLAGES && (S.r.masques & (1u << i));
+}
 static int voisin(int de, int sens) {
-  int i = de;
-  do i = (i + sens + NB_ECRANS) % NB_ECRANS; while (i == E_NOTIFS);
-  return i;
+  int cycle[9] = {E_CADRAN}, n=1, pos=0;
+  for (char c : S.r.ordre) if (c >= '2' && c <= '8' && !masque(c-'0')) cycle[n++]=c-'0';
+
+  for(int k=0;k<n;k++) if(cycle[k]==de) pos=k;
+  return cycle[(pos+sens+n)%n];
 }
 void aller(int i) {
   i = (i + NB_ECRANS) % NB_ECRANS;
+  if (masque(i)) return;
+  detail=-1; debutListe=0;
   S.ecran = (Ecran)i;
   if (S.ecran == E_NOTIFS) lireToutesNotifs();
-  if (S.ecran == E_TRAM) S.tramVoulu = true;   // horaires demandés à l’ouverture de l’écran
   contact();
 }
 void ecranSuivant() { if (enVeille(millisMontre())) { contact(); return; } aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1)); }
@@ -876,51 +712,43 @@ void retourner() {
   contact();
 }
 
-static void toucherReglage(int id) {
-  Reglages &r = S.r; contact();
-  switch (id) {
-    case R_LUM: r.lum = r.lum >= 100 ? 40 : r.lum >= 70 ? 100 : 70; break;
-    case R_CADRAN: { const char *C[] = {"signal", "binaire", "journee", "lissajous"}; int k = 0; for (int i = 0; i < 4; i++) if (!strcmp(C[i], r.cadran)) k = i; strcpy(r.cadran, C[(k + 1) % 4]); break; }
-    case R_ACCENT: { int k = 0, n = 7; for (int i = 0; i < n; i++) if (!strcmp(ACCENTS[i].id, r.accent)) k = i; strcpy(r.accent, ACCENTS[(k + 1) % n].id); break; }
-    case R_SONS:   // BIP + VIBREUR → BIP → VIBREUR (mode silencieux) → SILENCE
-      if (r.sons && r.vib) r.vib = false; else if (r.sons) { r.sons = false; r.vib = true; } else if (r.vib) r.vib = false; else r.sons = r.vib = true;
-      if (r.sons) sonBip(1320, 70); if (r.vib) vibrer(120); break;
-    case R_AOD: r.aod = !r.aod; break;
-    case R_LEVER: r.lever = !r.lever; break;
-    case R_RETOURNER: r.retourner = !r.retourner; break;
-    case R_NDD: r.ndd = !r.ndd; break;
-    case R_ECO: strcpy(r.eco, !strcmp(r.eco, "auto") ? "oui" : !strcmp(r.eco, "oui") ? "non" : "auto"); break;
-    case R_RAPPEL: r.rappel = !r.rappel; break;
-    case R_LUMAUTO: r.lumAuto = !r.lumAuto; break;
-    case R_NUIT: r.nuit = !r.nuit; break;
-    case R_IPHONE: r.iphone = !r.iphone; break;
-    case R_WIFI: r.wifi = !r.wifi; if (r.wifi) meteoDemander(); break;
-    case R_RESEAU: reseauChoisir(reseauSuivant()); return;   // n’est pas un réglage JSON : rien à enregistrer
+static void toucherReglage(int id){
+  Reglages &r=S.r; contact();
+  switch(id){
+    case 0:r.lum=r.lum>=100?40:r.lum>=70?100:70;break;
+    case 1:S.silence=!S.silence;return;
+    case 2:r.ndd=!r.ndd;break;
+    case 3:strcpy(r.eco,!strcmp(r.eco,"auto")?"oui":!strcmp(r.eco,"oui")?"non":"auto");break;
+    case 4:r.lever=!r.lever;break;
+    // mode Casio : en le quittant, la montre redémarre pour rallumer le Bluetooth et le Wi-Fi (reglagesChanges)
+    case 5:r.casio=!r.casio;break;
+    default:return;
   }
   reglagesChanges();
 }
-
 void toucher(int x, int y, int dx, int dy) {
   uint32_t t = millisMontre();
-  if (abs(dx) > 40 && abs(dx) > abs(dy)) { if (!enVeille(t)) aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, dx < 0 ? 1 : -1)); else contact(); return; }
-  if (abs(dy) > 40 && abs(dy) > abs(dx) && enVeille(t) && S.ecran == E_NOTIFS && dy < 0 && !S.reveil.sonne) { aller(E_CADRAN); return; }
-  // comme sur l’iPhone : glisser vers le bas sur le cadran = notifications, vers le haut = retour au cadran
-  if (abs(dy) > 40 && abs(dy) > abs(dx) && !enVeille(t) && !S.reveil.sonne) {
-    if (S.ecran == E_CADRAN && dy > 0) { aller(E_NOTIFS); return; }
-    if (S.ecran == E_NOTIFS && dy < 0) { aller(E_CADRAN); return; }
+  if(S.reveil.sonne){S.reveil.sonne=false;contact();return;}
+  if(enVeille(t)){contact();return;}
+  if(S.banniere>=0 && y<200 && t-S.banniereT<4200){S.banniere=-1;aller(E_NOTIFS);return;}
+  if(abs(dx)>40 || abs(dy)>40){
+    if(detail>=0 && S.ecran==E_NOTIFS){detail=-1;contact();return;}
+    if(abs(dx)>abs(dy)) aller(S.ecran==E_NOTIFS||S.ecran==E_REGLAGES?E_CADRAN:voisin(S.ecran,dx<0?1:-1));
+    else if(S.ecran==E_CADRAN) aller(dy>0?E_NOTIFS:E_REGLAGES);
+    else if(S.ecran==E_NOTIFS || S.ecran==E_REGLAGES) aller(E_CADRAN);
+    return;
   }
-  if (S.reveil.sonne) { S.reveil.sonne = false; contact(); return; }
-  if (S.banniere >= 0 && y < 120) { S.banniere = -1; aller(E_NOTIFS); return; }
-  if (enVeille(t)) { contact(); return; }   // toucher pour allumer
-  switch (S.ecran) {
-    case E_REGLAGES:
-      if (y < Y_REG0) break;
-      if (y >= Y_REG0 + PAR_PAGE * H_REG || abs(dy) > 40) { S.pageReglages = (S.pageReglages + 1) % ((NB_REG + PAR_PAGE - 1) / PAR_PAGE); contact(); return; }
-      { int id = S.pageReglages * PAR_PAGE + (y - Y_REG0) / H_REG; if (id < NB_REG) toucherReglage(id); }
-      return;
-    case E_MUSIQUE:
-      if (y > 326 && y < 426 && S.r.iphone) { contact(); amsCommande(x < 143 ? 4 : x > 266 ? 3 : 2); return; }
+  switch(S.ecran){
+    case E_NOTIFS:
+      if(detail>=0) detail=-1;
+      else if(y>=438) debutListe=debutListe+2<S.nbNotifs?debutListe+2:0;
+      else if(y>=74 && S.r.iphone && debutListe+(y-74)/182<S.nbNotifs){
+        detail=debutListe+(y-74)/182; lecture=S.notifs[detail];
+      }
       break;
+    case E_REGLAGES:
+      if(y>=80 && y<452) toucherReglage((y-80)/62);
+      return;
     case E_CHRONO:
       if (y > 340 && y < 436) {
         Chrono &C = S.chrono; contact();
@@ -930,28 +758,21 @@ void toucher(int x, int y, int dx, int dy) {
         return;
       }
       break;
-    case E_REVEIL: {
-      Reglages &r = S.r; contact();
-      int h = r.revMin / 60, m = r.revMin % 60;
-      if (y >= 256 && y < 404) {
-        bool plus = x >= 205;
-        if (y < 330) h = (h + (plus ? 1 : 23)) % 24; else m = (m + (plus ? 5 : 55)) % 60;
-        r.revMin = h * 60 + m; S.reveil.dernierJour = -1; reglagesChanges();
-      } else if (y >= 408 && y < 480) { r.reveilActif = !r.reveilActif; reglagesChanges(); }
-      return;
-    }
-    case E_MINUTEUR:
-      if (y > 344 && y < 436) {
-        Minuteur &M = S.minuteur; contact();
-        if (x < 143 && !M.marche) { M.duree = M.duree > 60 ? M.duree - 60 : 60; M.reste = M.duree; }
-        else if (x > 266 && !M.marche) { M.duree = M.duree < 99 * 60 ? M.duree + 60 : 99 * 60; M.reste = M.duree; }
-        else if (x >= 143 && x <= 266) {
-          if (M.marche) { M.reste = resteMinuteur(); M.marche = false; }
-          else { if (!M.reste) M.reste = M.duree; M.finMs = t + M.reste * 1000; M.marche = true; }
-        }
-        return;
+    case E_REVEIL:
+      if(y>=360 && y<=450 && x>=36 && x<=374){S.r.reveilActif=!S.r.reveilActif;reglagesChanges();}
+      break;
+    case E_MINUTEUR: {
+      Minuteur &m=S.minuteur;
+      if(x<36||x>374) break;
+      if(!m.marche && y>=208 && y<348){
+        int i=(y-208)/70*4+(x-36)/86;
+        m.reste=m.duree=S.r.minutes[i]*60;
+      } else if(y>=366 && y<=450){
+        if(m.marche){m.reste=resteMinuteur();m.marche=false;}
+        else {if(!m.reste)m.reste=m.duree;m.finMs=t+1000*m.reste;m.marche=true;}
       }
       break;
+    }
     case E_METEO: meteoDemander(); break;
     default: break;
   }
@@ -977,8 +798,22 @@ void nouvelleNotif(const Notif &n, bool bip, bool allumer) {
   if (bip) { if (S.r.sons) sonSerie(2, 1320, 60, 50); if (S.r.vib) vibrerSerie(2, 120, 120); }
   else if (S.r.vib) vibrer(90);
 }
+// secondes jusqu’au prochain réveil programmé (0 = aucun) : le mode Casio s’y réveille tout seul
+uint32_t secondesAvantReveil() {
+  if (!S.r.reveilActif || !S.heureValide) return 0;
+  struct tm d = maintenant(); int s = d.tm_hour * 3600 + d.tm_min * 60 + d.tm_sec, jour = (d.tm_wday + 6) % 7;
+  for (int k = 0; k < 8; k++) {
+    if (!S.r.jours[(jour + k) % 7]) continue;
+    int dt = k * 86400 + S.r.revMin * 60 - s;
+    if (dt > 0) return dt + 2;
+  }
+  return 0;
+}
 void vie() {
+  if (masque(S.ecran)) aller(E_CADRAN);
   uint32_t t = millisMontre();
+  if(S.ecran!=E_CADRAN && enVeille(t) && t-S.dernierContact>30000 &&
+    !(S.ecran==E_MINUTEUR && S.minuteur.marche) && !(S.ecran==E_CHRONO && S.chrono.marche)) S.ecran=E_CADRAN;
   // minuteur
   Minuteur &M = S.minuteur;
   if (M.marche && resteMinuteur() == 0) { M.marche = false; M.reste = M.duree; if (S.r.sons) { sonBip(1320, 120); sonBip(1760, 180); } if (S.r.vib) vibrerSerie(3, 300, 150); contact(); }

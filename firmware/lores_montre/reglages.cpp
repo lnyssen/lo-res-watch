@@ -40,21 +40,26 @@ bool reglagesDepuisJson(const char *json, size_t n) {
   if (!doc["rappel"].isNull()) r.rappel = doc["rappel"];
   r.rappelMin = lireHeure(doc["rappelH"], r.rappelMin);
   if (!doc["seuil"].isNull()) r.seuil = constrain((int)doc["seuil"], 5, 80);
-  if (!doc["tramActif"].isNull()) r.tramActif = doc["tramActif"];
-  // ancienne appli (un seul arrêt) : on le reprend comme premier arrêt
-  if (!S.nbArrets && doc["tramArret"].is<const char *>() && doc["tramLigne"].is<const char *>() && ((const char *)doc["tramArret"])[0]) {
-    JsonDocument l; JsonObject a = l.to<JsonArray>().add<JsonObject>();
-    a["arret"] = doc["tramArret"]; a["ligne"] = doc["tramLigne"]; a["sens"] = doc["tramSens"]; a["marche"] = doc["tramMarche"] | 5;
-    tramsDepuisJson(l.as<JsonVariantConst>());
+  if (doc["min"].size()==8) for(int i=0;i<8;i++){
+    int v=doc["min"][i].as<int>(); if(v>=1 && v<=99) r.minutes[i]=v;
   }
+  const char *ordre = doc["o"] | "";
+  // Conserver l’ordre mémorisé par les versions précédentes.
+  char cycle[6]={};
+  unsigned bits=0, compte=0;
+  for (; *ordre && compte<5; ++ordre) {
+    if (!strchr("24578",*ordre)) continue;
+    bits |= 1u << (*ordre-'0');
+    cycle[compte++]=*ordre;
+  }
+  if(bits==0x1b4) strcpy(r.ordre,cycle);
+  if (doc["m"].is<uint16_t>()) r.masques = doc["m"].as<uint16_t>() & 0x1b6;
   // « nuit » : "23:00-07:00", "" = désactivé
   if (doc["nuit"].is<const char *>()) { const char *p = doc["nuit"]; r.nuit = p[0]; if (p[0] && strlen(p) >= 11) { r.nuitDe = lireHeure(p, r.nuitDe); r.nuitA = lireHeure(p + 6, r.nuitA); } }
-  // « tramH » : ["07:00-09:30", "17:00-19:30"], "" = plage désactivée
-  if (doc["tramH"].is<JsonArrayConst>()) { int i = 0; for (JsonVariantConst v : doc["tramH"].as<JsonArrayConst>()) { if (i > 1) break; const char *p = v | "";
-      r.tramH[i] = p[0]; if (p[0] && strlen(p) >= 11) { r.tramDe[i] = lireHeure(p, r.tramDe[i]); r.tramA[i] = lireHeure(p + 6, r.tramA[i]); } i++; } }
   if (!doc["lumAuto"].isNull()) r.lumAuto = doc["lumAuto"];
   if (!doc["iphone"].isNull()) r.iphone = doc["iphone"];
   if (!doc["wifi"].isNull()) r.wifi = doc["wifi"];
+  if (!doc["casio"].isNull()) r.casio = doc["casio"];
   return true;
 }
 
@@ -71,13 +76,18 @@ size_t reglagesVersJson(char *out, size_t max) {
   JsonArray j = doc["jours"].to<JsonArray>(); for (int i = 0; i < 7; i++) j.add(r.jours[i]);
   doc["repousser"] = r.repousser; doc["rappel"] = r.rappel;
   ecrireHeure(b, r.rappelMin); doc["rappelH"] = String(b); doc["seuil"] = r.seuil;
-  doc["tramActif"] = r.tramActif;
+  for(auto v:r.minutes) doc["min"].add(v);
+  doc["o"] = r.ordre;
+  doc["casio"] = r.casio;
+  doc["m"] = r.masques;
   { char p[12];
     if (r.nuit) { ecrireHeure(p, r.nuitDe); p[5] = '-'; ecrireHeure(p + 6, r.nuitA); doc["nuit"] = String(p); } else doc["nuit"] = "";
-    JsonArray th = doc["tramH"].to<JsonArray>();
-    for (int i = 0; i < 2; i++) { if (r.tramH[i]) { ecrireHeure(p, r.tramDe[i]); p[5] = '-'; ecrireHeure(p + 6, r.tramA[i]); th.add(String(p)); } else th.add(""); } }
+  }
   doc["lumAuto"] = r.lumAuto;
   doc["iphone"] = r.iphone; doc["wifi"] = r.wifi;
+  if (measureJson(doc) > 512) {
+    for (JsonPair kv : doc.as<JsonObject>()) if (kv.value().is<bool>()) kv.value().set(kv.value().as<bool>() ? 1 : 0);
+  }
   return serializeJson(doc, out, max);
 }
 
@@ -94,26 +104,3 @@ void reglagesSauver() {
 
 String secretLire(const char *cle) { prefs.begin("lores", true); String v = prefs.getString(cle, ""); prefs.end(); return v; }
 void secretEcrire(const char *cle, const String &v) { prefs.begin("lores", false); prefs.putString(cle, v); prefs.end(); }
-
-// ---------- arrêts de tram (jusqu’à NB_TRAMS), gardés en flash sous « trams » ----------
-static void copierArret(char *d, size_t n, JsonVariantConst v) { const char *s = v | ""; strncpy(d, s, n - 1); d[n - 1] = 0; }
-bool tramsDepuisJson(JsonVariantConst liste, bool garder) {
-  if (!liste.is<JsonArrayConst>()) return false;
-  uint8_t n = 0;
-  for (JsonVariantConst a : liste.as<JsonArrayConst>()) {
-    if (n >= NB_TRAMS) break;
-    ArretTram t;
-    copierArret(t.arret, sizeof t.arret, a["arret"]); copierArret(t.ligne, sizeof t.ligne, a["ligne"]); copierArret(t.sens, sizeof t.sens, a["sens"]);
-    t.marche = constrain((int)(a["marche"] | 5), 0, 30);
-    if (!t.arret[0] || !t.ligne[0]) continue;
-    S.arrets[n] = t; S.trams[n] = Tram(); n++;
-  }
-  for (uint8_t i = n; i < NB_TRAMS; i++) { S.arrets[i] = ArretTram(); S.trams[i] = Tram(); }
-  S.nbArrets = n;
-  if (garder) { String j; serializeJson(liste, j); secretEcrire("trams", j); reseauTramOublier(); }
-  return true;
-}
-void tramsCharger() {
-  String j = secretLire("trams"); if (!j.length()) return;
-  JsonDocument doc; if (!deserializeJson(doc, j)) tramsDepuisJson(doc.as<JsonVariantConst>(), false);
-}

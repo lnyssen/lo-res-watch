@@ -34,16 +34,12 @@ const DEFAUT = {
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  tramActif:true, trams:[], tram1On:true, tram1De:'07:00', tram1A:'09:30', tram2On:true, tram2De:'17:00', tram2A:'19:30',
-  ville:'Bruxelles', freqMeteo:'30',
+  min:[1,3,5,10,15,20,30,60], wifi:true, iphone:true, casio:false, o:'24578', m:0,
+  ville:'Bruxelles',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
 let R;
 try { R = Object.assign(structuredClone(DEFAUT), JSON.parse(localStorage.getItem('lores')||localStorage.getItem('picot-mac')||'{}')) } catch(e){ R = structuredClone(DEFAUT) }
-// ancienne version : un seul arrêt dans tramArret, tramLigne…
-if(!Array.isArray(R.trams)) R.trams=[];
-if(R.tramArret && !R.trams.length) R.trams.push({arret:R.tramArret, ligne:R.tramLigne||'', sens:R.tramSens||'', marche:+R.tramMarche||5});
-['tramArret','tramLigne','tramSens','tramMarche'].forEach(k=>delete R[k]);
 // filtres d’avant « Allume l’écran » : une appli affichée allumait l’écran
 Object.values(R.applis).forEach(a=>{ if(a.ecran===undefined) a.ecran=a.voir });
 if(!Array.isArray(R.mesures)) R.mesures=[];
@@ -54,18 +50,20 @@ const $ = id => document.getElementById(id);
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- liaison Bluetooth ----------
-// Le JSON des réglages doit rester sous 512 octets : heures de nuit et du tram en écriture courte
+// Le JSON des réglages doit rester sous 512 octets : heures de nuit en écriture courte
 const COURTS = ['reseaux','wifiChoix','wifiChoixAttente','nuitOn','nuitDe','nuitA','tram1On','tram1De','tram1A','tram2On','tram2De','tram2A','attente','stibEnvoyee','mdpEnvoye','mesures'];
 const reglagesMontre = () => {
   const {applis, ssid, ville, freqMeteo, agendas, trams, ...r} = R;
   COURTS.forEach(k=>delete r[k]);
   r.nuit = R.nuitOn ? R.nuitDe+'-'+R.nuitA : '';
-  r.tramH = [R.tram1On ? R.tram1De+'-'+R.tram1A : '', R.tram2On ? R.tram2De+'-'+R.tram2A : ''];
+  for(const k of Object.keys(r)) if(/^(tram|stib)/i.test(k)) delete r[k];
+  if(enc.encode(JSON.stringify(r)).length > 512){
+    for(const k of Object.keys(r)) if(typeof r[k]==='boolean') r[k]=Number(r[k]);
+  }
   return r;
 };
 function depuisMontre(j){   // réglages renvoyés par la montre → forme de l’appli
   if(typeof j.nuit==='string'){ R.nuitOn=!!j.nuit; if(j.nuit){ [R.nuitDe,R.nuitA]=j.nuit.split('-') } delete j.nuit }
-  if(Array.isArray(j.tramH)){ j.tramH.slice(0,2).forEach((p,i)=>{ R['tram'+(i+1)+'On']=!!p; if(p){ [R['tram'+(i+1)+'De'],R['tram'+(i+1)+'A']]=p.split('-') } }); delete j.tramH }
   Object.assign(R, j);
 }
 // Le Bluetooth n’accepte qu’une opération à la fois (« GATT operation already in progress ») :
@@ -92,10 +90,10 @@ async function envoyer(quoi){
   if(L.mode!=='ble') return;
   try{
     if(quoi==='applis') await ecrire('APPLIS', R.applis);
-    else if(quoi==='trams') await ecrire('COMMANDE', {c:'trams', l:R.trams.filter(t=>t.arret&&t.ligne)});
-    else if(quoi==='wifi') await ecrire('COMMANDE', {c:'meteo', ville:R.ville, freq:+R.freqMeteo});
+    else if(quoi==='wifi') await ecrire('COMMANDE', {c:'meteo', ville:R.ville});
     else await ecrire('REGLAGES', reglagesMontre());
-  }catch(e){ montrer('Envoi impossible : '+e.message) }
+  return true;
+  }catch(e){ montrer('Envoi impossible : '+e.message); return false }
 }
 async function connecterBle(){
   L.device = await navigator.bluetooth.requestDevice({filters:[{services:[BLE.SERVICE]},{namePrefix:'Lo-Res'}], optionalServices:[BLE.SERVICE]});
@@ -111,7 +109,7 @@ async function connecterBle(){
   L.mode = 'ble';
   // la montre reçoit l’heure du Mac, puis les réglages gardés ici
   await ecrire('COMMANDE', {c:'heure', t:Math.floor(Date.now()/1000), tz:-new Date().getTimezoneOffset()});
-  await envoyer('reglages'); await envoyer('applis'); await envoyer('trams'); await envoyerAttente();
+  await envoyer('reglages'); await envoyer('applis'); await envoyerAttente();
   log('Connectée à '+(L.device.name||'Lo-Res')+' · heure et réglages envoyés');
 }
 async function commande(c){
@@ -121,38 +119,44 @@ async function commande(c){
 
 // ---------- état local et retours ----------
 function sauverLocal(){ try{ localStorage.setItem('lores', JSON.stringify(R)); localStorage.removeItem('picot-mac') }catch(e){} }
-function sauver(quoi, canal='reglages'){
+let dernierEnvoi=0;
+async function sauver(quoi, canal='reglages'){
   sauverLocal();
-  const h = new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  $('envoi').textContent = L.mode==='aucun' ? `${quoi} gardé, envoyé à la prochaine connexion` : `${quoi} envoyé à la montre${L.mode==='demo'?' (démo)':''} · ${h}`;
-  envoyer(canal);
+  const id=++dernierEnvoi, zone=$('envoi');
   majTout();
+  if(L.mode!=='ble'){
+    zone.textContent=L.mode==='demo' ? quoi+' simulé en démo' : quoi+' gardé pour la prochaine connexion';
+    return;
+  }
+  zone.textContent=quoi+' en cours d’envoi…';
+  const ok=await envoyer(canal);
+  if(id===dernierEnvoi) zone.textContent=quoi+(ok?' transmis par Bluetooth':' gardé ici · échec de transmission');
 }
 function montrer(t, demo=false){ $('bandeauTxt').textContent=t; $('demo').hidden=!demo; $('bandeau').classList.add('on') }
 function cacher(){ $('bandeau').classList.remove('on') }
 function log(t){const j=$('journal'); if(j.textContent==='En attente.') j.textContent=''; j.textContent += new Date().toLocaleTimeString('fr-BE')+'  '+t+'\n'; j.scrollTop=1e9}
 
 // ---------- dessin des cadrans (rectangles pleins, comme sur la montre) ----------
-const CH = {0:["111","101","101","101","111"],1:["010","110","010","010","111"],2:["111","001","111","100","111"],3:["111","001","111","001","111"],4:["101","101","111","001","001"],5:["111","100","111","001","111"],6:["111","100","111","101","111"],7:["111","001","010","010","010"],8:["111","101","111","101","111"],9:["111","101","111","001","111"]};
-const BLANC='#f4f4f4', GRIS='#8a8a8a', FONCE='#3a3a3a', ROUGE='#ff5a4f';
+const BLANC='#f4f4f4', GRIS='#c6c6c6', FONCE='#3a3a3a', ROUGE='#ff5a4f';
 function ACC(){ if(R.accent==='perso') return HEXA.test(R.accentPerso)?R.accentPerso:BLANC; return ACCENTS.find(a=>a.id===R.accent)?.c || BLANC }
 function dessiner(cv, id, d, batt){
   const c = cv.getContext('2d'), W=410, H=502;
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
   const raye=(x,y,w,h,col)=>{for(let k=0;k<h;k+=4) r(x,y+k,w,Math.min(2,h-k),col)};
-  const mono=(t,x,y,s,col,al='left')=>{c.font=`400 ${s}px "IBM Plex Mono",monospace`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
-  const chiffres=(str,x,y,s,col)=>{for(const ch of str){ if(ch===':'){raye(x,y+s,s,s,col);raye(x,y+3*s,s,s,col);x+=2*s;continue}
-    CH[ch].forEach((l,j)=>[...l].forEach((b,i)=>{if(b==='1')raye(x+i*s,y+j*s,s,s,col)})); x+=4*s }};
+  const mono=(t,x,y,s,col,al='left')=>{c.font=`600 ${s}px "Satoshi",sans-serif`;c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
   r(0,0,W,H,'#000');
   const A = ACC();
   const hh=d.getHours(), mm=d.getMinutes(), ss=d.getSeconds();
   const hs=String(hh).padStart(2,'0'), ms=String(mm).padStart(2,'0');
   const date=d.toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
   if(id==='signal'){
-    chiffres(hs+':'+ms,46,120,18,BLANC);
-    mono(date,48,250,22,GRIS);
-    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,x/318<=ss/60?A:FONCE)}
+    mono(hs+':'+ms,205,186,108,BLANC,'center');
+    mono(date,36,48,23,BLANC);
+    mono('08:42     /     16:39',205,230,20,GRIS,'center');
+    for(let x=0;x<318;x+=3){const y=300+Math.sin(x/16+mm)*22*Math.sin(x/90); r(46+x,y,2,2,!R.secondes||x/318<=ss/60?A:FONCE)}
     for(let i=0;i<24;i++) r(46+i*13.3,360,9,i<hh?14:i===hh?22:6,i===hh?A:i<hh?BLANC:FONCE);
+    if(R.meteoCadran)mono('7°  Pluie',36,455,30,BLANC);
+    if(R.notifCadran)mono('2 NON LUES',374,455,22,BLANC,'right');
   } else if(id==='binaire'){
     const col=[Math.floor(hh/10),hh%10,Math.floor(mm/10),mm%10], x0=60, t=58;
     col.forEach((v,i)=>{const x=x0+i*(t+20)+(i>1?20:0); for(let b=0;b<4;b++){const y=330-b*(t+12);
@@ -165,12 +169,12 @@ function dessiner(cv, id, d, batt){
     r(x0-10,y0+hh*(p+3),4,4,A);
     mono(hs+':'+ms,205,80,40,BLANC,'center'); mono(date,205,440,20,GRIS,'center');
   } else {
-    const A=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
-    for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(A*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
+    const aFreq=(hh%12)||12, B=Math.floor(mm/5)+1, cx=205, cy=220, R0=150;
+    for(let i=0;i<900;i++){const t=i/900*Math.PI*2; r(cx+Math.sin(aFreq*t+Math.PI/2)*R0-1, cy+Math.sin(B*t)*R0-1, 3, 3, BLANC)}
     mono(hs+':'+ms,40,450,40,A); mono(date,370,450,18,GRIS,'right');
   }
   // batterie, visible partout
-  r(330,30,40,14,FONCE); r(332,32,36*batt/100,10,batt<=20?ROUGE:BLANC); mono(String(batt),322,43,14,GRIS,'right');
+  mono(batt+'%',374,48,24,batt<=20?ROUGE:BLANC,'right');
 }
 
 // ---------- construction ----------
@@ -187,48 +191,33 @@ $('cadrans').addEventListener('click',e=>{const b=e.target.closest('.cad'); if(!
 $('jours').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R.jours[b.dataset.i]=R.jours[b.dataset.i]?0:1; sauver('Réveil')});
 document.addEventListener('click',e=>{
   const s=e.target.closest('.inter'); if(!s) return;
+  if(s.dataset.ecran){ R.m ^= 1 << Number(s.dataset.ecran); sauver('Écrans'); return }
   if(s.dataset.app){const a=R.applis[s.dataset.app]; a[s.dataset.k]=a[s.dataset.k]?0:1; if(!a.voir){ a.bip=0; a.ecran=0 } sauver('Filtre de notifications','applis')}
   else {R[s.dataset.r]=!R[s.dataset.r]; sauver('Réglage')}
 });
-document.querySelectorAll('.seg[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage', g.dataset.seg==='freqMeteo'?'wifi':'reglages')}));
-const CHAMPS = ['lum','seuil','nddDe','nddA','nuitDe','nuitA','tram1De','tram1A','tram2De','tram2A','revH','rappelH'];
+document.querySelectorAll('.seg[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; R[g.dataset.seg]=b.dataset.v; sauver('Réglage')}));
+const CHAMPS = ['lum','seuil','nddDe','nddA','nuitDe','nuitA','revH','rappelH'];
 CHAMPS.forEach(id=>{
   $(id).addEventListener('change',e=>{R[id]=e.target.type==='range'?+e.target.value:e.target.value;
     sauver(id==='revH'?'Réveil':'Réglage')});
   if($(id).type==='range') $(id).addEventListener('input',e=>{R[id]=+e.target.value; majTout()});
 });
 // ---------- saisies avec bouton Valider ----------
-// Clé STIB, mot de passe Wi-Fi et liens d’agenda : envoyés tout de suite si la montre est connectée,
+// Mot de passe Wi-Fi et liens d’agenda : envoyés tout de suite si la montre est connectée,
 // sinon gardés dans ce navigateur et envoyés à la prochaine connexion, puis effacés d’ici.
 if(!R.attente) R.attente = {};
 function etat(id, txt, ok){ const e=$(id); if(e){ e.textContent=txt; e.classList.toggle('ok',!!ok) } }
 function majEtats(){
   const a=R.attente;
-  etat('tramCleEtat', a.stib ? 'Clé gardée ici, envoyée à la prochaine connexion' : R.stibEnvoyee ? 'Clé envoyée à la montre' : 'Gratuite, sur le portail open data', a.stib||R.stibEnvoyee);
   etat('villeEtat', R.ville ? 'Enregistrée' : '', !!R.ville);
 }
-async function envoyerSecret(cle){   // true si parti vers la montre
-  if(L.mode!=='ble') return false;
-  const a=R.attente;
-  try{
-    if(cle==='stib'){ await ecrire('COMMANDE',{c:'stib-cle', cle:a.stib}); delete a.stib; R.stibEnvoyee=true }
-    sauverLocal(); return true;
-  }catch(err){ montrer('Envoi impossible : '+err.message); return false }
-}
 async function envoyerAttente(){   // à la connexion : tout ce qui attendait
-  if(R.attente.stib) await envoyerSecret('stib');
   for(let i=0;i<NB_RESEAUX;i++) await envoyerReseau(i);
   if(R.wifiChoixAttente){ await envoyerChoix() }
   for(let i=0;i<R.agendas.length;i++){ const g=R.agendas[i]; if(g && g.url) await envoyerAgendaGarde(i) }
   majEtats(); dessinerAgendas();
 }
 const VALIDER = {
-  stib: async ()=>{
-    const cle=$('tramCle').value.trim(); if(!cle){ $('tramCle').focus(); return }
-    R.attente.stib=cle; $('tramCle').value=''; sauverLocal();
-    $('envoi').textContent = await envoyerSecret('stib') ? 'Clé STIB envoyée à la montre' : 'Clé STIB gardée, envoyée à la prochaine connexion';
-    majEtats();
-  },
   ville: ()=>{ R.ville=$('ville').value.trim()||'Bruxelles'; sauver('Ville '+R.ville, 'wifi'); majEtats() },
 };
 document.addEventListener('click', e=>{ const b=e.target.closest('[data-valider]'); if(b && VALIDER[b.dataset.valider]) VALIDER[b.dataset.valider]() });
@@ -259,7 +248,7 @@ function dessinerReseaux(){
   const choix=[[-1,'Auto'], ...R.reseaux.map((r,i)=>[i,r&&!r.retirer?r.nom:null]).filter(x=>x[1])];
   if(!choix.some(c=>c[0]===R.wifiChoix)) R.wifiChoix=-1;
   $('choixReseau').innerHTML = choix.map(([n,nom])=>`<button data-w-choix="${n}" aria-pressed="${n===R.wifiChoix}">${echap(nom)}</button>`).join('');
-  etat('choixEtat', R.wifiChoixAttente ? 'Choix gardé ici, envoyé à la prochaine connexion' : R.wifiChoix<0 ? 'Le premier réseau de la liste à portée. Change quand tu veux, ici ou sur la montre (Réglages › Réseau Wi-Fi)' : 'Seulement ce réseau, jusqu’à ce que tu remettes Auto', !R.wifiChoixAttente);
+  etat('choixEtat', R.wifiChoixAttente ? 'Choix gardé ici, envoyé à la prochaine connexion' : R.wifiChoix<0 ? 'Dernier réseau connu, puis les autres réseaux disponibles.' : 'Seulement ce réseau, jusqu’à ce que tu remettes Auto', !R.wifiChoixAttente);
 }
 async function envoyerReseau(i){   // envoie ce qui attend pour l’emplacement i ; true si parti
   const r=R.reseaux[i]; if(!r || (r.mdp==null && !r.retirer) || L.mode!=='ble') return false;
@@ -300,39 +289,6 @@ $('choixReseau').addEventListener('click', async e=>{
 });
 dessinerReseaux();
 
-// arrêts de tram : jusqu’à NB_TRAMS, gardés ici et renvoyés à chaque connexion
-const NB_TRAMS = 4;
-function dessinerArrets(){
-  $('arrets').innerHTML = R.trams.length ? R.trams.map((t,i)=>`<div class="ligne arret"><div class="champs">
-    <span class="num">${i+1}</span>
-    <input class="champ" data-t="${i}" data-k="arret" aria-label="Arrêt ${i+1}" placeholder="Arrêt, ex. Flagey" value="${echap(t.arret)}" style="width:170px">
-    <input class="champ" data-t="${i}" data-k="ligne" aria-label="Ligne de l’arrêt ${i+1}" placeholder="Ligne" inputmode="numeric" value="${echap(t.ligne)}" style="width:70px">
-    <input class="champ" data-t="${i}" data-k="sens" aria-label="Sens de l’arrêt ${i+1}" placeholder="Vers, ex. Montgomery" value="${echap(t.sens)}" style="width:170px">
-    <input class="champ m" type="number" min="0" max="30" data-t="${i}" data-k="marche" aria-label="Minutes de marche jusqu’à l’arrêt ${i+1}" value="${t.marche}" style="width:64px"><span class="m" style="color:var(--mute)">min à pied</span>
-  </div><div class="saisie"><button class="btn" data-t-valider="${i}">Valider</button><button class="btn" data-retirer="${i}">Retirer</button></div></div>`).join('')
-  : '<div class="ligne"><div class="lib"><span style="color:var(--mute)">Aucun arrêt</span></div></div>';
-  $('ajoutArret').disabled = R.trams.length >= NB_TRAMS;
-  $('nbArrets').textContent = R.trams.length+' / '+NB_TRAMS;
-}
-$('arrets').addEventListener('click', e=>{
-  const v=e.target.closest('[data-t-valider]'); if(!v) return;
-  const i=+v.dataset.tValider, t=R.trams[i], champ=k=>document.querySelector(`[data-t="${i}"][data-k="${k}"]`).value;
-  t.arret=champ('arret').trim().slice(0,38); t.ligne=champ('ligne').trim().slice(0,6); t.sens=champ('sens').trim().slice(0,38);
-  t.marche=Math.max(0, Math.min(30, +champ('marche')||0));
-  if(!t.arret || !t.ligne){ montrer('Il faut au moins le nom de l’arrêt et la ligne.'); return }
-  cacher(); sauver(`Arrêt ${t.arret} (${t.ligne})`, 'trams');
-  v.textContent='Validé'; setTimeout(()=>{ v.textContent='Valider' }, 1500);
-});
-$('arrets').addEventListener('click', e=>{
-  const b=e.target.closest('[data-retirer]'); if(!b) return;
-  const [t]=R.trams.splice(+b.dataset.retirer,1); dessinerArrets(); sauver(`Arrêt ${t.arret||''} retiré`.replace('  ',' '), 'trams');
-});
-$('ajoutArret').addEventListener('click', ()=>{
-  if(R.trams.length>=NB_TRAMS) return;
-  R.trams.push({arret:'', ligne:'', sens:'', marche:5}); sauverLocal(); dessinerArrets(); majTout();
-  document.querySelector(`[data-t="${R.trams.length-1}"][data-k="arret"]`).focus();
-});
-dessinerArrets();
 
 // agendas (liens iCal) : le lien part une fois vers la montre, seul le nom est gardé ici
 const NB_AGENDAS = 8;
@@ -377,14 +333,38 @@ $('agendas').addEventListener('click', async e=>{
 dessinerAgendas();
 
 // navigation, avec ancre (#reglages, #reveil…)
-function ouvrir(nom){
-  const b=document.querySelector(`#nav button[data-s="${nom}"]`); if(!b) return;
-  document.querySelectorAll('#nav button').forEach(x=>x.setAttribute('aria-current', x===b));
-  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on', s.id==='s-'+nom));
+const groupes={cadran:['cadran'],ecrans:['ecrans','meteo','agenda'],reveil:['reveil','minuteur'],notifs:['notifs'],reglages:['reglages'],batterie:['batterie'],wifi:['wifi','firmware']};
+let vue='cadran';
+function apercuVue(nom){
+  vue=nom;
+  const image=$('exemple'), cv=$('apercu');
+  const correspondance={notifs:'notifications',batterie:'toujours-allume',wifi:'reglages',firmware:'reglages',ecrans:'minuteur'};
+  const f=correspondance[nom]||nom;
+  const dynamique=['cadran','reveil','minuteur'].includes(f);
+  image.hidden=dynamique; cv.hidden=!dynamique;
+  if(!dynamique) image.src='/apercus/'+f+'.png';
+  dessinerTout();
 }
-$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-s]'); if(!b) return; history.replaceState(null,'','#'+b.dataset.s); ouvrir(b.dataset.s)});
+function ouvrir(nom){
+  const groupe=Object.keys(groupes).find(g=>groupes[g].includes(nom))||'cadran';
+  document.querySelectorAll('#nav button').forEach(x=>x.setAttribute('aria-current',x.dataset.s===groupe));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',groupes[groupe].includes(s.id.slice(2))));
+  apercuVue(groupes[groupe].includes(nom)?nom:groupe);
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-s]'); if(!b)return;history.replaceState(null,'','#'+b.dataset.s);ouvrir(b.dataset.s)});
 addEventListener('hashchange',()=>ouvrir(location.hash.slice(1)));
-
+document.querySelector('.contenu').addEventListener('click',e=>{
+  const section=e.target.closest('section');if(!section)return;
+  const ligne=e.target.closest('#ordre .ligne');
+  const nom=ligne?({2:'meteo',4:'agenda',5:'minuteur',7:'chrono',8:'reveil'})[ligne.querySelector('.inter').dataset.ecran]:section.id.slice(2);
+  if(nom!==vue)apercuVue(nom);
+});
+$('presets').innerHTML=DEFAUT.min.map((_,i)=>`<label>Durée ${i+1}<input class="champ" type="number" min="1" max="99" step="1" inputmode="numeric" data-min="${i}"></label>`).join('');
+$('presets').addEventListener('change',e=>{
+  const i=+e.target.dataset.min, v=e.target.valueAsNumber;
+  if(!Number.isInteger(v)||v<1||v>99){e.target.value=R.min[i];montrer('Choisis une durée de 1 à 99 minutes.');return}
+  R.min[i]=v;sauver('Minuteur');
+});
 // ---------- connexion ----------
 $('connecter').addEventListener('click',async ()=>{
   if(L.mode==='ble'){ L.device?.gatt.disconnect(); return }
@@ -429,12 +409,44 @@ function autonomie(){
 function dureeTxt(h){ const j=Math.floor(h/24), r=Math.round(h-j*24); return j ? `${j}${NB}j ${r}${NB}h` : `${Math.round(h)}${NB}h` }
 
 // ---------- affichage ----------
+const lignesOrdre=new Map();
+for(const ligne of $('ordre').children){
+  const inter=ligne.querySelector('.inter'), id=inter.dataset.ecran;
+  lignesOrdre.set(id,ligne);
+  for(const sens of [-1,1]){
+    const b=document.createElement('button');
+    b.className='deplacer'; b.textContent=sens<0?'↑':'↓';
+    b.setAttribute('aria-label',(sens<0?'Monter ':'Descendre ')+ligne.querySelector('.lib').textContent);
+    b.onclick=()=>{
+      const ordre=[...R.o], i=ordre.indexOf(id), j=i+sens;
+      if(j<0||j>=ordre.length)return;
+      [ordre[i],ordre[j]]=[ordre[j],ordre[i]];
+      R.o=ordre.join(''); sauver('Ordre'); if(!b.disabled)b.focus();
+    };
+    ligne.insertBefore(b,inter);
+  }
+}
+$('sobre').onclick=()=>{ R.aod=false; R.veille='5'; sauver('Veille courte') };
 function majTout(){
+  document.querySelectorAll('[data-min]').forEach(x=>{if(x!==document.activeElement)x.value=R.min[+x.dataset.min]});
+  if(typeof R.o==='string')R.o=R.o.replace(/[36]/g,'');
+  if(typeof R.o!=='string'||[...R.o].sort().join('')!=='24578')R.o='24578';
+  if($('ordre').dataset.ordre!==R.o){
+    $('ordre').dataset.ordre=R.o;
+    [...R.o].forEach((id,i)=>{
+      const ligne=lignesOrdre.get(id), boutons=ligne.querySelectorAll('.deplacer');
+      boutons[0].disabled=i===0; boutons[1].disabled=i===4;
+      $('ordre').append(ligne);
+    });
+  }
+  $('conso').textContent=R.casio?'Mode Casio actif · réveil par bouton':(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo à 7 h, 12 h et 17 h';
+
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));
   document.querySelectorAll('#accents button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.accent));
   $('pastillePerso').style.background=R.accentPerso; $('accentV').textContent=R.accentPerso.toUpperCase();
   if(document.activeElement!==$('accentPerso')) $('accentPerso').value=R.accentPerso;
+  document.querySelectorAll('.inter[data-ecran]').forEach(s=>s.setAttribute('aria-checked', !(R.m & (1 << Number(s.dataset.ecran)))));
   document.querySelectorAll('.inter[data-r]').forEach(s=>s.setAttribute('aria-checked', !!R[s.dataset.r]));
   document.querySelectorAll('.inter[data-app]').forEach(s=>s.setAttribute('aria-checked', !!R.applis[s.dataset.app][s.dataset.k]));
   document.querySelectorAll('.seg[data-seg]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===String(R[g.dataset.seg]))));
@@ -446,7 +458,7 @@ function majTout(){
     $('autoDetail').textContent = a && a.reste ? `Encore, au rythme mesuré : −${a.baisse}${NB}% en ${dureeTxt(a.h)} depuis la dernière charge`
       : a ? `Mesure en cours : ${dureeTxt(a.h)}, −${a.baisse}${NB}% (il faut au moins 1${NB}h et 3${NB}%)` : 'Mesurée quand la montre est connectée, à partir de la dernière charge'; }
   $('lumVal').textContent=R.lum+NB+'%';
-  $('navTram').textContent = R.tramActif && R.trams.length ? R.trams.map(t=>t.ligne).filter(Boolean).join(' · ')||'—' : '—'; $('seuilVal').textContent=R.seuil+NB+'%';
+  $('seuilVal').textContent=R.seuil+NB+'%';
   $('navCad').textContent=CADRANS.find(c=>c.id===R.cadran).nom.toUpperCase();
   $('navRev').textContent=R.reveilActif?R.revH:'NON';
   $('etat').classList.toggle('co',co);
@@ -464,7 +476,18 @@ function majTout(){
 function dessinerTout(){
   const d=new Date(), batt = typeof L.etat?.batt==='number' ? L.etat.batt : 78;
   document.querySelectorAll('.cad').forEach(b=>dessiner(b.querySelector('canvas'), b.dataset.id, d, batt));
-  dessiner($('apercu'), R.cadran, d, batt);
+  const cv=$('apercu');
+  if(vue==='minuteur'||vue==='ecrans'||vue==='reveil'){
+    const c=cv.getContext('2d'), reveil=vue==='reveil';
+    const mot=(t,x,y,size,gris=false)=>{c.fillStyle=gris?'#bbb':'#fff';c.font=`600 ${size}px Satoshi,sans-serif`;c.textAlign='center';c.fillText(t,x,y)};
+    c.fillStyle='#000';c.fillRect(0,0,410,502);
+    mot(reveil?'RÉVEIL':'MINUTEUR',99,47,23);mot(batt+'%',343,47,23);
+    mot(reveil?R.revH:String(R.min[0]).padStart(2,'0')+':00',205,181,98);
+    if(reveil)JOURS.forEach((v,i)=>mot(v,55+i*50,275,26,!R.jours[i]));
+    else R.min.forEach((m,i)=>mot(m+'’',75+i%4*86,246+70*Math.floor(i/4),24));
+    c.strokeStyle='#eee';c.strokeRect(36,366,338,84);
+    mot(reveil?(R.reveilActif?'ACTIVÉ':'DÉSACTIVÉ'):'DÉMARRER',205,416,24);
+  }else if(!cv.hidden)dessiner(cv,R.cadran,d,batt);
   $('synchro').textContent = L.mode!=='aucun' ? d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'})+' · synchronisée' : '—';
 }
 if(location.hash) ouvrir(location.hash.slice(1));

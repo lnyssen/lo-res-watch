@@ -31,11 +31,12 @@ int largeur(const Police &p, const char *s);
 int couper(const Police &p, const char *s, int largeurMax, char lignes[][96], int maxLignes);
 
 // Raccourcis pour les deux familles de la maquette
-const Police &mono(int taille);    // IBM Plex Mono
-const Police &inter(int taille);   // Inter Tight
+const Police &mono(int taille);    // Satoshi, chiffres tabulaires
+const Police &inter(int taille);   // Satoshi
 int monoTxt(const char *s, int x, int y, int taille, uint16_t c, Alignement a = GAUCHE);
 int interTxt(const char *s, int x, int y, int taille, uint16_t c, Alignement a = GAUCHE);
 
 // Gros chiffres pleins : s = échelle de la maquette (taille de police = 5,4 × s), y = haut du bloc.
 void chiffres(const char *s, int x, int y, int echelle, uint16_t c);
 int largeurChiffres(const char *s, int echelle);
+void ecranRepos(bool oui);   // toujours allumé : mode 8 couleurs économe de la dalle

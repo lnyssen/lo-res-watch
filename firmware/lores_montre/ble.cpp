@@ -20,19 +20,16 @@ static const NimBLEUUID ANCS("7905F431-B5CE-4E99-A40F-4B1E122D00D0");
 static const NimBLEUUID ANCS_SOURCE("9FBF120D-6301-42D9-8C58-25E699A21DBD");
 static const NimBLEUUID ANCS_CONTROLE("69D1D8F3-45E1-49A8-9821-9BBDFDAAD9D9");
 static const NimBLEUUID ANCS_DONNEES("22EAC6E9-24D6-4BB5-BE44-B36ACE7C7BFB");
-static const NimBLEUUID AMS("89D3502B-0F36-433A-8EF4-C502AD55F8DC");
-static const NimBLEUUID AMS_COMMANDE("9B3C81D8-57B1-4A8A-B8DF-0E56F7CA51C2");
-static const NimBLEUUID AMS_MAJ("2F7CABCE-808D-411F-9A0C-BB92BA96C102");
 static const NimBLEUUID CTS((uint16_t)0x1805), CTS_HEURE((uint16_t)0x2A2B);
 
 static NimBLEServer *serveur;
 static NimBLECharacteristic *cReglages, *cEtat, *cApplis;
 static NimBLEClient *iphone = nullptr;
 static uint16_t iphoneHandle = BLE_HS_CONN_HANDLE_NONE;
-static NimBLERemoteCharacteristic *ancsControle = nullptr, *amsCommandeCar = nullptr;
+static NimBLERemoteCharacteristic *ancsControle = nullptr;
 
 // ---------- file d’attente : tout ce qui arrive est traité dans loop() ----------
-enum TypeMsg : uint8_t { M_CONNEXION, M_AUTH, M_DECONNEXION, M_REGLAGES, M_COMMANDE, M_APPLIS, M_ANCS_SOURCE, M_ANCS_DONNEES, M_AMS };
+enum TypeMsg : uint8_t { M_CONNEXION, M_AUTH, M_DECONNEXION, M_REGLAGES, M_COMMANDE, M_APPLIS, M_ANCS_SOURCE, M_ANCS_DONNEES };
 struct Msg { TypeMsg type; uint16_t handle; uint16_t n; uint8_t data[512]; };
 static QueueHandle_t file;
 static void poster(TypeMsg t, uint16_t h, const uint8_t *d = nullptr, size_t n = 0) {
@@ -58,8 +55,11 @@ static void majEtat(bool notifier) {
   char b[96]; snprintf(b, sizeof b, "{\"batt\":%d,\"charge\":%s,\"iphone\":%s,\"version\":\"%s\"}", S.batt, S.charge ? "true" : "false", S.iphoneRelie ? "true" : "false", LORES_VERSION);
   cEtat->setValue((uint8_t *)b, strlen(b)); if (notifier) cEtat->notify();
 }
-void bleEtatChange() { if (cEtat) majEtat(true); }
+static bool coupe = false;   // banc d’essai : Bluetooth arrêté jusqu’au redémarrage
+void bleCouper() { if (coupe) return; coupe = true; cEtat = nullptr; cReglages = nullptr; NimBLEDevice::deinit(true); Serial.println("Bluetooth coupé (banc d’essai)"); }
+void bleEtatChange() { if (cEtat && !coupe) majEtat(true); }
 void bleReglagesChanges() {
+  if (coupe || !cReglages) return;
   static char b[700]; size_t n = reglagesVersJson(b, sizeof b);
   cReglages->setValue((uint8_t *)b, n); cReglages->notify();
 }
@@ -128,19 +128,6 @@ static void ancsSource(const uint8_t *d, size_t n) {
   }
 }
 
-// ---------- AMS ----------
-static void amsMaj(const uint8_t *d, size_t n) {
-  if (n < 3) return;
-  uint8_t ent = d[0], attr = d[1]; char v[64]; size_t k = n - 3 < 63 ? n - 3 : 63; memcpy(v, d + 3, k); v[k] = 0;
-  Musique &M = S.musique; M.connue = true;
-  if (ent == 0 && attr == 1) {        // PlaybackInfo : « état,vitesse,écoulé »
-    int etat = 0; float vit = 0, ec = 0; sscanf(v, "%d,%f,%f", &etat, &vit, &ec);
-    M.joue = etat == 1; M.ecoule = ec; M.recuA = millis();
-  } else if (ent == 2 && attr == 0) strncpy(M.artiste, v, sizeof M.artiste - 1);
-  else if (ent == 2 && attr == 2) strncpy(M.titre, v, sizeof M.titre - 1);
-  else if (ent == 2 && attr == 3) M.duree = atof(v);
-}
-void amsCommande(uint8_t c) { if (amsCommandeCar) amsCommandeCar->writeValue(&c, 1, true); }
 
 // ---------- liaison avec l’iPhone ----------
 static void iphoneAbonner() {
@@ -150,15 +137,6 @@ static void iphoneAbonner() {
     NimBLERemoteCharacteristic *src = s->getCharacteristic(ANCS_SOURCE), *don = s->getCharacteristic(ANCS_DONNEES);
     if (don) don->subscribe(true, [](NimBLERemoteCharacteristic *, uint8_t *d, size_t n, bool) { poster(M_ANCS_DONNEES, 0, d, n); });
     if (src) src->subscribe(true, [](NimBLERemoteCharacteristic *, uint8_t *d, size_t n, bool) { poster(M_ANCS_SOURCE, 0, d, n); });
-  }
-  NimBLERemoteService *a = iphone->getService(AMS);
-  if (a) {
-    amsCommandeCar = a->getCharacteristic(AMS_COMMANDE);
-    NimBLERemoteCharacteristic *maj = a->getCharacteristic(AMS_MAJ);
-    if (maj && maj->subscribe(true, [](NimBLERemoteCharacteristic *, uint8_t *d, size_t n, bool) { poster(M_AMS, 0, d, n); })) {
-      uint8_t joueur[] = {0, 1}, morceau[] = {2, 0, 2, 3};
-      maj->writeValue(joueur, sizeof joueur, true); maj->writeValue(morceau, sizeof morceau, true);
-    }
   }
   // heure de l’iPhone (Current Time Service) : année, mois, jour, h, min, s en heure locale
   NimBLERemoteService *c = iphone->getService(CTS);
@@ -187,13 +165,11 @@ static void traiterCommande(const uint8_t *d, size_t n) {
     int n = doc["n"] | 0;
     if (n >= 0 && n < NB_WIFI) { if (!(doc["ssid"] | "")[0] && reseauChoix() == n) secretEcrire("wifich", "-1"); char k[8]; snprintf(k, sizeof k, "wifi%d", n); secretEcrire(k, doc["ssid"] | ""); snprintf(k, sizeof k, "wifim%d", n); secretEcrire(k, doc["mdp"] | ""); reseauRelancer(); }
   }
-  else if (!strcmp(c, "trams")) tramsDepuisJson(doc["l"]);
-  else if (!strcmp(c, "stib-cle")) { secretEcrire("stib", doc["cle"] | ""); reseauTramOublier(); }
   else if (!strcmp(c, "agenda")) {
     int n = doc["n"] | -1;
     if (n >= 0 && n < 8) { char k[8]; snprintf(k, sizeof k, "ical%d", n); secretEcrire(k, doc["url"] | ""); snprintf(k, sizeof k, "icaln%d", n); secretEcrire(k, doc["nom"] | ""); reseauAgendaRelire(); }
   }
-  else if (!strcmp(c, "meteo")) { secretEcrire("ville", doc["ville"] | ""); secretEcrire("freq", String((int)(doc["freq"] | 30))); reseauMeteoOublierVille(); }
+  else if (!strcmp(c, "meteo")) { secretEcrire("ville", doc["ville"] | ""); reseauMeteoOublierVille(); }
   contact();
 }
 
@@ -201,9 +177,9 @@ static void traiterCommande(const uint8_t *d, size_t n) {
 // Valeurs prises dans les règles d’Apple pour les accessoires (QA1931) :
 // intervalle min ≥ 15 ms, max × (latence + 1) ≤ 2 s, délai de supervision entre 2 et 6 s,
 // intervalles d’annonce dans la liste d’Apple (211,25 ms le jour, 1 285 ms la nuit).
-static void bleRythme(bool nuit) {
+static void bleRythme(bool nuit, bool annonceLente) {
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
-  uint16_t ia = nuit ? 2056 : 338;                     // unités de 0,625 ms
+  uint16_t ia = nuit || annonceLente ? 2056 : 338;                     // unités de 0,625 ms
   adv->setMinInterval(ia); adv->setMaxInterval(ia);
   if (adv->isAdvertising()) { adv->stop(); adv->start(); }
   for (uint16_t h : serveur->getPeerDevices()) {
@@ -211,18 +187,28 @@ static void bleRythme(bool nuit) {
     else serveur->updateConnParams(h, 72, 144, 1, 400);         // 90 à 180 ms, 1 événement sautable (4 avant : jusqu’à ~0,9 s de retard), 4 s
   }
 }
+static bool ecranAllume = true;
+// Écran éteint : connexion et annonces au rythme lent (comme la nuit). Une notification peut arriver
+// jusqu’à ~1,2 s plus tard, mais le Bluetooth se réveille 8 fois moins souvent (diagnostic du 22/12).
+void bleEcran(bool allume) { ecranAllume = allume; }
 static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après une nouvelle connexion
 void bleTick() {
+  if (coupe) return;
   static uint32_t verif = 0;
   if (millis() - verif > 10000 || nuitAvant < 0) {
-    verif = millis(); int n = nuitActive();
-    if (n != nuitAvant) { nuitAvant = n; bleRythme(n); }
+    // iPhone relié : on continue d’annoncer pour que l’appli du Mac puisse se connecter, mais au rythme lent
+    // (une annonce toutes les 1,3 s au lieu de 0,2 s : diagnostic du 22/12)
+    verif = millis(); int n = nuitActive() || (economie() && !S.macRelie) || (!ecranAllume && !S.macRelie);
+    int code = n * 2 + (S.iphoneRelie && !S.macRelie);
+    if (code != nuitAvant) { nuitAvant = code; bleRythme(n, code & 1); }
   }
   static Msg m;
   while (xQueueReceive(file, &m, 0) == pdTRUE) {
     switch (m.type) {
       case M_CONNEXION: {
         // l’iPhone se reconnaît à son service ANCS ; le Mac (appli web) n’en a pas
+        // NimBLEServer réutilise un seul client et efface ses services à chaque getClient.
+        if (iphone && m.handle != iphoneHandle) { S.macRelie = true; nuitAvant = -1; break; }
         NimBLEConnInfo info = serveur->getPeerInfoByHandle(m.handle);
         NimBLEClient *cl = serveur->getClient(info);
         if (cl && cl->getService(ANCS)) {
@@ -234,7 +220,7 @@ void bleTick() {
       }
       case M_AUTH: if (m.handle == iphoneHandle && iphone) iphoneAbonner(); break;
       case M_DECONNEXION:
-        if (m.handle == iphoneHandle) { iphone = nullptr; iphoneHandle = BLE_HS_CONN_HANDLE_NONE; ancsControle = amsCommandeCar = nullptr; S.iphoneRelie = false; S.musique.connue = false; bleEtatChange(); }
+        if (m.handle == iphoneHandle) { iphone = nullptr; iphoneHandle = BLE_HS_CONN_HANDLE_NONE; ancsControle = nullptr; S.iphoneRelie = false; bleEtatChange(); }
         else S.macRelie = false;
         break;
       case M_REGLAGES:
@@ -244,7 +230,6 @@ void bleTick() {
       case M_APPLIS: { String j((const char *)m.data, m.n); if (!deserializeJson(applis, j)) { secretEcrire("applis", j); cApplis->setValue(m.data, m.n); } break; }
       case M_ANCS_SOURCE: Serial.printf("ancs source %lu ms : ", (unsigned long)millis()); ancsSource(m.data, m.n); break;
       case M_ANCS_DONNEES: ancsDonnees(m.data, m.n); break;
-      case M_AMS: amsMaj(m.data, m.n); break;
     }
   }
 }

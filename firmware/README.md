@@ -1,4 +1,4 @@
-# Firmware de la montre Lo-Res (version 0.1, pas encore essayé sur la montre)
+# Firmware de la montre Lo-Res 1.4
 
 Montre : **Waveshare ESP32-S3-Touch-AMOLED-2.06**. Maquette de référence : `montre/picot-montre-glitch.html` (dossier du projet). Contrat Bluetooth avec l’appli : [`compagnon/PROTOCOLE.md`](../compagnon/PROTOCOLE.md).
 
@@ -14,11 +14,9 @@ L’image ci-dessus est dessinée **par le code du firmware lui-même**, compil�
 | Notifications, bannière, bip | iPhone en Bluetooth (ANCS), filtres de l’appli |
 | Wi-Fi | jusqu’à 5 réseaux (maison, boulot, partage de connexion de l’iPhone en dernier), 2,4 GHz seulement ; en auto le premier de la liste à portée, ou un réseau imposé (appli ou Réglages › Réseau Wi-Fi) ; hors de portée, nouvel essai à 1, 2, 5, 10 puis 30 min |
 | Météo | Wi-Fi, Open-Meteo (sans clé), ville réglée dans l’appli |
-| Tram | Wi-Fi, API STIB (clé Belgian Mobility envoyée par l’appli), jusqu’à 4 arrêts : un appel par arrêt à l’ouverture de l’écran Tram puis par minute, seulement aux heures choisies |
 | Agenda | Wi-Fi, liens privés iCal (Google, Outlook), jusqu’à 8 agendas ; sinon alertes du Calendrier de l’iPhone (ANCS) |
 | Minuteur, Chrono, Réveil | sur la montre ; réveil réglable aussi depuis l’appli |
-| Musique | iPhone en Bluetooth (AMS) : titre, artiste, lecture, pause, suivant |
-| Réglages | 12 réglages, gardés en flash et renvoyés à l’appli |
+| Réglages | Depuis le cadran, glisser vers le haut pour les cinq réglages rapides et vers le bas pour les notifications |
 
 Aussi : poignet levé (accéléromètre QMI8658), montre retournée = silence, mode économie (auto sous 20 %), rappel de recharge, batterie visible partout et rouge sous 20 %, accent couleur réglable. Aucune lueur, aucun dégradé, aucune bande glitch, pas de voix.
 
@@ -35,14 +33,12 @@ Tout vient du [wiki Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-
 - boutons : BOOT = GPIO0 (bas = appuyé), PWR lu sur GPIO10 (haut = appuyé), 6 s sur PWR = arrêt ;
 - 8 Mo de PSRAM, 32 Mo de flash.
 
-Pour ANCS et AMS, les identifiants viennent des spécifications Apple, recoupés avec la bibliothèque [Bumble de Google](https://github.com/google/bumble) (`bumble/gatt.py`, `profiles/ancs.py`, `profiles/ams.py`).
 
 ## À vérifier sur la vraie montre
 
-1. Quel bouton est en haut : pour l’instant PWR = écran suivant, BOOT = retour au cadran.
+1. Bouton du haut (BOOT) = écran suivant. Bouton du bas (PWR) = retour au cadran ou report de l’alarme de 9 minutes.
 2. Le sens de l’accéléromètre (constante `IMU_SIGNE_Z` dans `materiel.cpp`) pour le poignet levé et la montre retournée.
 3. L’association avec l’iPhone : la montre devrait apparaître dans **Réglages > Bluetooth** de l’iPhone.
-4. L’API STIB : l’adresse vient d’une intégration Home Assistant ([danito/hacs-stib-mivb](https://github.com/danito/hacs-stib-mivb)), pas de la documentation officielle. À confirmer avec ta clé.
 5. La lecture des agendas : répétitions DAILY, WEEKLY, MONTHLY, YEARLY, exceptions et rendez-vous déplacés sont gérés ; une heure avec un autre fuseau que Bruxelles est lue comme heure de Bruxelles.
 6. La consommation réelle (autonomie) et le volume des bips.
 
@@ -74,19 +70,19 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=32M,PSRA
 | `principal.cpp` | `setup()` et `loop()` : allumage, veille, rythme d’affichage |
 | `ecrans.cpp` | tous les écrans et les gestes, portés de la maquette (compile aussi sur ordinateur) |
 | `dessin.cpp` | image en PSRAM, rectangles, texte lissé, gros chiffres |
-| `polices.h` | polices générées par `outils/polices.py` (IBM Plex Mono, Inter Tight, licence OFL) |
+| `polices.h` | polices générées par `outils/polices.py` (Satoshi Variable dans ~/Library/Fonts, graisse 600 pour les grands chiffres) |
 | `materiel.cpp` | tactile, boutons, batterie, accéléromètre, RTC, bips |
-| `ble.cpp` | service Lo-Res, ANCS, AMS, heure de l’iPhone |
-| `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, STIB, agendas iCal |
+| `ble.cpp` | service Lo-Res, ANCS, heure de l’iPhone |
+| `reseau.cpp` | Wi-Fi, NTP, Open-Meteo, agendas iCal |
 | `ical.cpp` | lecture des agendas iCal ligne par ligne, rendez-vous du jour (compile aussi sur ordinateur) |
 | `reglages.cpp` | JSON des réglages, sauvegarde en flash |
 | `es8311.*` | pilote du codec audio (Espressif, Apache 2.0, copié de l’exemple Waveshare 08_ES8311) |
 
 ## Économie de batterie
 
-- Heures de nuit (23 h – 7 h par défaut) : écran 5 s et 20 % au plus, pas de poignet levé ni de toujours allumé, notifications listées en silence, Wi-Fi coupé, Bluetooth au ralenti (annonce toutes les 1 285 ms, connexion à 900–1 200 ms). Le réveil sonne.
-- Le jour, connexion Bluetooth à 90–180 ms avec 4 événements sautables. Valeurs choisies dans les règles d’Apple pour les accessoires ([QA1931](https://developer.apple.com/library/archive/qa/qa1931/_index.html)) ; l’iPhone peut les refuser, à vérifier sur la montre.
-- Tram à la demande, notifications qui n’allument pas l’écran (réglable par appli), luminosité auto selon le soleil (pas de capteur de lumière sur la carte : absent de la fiche Waveshare).
+- Heures de nuit (23 h – 7 h par défaut) : Wi-Fi coupé, écran atténué. Le tactile reste actif. Le cadran permanent et le lever du poignet sont suspendus pendant ces heures.
+- Le jour, connexion Bluetooth à 90–180 ms avec 1 événement sautable. Valeurs choisies dans les règles d’Apple pour les accessoires ([QA1931](https://developer.apple.com/library/archive/qa/qa1931/_index.html)) ; l’iPhone peut les refuser, à vérifier sur la montre.
+- Le Wi-Fi est coupé après huit secondes sans tâche réseau. Les agendas et la météo se synchronisent au démarrage puis chaque heure hors mode nuit, heure de Bruxelles. Un toucher ou un changement de ville permet une actualisation supplémentaire. Les prévisions et les rendez-vous du jour sont conservés dans la mémoire flash de la montre.
 - Autonomie : estimée dans l’appli à partir des relevés de batterie réels, après au moins 1 h et 3 % de baisse.
 
 ## À faire
