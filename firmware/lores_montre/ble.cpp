@@ -55,8 +55,8 @@ static void majEtat(bool notifier) {
   char b[96]; snprintf(b, sizeof b, "{\"batt\":%d,\"charge\":%s,\"iphone\":%s,\"version\":\"%s\"}", S.batt, S.charge ? "true" : "false", S.iphoneRelie ? "true" : "false", LORES_VERSION);
   cEtat->setValue((uint8_t *)b, strlen(b)); if (notifier) cEtat->notify();
 }
-static bool coupe = false;   // banc d’essai : Bluetooth arrêté jusqu’au redémarrage
-void bleCouper() { if (coupe) return; coupe = true; cEtat = nullptr; cReglages = nullptr; NimBLEDevice::deinit(true); Serial.println("Bluetooth coupé (banc d’essai)"); }
+static bool coupe = false, lance = false;   // lance : bleDemarrer() appelé (en sommeil permanent, seulement après l’appui long)   // banc d’essai : Bluetooth arrêté jusqu’au redémarrage
+void bleCouper() { if (coupe || !lance) return; coupe = true; cEtat = nullptr; cReglages = nullptr; NimBLEDevice::deinit(true); Serial.println("Bluetooth coupé (banc d’essai)"); }
 void bleEtatChange() { if (cEtat && !coupe) majEtat(true); }
 void bleReglagesChanges() {
   if (coupe || !cReglages) return;
@@ -193,7 +193,7 @@ static bool ecranAllume = true;
 void bleEcran(bool allume) { ecranAllume = allume; }
 static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après une nouvelle connexion
 void bleTick() {
-  if (coupe) return;
+  if (coupe || !lance) return;   // 1.9 : sans ce garde-fou, la montre redémarrait en boucle (serveur Bluetooth absent)
   static uint32_t verif = 0;
   if (millis() - verif > 10000 || nuitAvant < 0) {
     // iPhone relié : on continue d’annoncer pour que l’appli du Mac puisse se connecter, mais au rythme lent
@@ -235,6 +235,7 @@ void bleTick() {
 }
 
 void bleDemarrer() {
+  if (lance) return; lance = true;
   file = xQueueCreate(8, sizeof(Msg));
   applisCharger();
   NimBLEDevice::init("Lo-Res");
