@@ -107,7 +107,16 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   Serial.printf("J %lu %d %d %d %d %d %d %d %d %d\n", (unsigned long)l.minute, l.mv, l.pct, l.jauge, l.ecranS, l.wifiS, l.allumages, l.phase, l.iphone, l.cable);
 }
 
-void reglagesChanges() { reglagesSauver(); bleReglagesChanges(); }
+// Mode Casio : les radios ne démarrent pas. Bouton du haut maintenu 2 s = Bluetooth ouvert 3 min pour l’appli.
+static bool radiosLancees = false, casioAuDemarrage = false; static uint32_t appliJusqua = 0;
+void appuiLongHaut() {
+  if (!S.r.casio) return;
+  if (!radiosLancees) { bleDemarrer(); radiosLancees = true; }
+  appliJusqua = millis() + 180000; contact();
+  S.message = "APPLI 3 MIN"; S.messageT = millisMontre();
+}
+// quitter le mode Casio (sur la montre ou depuis l’appli) : on redémarre pour rallumer le Bluetooth et le Wi-Fi
+void reglagesChanges() { reglagesSauver(); bleReglagesChanges(); if (casioAuDemarrage && !S.r.casio) redemarrerMontre(); }
 
 static void appliquerLuminosite() {
   uint8_t l = S.r.lum;
@@ -135,7 +144,8 @@ void setup() {
     attachInterrupt(BOUTON_PWR, entreeActive, CHANGE);
 #endif
   }
-  if (!S.r.casio) { bleDemarrer(); reseauDemarrer(); }
+  casioAuDemarrage = S.r.casio;
+  if (!S.r.casio) { bleDemarrer(); reseauDemarrer(); radiosLancees = true; }
   else { Serial.printf("mode Casio (réveil %d)\n", (int)esp_sleep_get_wakeup_cause()); casioNoter((uint8_t)esp_sleep_get_wakeup_cause()); }
   contact();
 }
@@ -154,7 +164,7 @@ void loop() {
   if (phase == 4) { S.r.aod = false; bleCouper(); }
   bool veille = enVeille(t);
   if (S.r.casio && veille && !S.charge && banc < 1 && !S.reveil.sonne && !S.reveil.repousseJusqua &&
-      !S.minuteur.marche && !S.chrono.marche) {
+      !S.minuteur.marche && !S.chrono.marche && (int32_t)(millis() - appliJusqua) >= 0) {
     casioNoter(99);   // 99 = endormissement
     ecranAllumer(false); materielSommeilProfond(secondesAvantReveil());
   }

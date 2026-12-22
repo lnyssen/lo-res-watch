@@ -117,16 +117,17 @@ static void tactileTick() {
 
 // ---------- boutons ----------
 static void boutonsTick() {
-  static bool pwrAvant = false, bootAvant = false; static uint32_t pwrDepuis = 0;
+  static bool pwrAvant = false, bootAvant = false, longFait = false; static uint32_t pwrDepuis = 0, bootDepuis = 0;
   bool pwr = digitalRead(BOUTON_PWR) == HIGH, boot = digitalRead(BOUTON_BOOT) == LOW;
   uint32_t t = millis();
   static bool premier = true;   // le bouton qui vient de réveiller la montre (mode Casio) n’est pas un appui
-  if (premier) { premier = false; pwrAvant = pwr; bootAvant = boot; pwrDepuis = t; }
+  if (premier) { premier = false; pwrAvant = pwr; bootAvant = boot; pwrDepuis = bootDepuis = t; }
   if (pwr && !pwrAvant) pwrDepuis = t;
   // Sur la montre, BOOT est le bouton du HAUT et PWR celui du BAS (vérifié par Laurent le 21/12) :
   // haut = écran suivant, bas = retour au cadran (ou repousser le réveil). PWR maintenu 6 s = arrêt matériel.
   if (!pwr && pwrAvant && t - pwrDepuis < 1500) { Serial.println("bouton bas (PWR)"); retourCadran(); }
-  if (boot && !bootAvant) { Serial.println("bouton haut (BOOT)"); ecranSuivant(); }
+  if (boot && !bootAvant) { Serial.println("bouton haut (BOOT)"); ecranSuivant(); bootDepuis = t; longFait = false; }
+  if (boot && !longFait && t - bootDepuis > 2000) { longFait = true; appuiLongHaut(); }
   pwrAvant = pwr; bootAvant = boot;
 }
 

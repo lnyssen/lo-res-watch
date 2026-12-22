@@ -720,8 +720,8 @@ static void toucherReglage(int id){
     case 2:r.ndd=!r.ndd;break;
     case 3:strcpy(r.eco,!strcmp(r.eco,"auto")?"oui":!strcmp(r.eco,"oui")?"non":"auto");break;
     case 4:r.lever=!r.lever;break;
-    // mode Casio : en le quittant, on redémarre pour rallumer le Bluetooth et le Wi-Fi
-    case 5:r.casio=!r.casio;reglagesChanges();if(!r.casio)redemarrerMontre();return;
+    // mode Casio : en le quittant, la montre redémarre pour rallumer le Bluetooth et le Wi-Fi (reglagesChanges)
+    case 5:r.casio=!r.casio;break;
     default:return;
   }
   reglagesChanges();

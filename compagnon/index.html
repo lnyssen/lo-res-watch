@@ -144,7 +144,7 @@ section.on+section.on{margin-top:32px}
 .montre img{display:block;width:100%;height:auto;aspect-ratio:410/502;border-radius:15%}
 .montre [hidden]{display:none}
 @media(min-width:900px){aside{position:sticky;top:0;align-self:start}}
-@media(max-width:899px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:899px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .ligne{flex-wrap:wrap}
 .montre canvas{border-radius:15%}
 input,button,select,textarea{font-family:Satoshi,sans-serif}
@@ -155,11 +155,13 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
   <header class="barre"><span class="nom">Lo-Res</span></header>
   <div class="corps">
     <nav id="nav" aria-label="Rubriques">
-      <button data-s="cadran" aria-current="true">Apparence <small id="navCad"></small></button>
-      <button data-s="ecrans">Fonctions <small id="navRev"></small></button>
+      <button data-s="cadran" aria-current="true">Cadran <small id="navCad"></small></button>
+      <button data-s="ecrans">Écrans</button>
+      <button data-s="reveil">Réveil <small id="navRev"></small></button>
       <button data-s="notifs">Notifications</button>
-      <button data-s="batterie">Autonomie</button>
-      <button data-s="wifi">Système</button>
+      <button data-s="reglages">Réglages</button>
+      <button data-s="batterie">Batterie</button>
+      <button data-s="wifi">Connexions</button>
     </nav>
 
     <div class="contenu">
@@ -190,14 +192,9 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
         </div>
       </section>
 
-      <section id="s-minuteur">
-        <h2>Minuteur</h2>
-        <p class="sous">Tes huit durées en minutes, de 1 à 99. Sur la montre, choisis une durée puis touche Démarrer.</p>
-        <div id="presets"></div>
-      </section>
       <section id="s-reglages">
         <h2>Réglages</h2>
-        <p class="sous">Glisse vers le haut depuis le cadran pour ouvrir les réglages rapides.</p>
+        <p class="sous">Sur la montre, glisse vers le haut depuis le cadran pour ouvrir les réglages rapides.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Luminosité</div><div style="display:flex;gap:12px;align-items:center"><input type="range" min="10" max="100" step="10" id="lum" aria-label="Luminosité"><span class="val" id="lumVal"></span></div></div>
           <div class="ligne"><div class="lib">Luminosité auto<small>La montre n’a pas de capteur de lumière : après le coucher du soleil, elle passe au tiers de la luminosité réglée</small></div><button class="inter" role="switch" data-r="lumAuto"></button></div>
@@ -225,6 +222,11 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
         <div style="margin-top:16px"><button class="btn" id="essaiReveil">Faire un essai sur la montre</button></div>
       </section>
 
+      <section id="s-minuteur">
+        <h2>Minuteur</h2>
+        <p class="sous">Tes huit durées en minutes, de 1 à 99. Sur la montre, choisis une durée puis touche Démarrer.</p>
+        <div id="presets"></div>
+      </section>
       <section id="s-notifs">
         <h2>Notifications</h2>
         <p class="sous">L’iPhone envoie ses notifications directement à la montre. Ici, on choisit lesquelles passent, lesquelles allument l’écran et lesquelles bipent. Une notification qui n’allume pas l’écran reste dans la liste, sans dépenser de batterie. La liste se remplit avec les applis vues par la montre.</p>
@@ -232,8 +234,12 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
       </section>
 
       <section id="s-batterie">
-        <h2>Autonomie</h2>
-        <p class="sous">Le Wi-Fi se coupe après chaque synchronisation. Les notifications de l’iPhone passent par Bluetooth.</p>
+        <h2>Batterie</h2>
+        <div class="liste">
+          <div class="ligne"><div class="lib">Mode Casio<small>Plusieurs jours d’autonomie, réveil par bouton</small></div><button class="inter" role="switch" aria-label="Mode Casio" data-r="casio"></button></div>
+        </div>
+        <p class="sous" style="margin-top:12px">En mode Casio, la montre dort dès que l’écran s’éteint et se rallume avec un des deux boutons. Plus de notifications, de météo ni de toujours allumé, et l’appli ne joint plus la montre. Pour la rejoindre : maintiens le bouton du haut 2 secondes, le Bluetooth reste ouvert 3 minutes. Pour quitter ce mode, remets-le sur Non pendant ces 3 minutes, ou dans les Réglages de la montre.</p>
+        <p class="sous" style="margin-top:12px">Sans le mode Casio, le Wi-Fi ne s’allume que pour la météo et l’agenda, et les notifications de l’iPhone passent par Bluetooth.</p>
         <p id="conso" class="sous"></p>
         <button id="sobre" class="btn">Éteindre après 5 s et couper le mode toujours allumé</button>
         <p class="sous" style="margin-top:12px">Ces réglages conservent les alarmes et les notifications.</p>
@@ -249,12 +255,12 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
       <section id="s-meteo"><h2>Météo</h2>
         <div class="liste" style="margin-top:12px">
           <div class="ligne"><div class="lib">Ville<small id="villeEtat"></small></div><div class="saisie"><input class="champ" id="ville" aria-label="Ville" style="width:220px"><button class="btn" data-valider="ville">Valider</button></div></div>
-          <div class="ligne"><div class="lib">Météo chaque heure hors mode nuit<small>Heure de Bruxelles. Pour actualiser entre deux relevés, touche l’écran Météo de la montre.</small></div></div>
+          <div class="ligne"><div class="lib">Météo à 7 h, 12 h et 17 h, hors mode nuit<small>Heure de Bruxelles. Pour actualiser entre deux relevés, touche l’écran Météo de la montre.</small></div></div>
         </div>
       </section>
       <section id="s-agenda">
         <h2>Agenda</h2>
-        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi et chaque heure hors mode nuit, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
+        <p class="sous">Les rendez-vous du jour sur la montre. Elle lit elle-même, en Wi-Fi à 7 h, 12 h et 17 h hors mode nuit, le lien privé iCal de chaque agenda : un lien par agenda coché sur ton iPhone (Perso, Famille, Calendrier Outlook…), jusqu’à 8.</p>
         <div class="liste" id="agendas"></div>
         <p class="sous" style="margin-top:14px">Colle le lien puis Valider. Si la montre n’est pas connectée, le lien attend dans ce navigateur et part à la prochaine connexion ; une fois envoyé, il est effacé d’ici et seul le nom reste. Ces liens donnent accès à tes agendas, garde-les pour toi.<br>
         Google : sur ordinateur, paramètres de chaque agenda › « Adresse secrète au format iCal » (<a href="https://support.google.com/calendar/answer/37648" target="_blank" rel="noopener">aide</a>). Pour un agenda partagé par quelqu’un d’autre, l’adresse peut manquer.<br>
@@ -280,9 +286,9 @@ input,button,select,textarea{font-family:Satoshi,sans-serif}
         <p class="sous">Version du programme et journal de connexion.</p>
         <div class="liste">
           <div class="ligne"><div class="lib">Version sur la montre</div><span class="val" id="vMontre">—</span></div>
-          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.4</span></div>
+          <div class="ligne"><div class="lib">Dernière version</div><span class="val">1.8</span></div>
         </div>
-        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.4 s’installe par USB avec Arduino CLI.</p>
+        <p class="sous" style="margin-top:14px">L’installation et la capture par navigateur sont indisponibles. La version 1.8 s’installe par USB (voir firmware/README.md).</p>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" id="flasher" disabled>Installer par USB</button><button class="btn" id="capture" disabled>Capture de l’écran de la montre</button></div>
         <div class="journal" id="journal" aria-live="polite">En attente.</div>
       </section>

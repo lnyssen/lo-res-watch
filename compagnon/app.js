@@ -34,7 +34,7 @@ const DEFAUT = {
   lum:80, lumAuto:true, nuitOn:true, nuitDe:'23:00', nuitA:'07:00', sons:true, vib:true, aod:false, lever:true, veille:'8', retourner:true, ndd:true, nddDe:'22:30', nddA:'07:00', eco:'auto',
   reveilActif:true, revH:'07:30', jours:[1,1,1,1,1,0,0], repousser:true,
   rappel:true, rappelH:'21:00', seuil:30,
-  min:[1,3,5,10,15,20,30,60], wifi:true, iphone:true, o:'24578', m:0,
+  min:[1,3,5,10,15,20,30,60], wifi:true, iphone:true, casio:false, o:'24578', m:0,
   ville:'Bruxelles',
   applis:{msg:{voir:1,ecran:1,bip:1},cal:{voir:1,ecran:1,bip:1},mail:{voir:1,ecran:0,bip:0},tel:{voir:1,ecran:1,bip:1},whatsapp:{voir:1,ecran:1,bip:0},colis:{voir:1,ecran:0,bip:0},insta:{voir:0,ecran:0,bip:0}}
 };
@@ -333,7 +333,7 @@ $('agendas').addEventListener('click', async e=>{
 dessinerAgendas();
 
 // navigation, avec ancre (#reglages, #reveil…)
-const groupes={cadran:['cadran'],ecrans:['ecrans','minuteur','reveil','meteo','agenda'],notifs:['notifs'],batterie:['batterie','reglages'],wifi:['wifi','firmware']};
+const groupes={cadran:['cadran'],ecrans:['ecrans','meteo','agenda'],reveil:['reveil','minuteur'],notifs:['notifs'],reglages:['reglages'],batterie:['batterie'],wifi:['wifi','firmware']};
 let vue='cadran';
 function apercuVue(nom){
   vue=nom;
@@ -439,7 +439,7 @@ function majTout(){
       $('ordre').append(ligne);
     });
   }
-  $('conso').textContent=(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo chaque heure hors mode nuit';
+  $('conso').textContent=R.casio?'Mode Casio actif · réveil par bouton':(R.aod?'Cadran toujours allumé':'Extinction après '+R.veille+' s')+' · Luminosité '+R.lum+' % · Météo à 7 h, 12 h et 17 h';
 
   const co = L.mode!=='aucun', et = L.etat||{};
   document.querySelectorAll('.cad').forEach(b=>b.setAttribute('aria-pressed', b.dataset.id===R.cadran));

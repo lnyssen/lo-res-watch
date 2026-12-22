@@ -9,6 +9,7 @@ bool enVeille(uint32_t t);
 // Gestes
 uint32_t secondesAvantReveil();           // mode Casio : réveil programmé suivant
 void redemarrerMontre();                 // sur la montre : ESP.restart()
+void appuiLongHaut();                    // bouton du haut maintenu 2 s : en mode Casio, ouvre le Bluetooth 3 min
 void contact();                          // un geste : rallume, relance l’animation 4 s
 void aller(int ecran);
 void ecranSuivant();
