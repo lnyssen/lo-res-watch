@@ -148,7 +148,7 @@ void loop() {
     dernierDessin = 0;
   }
   static bool ralenti = false;
-  if (veille != ralenti) { dernierDessin=0; ralenti = veille; materielEconomie(veille); }
+  if (veille != ralenti) { dernierDessin=0; ralenti = veille; materielEconomie(veille); bleEcran(!veille); }
 #ifdef LORES_ECONOME
   materielEconomie(veille);   // suit le câble : sommeil léger seulement sur batterie
 #endif
@@ -171,7 +171,8 @@ void loop() {
   // En veille, les entrées réveillent la boucle sans attendre le prochain relevé.
   if (veille && !S.reveil.sonne && reveilEntree && digitalRead(TP_INT) == HIGH)
 #ifdef LORES_ECONOME
-    { entreesRearmer(); xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(160)); }   // sommeil léger entre deux relevés du toucher et des boutons
+    // toucher et boutons réveillent par interruption ; ce relevé ne sert plus qu’au geste du poignet
+    { entreesRearmer(); xSemaphoreTake(reveilEntree,pdMS_TO_TICKS(S.r.lever && !nuitActive() ? 200 : 1000)); }   // sommeil léger entre deux relevés du toucher et des boutons
 #else
     xSemaphoreTake(reveilEntree,pdMS_TO_TICKS((!S.r.lever || nuitActive()) && !S.minuteur.marche ? 400 : 160));
 #endif

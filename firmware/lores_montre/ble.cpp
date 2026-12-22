@@ -187,6 +187,10 @@ static void bleRythme(bool nuit, bool annonceLente) {
     else serveur->updateConnParams(h, 72, 144, 1, 400);         // 90 à 180 ms, 1 événement sautable (4 avant : jusqu’à ~0,9 s de retard), 4 s
   }
 }
+static bool ecranAllume = true;
+// Écran éteint : connexion et annonces au rythme lent (comme la nuit). Une notification peut arriver
+// jusqu’à ~1,2 s plus tard, mais le Bluetooth se réveille 8 fois moins souvent (diagnostic du 22/12).
+void bleEcran(bool allume) { ecranAllume = allume; }
 static int nuitAvant = -1;   // -1 : rythme à (ré)appliquer, par ex. après une nouvelle connexion
 void bleTick() {
   if (coupe) return;
@@ -194,7 +198,7 @@ void bleTick() {
   if (millis() - verif > 10000 || nuitAvant < 0) {
     // iPhone relié : on continue d’annoncer pour que l’appli du Mac puisse se connecter, mais au rythme lent
     // (une annonce toutes les 1,3 s au lieu de 0,2 s : diagnostic du 22/12)
-    verif = millis(); int n = nuitActive() || (economie() && !S.macRelie);
+    verif = millis(); int n = nuitActive() || (economie() && !S.macRelie) || (!ecranAllume && !S.macRelie);
     int code = n * 2 + (S.iphoneRelie && !S.macRelie);
     if (code != nuitAvant) { nuitAvant = code; bleRythme(n, code & 1); }
   }

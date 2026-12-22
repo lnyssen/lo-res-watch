@@ -183,6 +183,9 @@ void materielDemarrer() {
   pinMode(BOUTON_BOOT, INPUT_PULLUP); pinMode(BOUTON_PWR, INPUT); pinMode(TP_INT, INPUT_PULLUP);
   pinMode(TP_RESET, OUTPUT); digitalWrite(TP_RESET, LOW); delay(10); digitalWrite(TP_RESET, HIGH); delay(50);
   Wire.begin(I2C_SDA, I2C_SCL);
+  // toucher FT3168 en mode « monitor » (registre 0xA5 = 1) : balayage ralenti tant qu’on ne touche pas.
+  // C’est ce que fait le pilote de Waveshare (Arduino_FT3x68) au démarrage ; notre code ne le faisait pas.
+  Wire.beginTransmission(TP_ADRESSE); Wire.write(0xA5); Wire.write(0x01); Wire.endTransmission();
   pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
   if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); pmu.enableSystemVoltageMeasure(); }
   imuOk = imu.begin(Wire, QMI8658_L_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
