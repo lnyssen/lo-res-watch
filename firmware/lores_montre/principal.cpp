@@ -62,7 +62,7 @@ static uint32_t ecranMs = 0, wifiMs = 0, debutMinute = 0, allumages = 0;
 // Mode Casio : la mémoire normale s’efface à chaque sommeil profond ; ce petit journal (heure, mV à chaque réveil)
 // vit dans la mémoire de l’horloge et survit. « c » sur le port série l’affiche.
 struct LigneCasio { uint32_t quand; int16_t mv; uint8_t cause; };
-RTC_DATA_ATTR static LigneCasio journalCasio[96]; RTC_DATA_ATTR static int nbCasio = 0;
+RTC_DATA_ATTR static LigneCasio journalCasio[192]; RTC_DATA_ATTR static int nbCasio = 0;
 // 23/12 : la batterie s’est vidée la nuit et la mémoire de l’horloge s’est effacée avec elle.
 // Le journal est donc aussi recopié en mémoire flash, et relu au démarrage s’il a disparu.
 static void casioSauver() {
@@ -72,20 +72,20 @@ static void casioSauver() {
 static void casioRelire() {
   if (nbCasio) return;
   Preferences p; if (!p.begin("journal", true)) return;
-  int n = p.getInt("n", 0); if (n > 0 && n <= 96 && p.getBytes("l", journalCasio, sizeof(LigneCasio) * n) == sizeof(LigneCasio) * n) nbCasio = n;
+  int n = p.getInt("n", 0); if (n > 0 && n <= 192 && p.getBytes("l", journalCasio, sizeof(LigneCasio) * n) == sizeof(LigneCasio) * n) nbCasio = n;
   p.end();
 }
 static void casioNoter(uint8_t cause) {
-  if (nbCasio == 96) { memmove(journalCasio, journalCasio + 1, sizeof(LigneCasio) * 95); nbCasio--; }
+  if (nbCasio == 192) { memmove(journalCasio, journalCasio + 1, sizeof(LigneCasio) * 191); nbCasio--; }
   journalCasio[nbCasio++] = {(uint32_t)time(nullptr), (int16_t)batterieMv(), cause};
   casioSauver();
 }
-// Sommeil profond. Sans réveil programmé dans l’heure, la montre se réveille quand même toutes les heures,
+// Sommeil profond. Sans réveil programmé dans l’heure, la montre se réveille quand même tous les quarts d’heure,
 // note la tension sans allumer l’écran et se rendort : on voit ainsi la pente de la batterie la nuit.
 RTC_DATA_ATTR static bool mesureSeule = false;
 static void dormirProfond() {
   uint32_t s = secondesAvantReveil();
-  mesureSeule = !s || s > 3600; if (mesureSeule) s = 3600;
+  mesureSeule = !s || s > 900; if (mesureSeule) s = 900;   // un relevé tous les quarts d’heure
   materielSommeilProfond(s);
 }
 static void casioImprimer() {
@@ -110,7 +110,7 @@ static void journalTick(uint32_t t, bool ecran, uint32_t dt) {
   cableAvant = S.charge;
   while (Serial.available()) {
     int c = Serial.read();
-    if (c == 'j') { journalImprimer(); journalCycle(); }
+    if (c == 'j') { journalImprimer(); journalCycle(); Serial.printf("réglages : casio %d, toujours allumé %d, veille %d s, luminosité %d\n", S.r.casio, S.r.aod, S.r.veille, S.r.lum); }
     if (c == 'b') { banc = 0; Serial.println("banc armé : il démarre quand on débranche le câble"); }
     if (c == 's') { sonSerie(3, 1000, 300, 300); Serial.println("bip"); }
     if (c == 'r') ESP.restart();
@@ -158,9 +158,9 @@ void setup() {
     materielDemarrer(); casioRelire(); casioNoter(4);
     if (!(pmuPresente() && batterieEnCharge())) { dormirProfond(); }
   }
+  materielDemarrer();   // avant l’écran : rallume son alimentation (ALDO2), coupée pendant le sommeil
   if (!dessinDemarrer()) Serial.println("Écran : échec de l’initialisation");
   appliquerLuminosite();
-  materielDemarrer();
   reveilEntree=xSemaphoreCreateBinary();
   if (reveilEntree) {
 #ifdef LORES_ECONOME

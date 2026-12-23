@@ -42,10 +42,22 @@ static bool sonOuvrir() {
   es8311_voice_volume_set(es, 70, nullptr);
   return true;
 }
+// Repos de l’ES8311 entre deux bips (suite « suspend » d’esp-adf) ; es8311_init le réveille au bip suivant.
+static void i2cEcrire(uint8_t adr, uint8_t reg, uint8_t v) { Wire.beginTransmission(adr); Wire.write(reg); Wire.write(v); Wire.endTransmission(); }
+static void codecRepos() {
+  const uint8_t r[][2] = {{0x32,0x00},{0x17,0x00},{0x0E,0xFF},{0x12,0x02},{0x14,0x00},{0x0D,0xFA},{0x15,0x00},{0x37,0x08},{0x45,0x01}};
+  for (auto &x : r) i2cEcrire(0x18, x[0], x[1]);
+}
+// ES7210 (convertisseur des deux micros, adresse 0x40) : jamais utilisé, mis hors tension logicielle (suite « stop » d’esp-adf)
+static void microsRepos() {
+  const uint8_t r[][2] = {{0x47,0xFF},{0x48,0xFF},{0x49,0xFF},{0x4A,0xFF},{0x4B,0xFF},{0x4C,0xFF},{0x40,0xC0},{0x01,0x7F},{0x06,0x07}};
+  for (auto &x : r) i2cEcrire(0x40, x[0], x[1]);
+}
 static void sonDemarrer() {
   pinMode(AMPLI_ACTIF, OUTPUT); digitalWrite(AMPLI_ACTIF, LOW);   // ampli coupé hors bip
   sonOk = sonOuvrir();
   if (sonOk) i2s.end();
+  codecRepos(); microsRepos();
 }
 void sonBip(int freq, int ms) {
   if (!sonOk || !sonOuvrir()) return;
@@ -62,6 +74,7 @@ void sonBip(int freq, int ms) {
   memset(bloc, 0, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc);
   digitalWrite(AMPLI_ACTIF, LOW);
   i2s.end();
+  codecRepos();
 }
 void sonSerie(int nb, int freq, int ms, int pause) { for (int i = 0; i < nb; i++) { sonBip(freq, ms); if (i + 1 < nb) delay(pause); } }
 
@@ -178,12 +191,12 @@ static void batterieTick() {
   int mv = pmu.getBattVoltage(); if (mv < 3000 || mv > 4500) return;
   static float moyenne = 0; static bool cAvant = false; static int jaugeBranchement = -1, baseBranchement = 0;
   if (!moyenne || c != cAvant) moyenne = mv; else moyenne += (mv - moyenne) / 12.0f;   // ~1 min à 5 s par relevé
-  if (c && !cAvant) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : S.batt; }
+  if (c && !cAvant) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : jaugeBranchement; }   // pas S.batt : 100 au démarrage ; la jauge de l’AXP est juste en charge
   if (!c && cAvant) battMemo = -1;   // débranchée : on repart de la tension au repos
   cAvant = c;
   int p;
   if (c) {
-    if (jaugeBranchement < 0) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : pourcentDepuisMv(mv - 300); }
+    if (jaugeBranchement < 0) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : jaugeBranchement; }
     p = baseBranchement + max(0, pmu.getBatteryPercent() - jaugeBranchement);
     p = vbus && !pmu.isCharging() ? 100 : min(p, 99);
     if (p < S.batt && S.charge) p = S.batt;   // en charge, ne redescend pas
@@ -205,6 +218,7 @@ static void batterieTick() {
 
 void materielDemarrer() {
   static bool fait = false; if (fait) return; fait = true;   // déjà lancé par un relevé horaire
+  gpio_hold_dis((gpio_num_t)TP_RESET);
   pinMode(BOUTON_BOOT, INPUT_PULLUP); pinMode(BOUTON_PWR, INPUT); pinMode(TP_INT, INPUT_PULLUP);
   pinMode(TP_RESET, OUTPUT); digitalWrite(TP_RESET, LOW); delay(10); digitalWrite(TP_RESET, HIGH); delay(50);
   Wire.begin(I2C_SDA, I2C_SCL);
@@ -212,7 +226,15 @@ void materielDemarrer() {
   // C’est ce que fait le pilote de Waveshare (Arduino_FT3x68) au démarrage ; notre code ne le faisait pas.
   Wire.beginTransmission(TP_ADRESSE); Wire.write(0xA5); Wire.write(0x01); Wire.endTransmission();
   pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
-  if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); pmu.enableSystemVoltageMeasure(); }
+  if (pmuOk) {
+    pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); pmu.disableSystemVoltageMeasure();
+    // Sorties de l’AXP2101 (schéma Waveshare V1.0, lu le 23/12) : DCDC1 = 3,3 V de tout (processeur, écran, toucher, IMU,
+    // codec, ampli, carte SD) ; ALDO1 = A3V3 (partie analogique du codec et des micros) ; ALDO2 = DSI_PWR_EN de l’écran ;
+    // ALDO3 = vibreur ; RTCLDO = horloge. DCDC2 à 4, ALDO4, BLDO1-2, DLDO1-2 et CPUSLDO ne sont reliés à rien : coupés.
+    pmu.disableDC2(); pmu.disableDC3(); pmu.disableDC4(); pmu.disableALDO4(); pmu.disableBLDO1(); pmu.disableBLDO2();
+    pmu.disableDLDO1(); pmu.disableDLDO2(); pmu.disableCPUSLDO();
+    pmu.enableALDO2();   // coupée pendant le sommeil profond
+  }
   imuOk = imu.begin(Wire, QMI8658_L_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
   if (imuOk) { imu.configAccelerometer(SensorQMI8658::ACC_RANGE_2G, SensorQMI8658::ACC_ODR_31_25Hz); imu.enableAccelerometer(); }
   rtcOk = rtc.begin(Wire, I2C_SDA, I2C_SCL);
@@ -248,8 +270,11 @@ void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   
 // Au réveil la montre redémarre (≈ 0,5 s) et reprend l’heure du RTC.
 void materielSommeilProfond(uint32_t secondes) {
   Wire.beginTransmission(TP_ADRESSE); Wire.write(0xA5); Wire.write(0x03); Wire.endTransmission();   // toucher en hibernation
-  if (imuOk) imu.disableAccelerometer();
+  if (imuOk) { imu.disableAccelerometer(); imu.powerDown(); }
   digitalWrite(AMPLI_ACTIF, LOW);
+  codecRepos();
+  if (pmuOk) { pmu.disableALDO2(); pmu.disableALDO3(); }   // alimentation de l’écran (DSI_PWR_EN) et vibreur, rallumés au réveil
+  gpio_hold_en((gpio_num_t)TP_RESET); gpio_deep_sleep_hold_en();   // le toucher reste en hibernation (pas de reset parasite)
   esp_sleep_enable_ext0_wakeup((gpio_num_t)BOUTON_PWR, 1);                     // bouton du bas : haut quand on appuie
   rtc_gpio_pullup_en((gpio_num_t)BOUTON_BOOT); rtc_gpio_pulldown_dis((gpio_num_t)BOUTON_BOOT);
   esp_sleep_enable_ext1_wakeup(1ULL << BOUTON_BOOT, ESP_EXT1_WAKEUP_ANY_LOW);   // bouton du haut : bas quand on appuie
