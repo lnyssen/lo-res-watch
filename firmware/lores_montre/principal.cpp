@@ -9,6 +9,7 @@
 #include "reseau.h"
 #include <WiFi.h>
 #include <esp_sleep.h>
+#include <Preferences.h>
 
 static bool allume = true;
 static SemaphoreHandle_t reveilEntree;
@@ -62,9 +63,30 @@ static uint32_t ecranMs = 0, wifiMs = 0, debutMinute = 0, allumages = 0;
 // vit dans la mémoire de l’horloge et survit. « c » sur le port série l’affiche.
 struct LigneCasio { uint32_t quand; int16_t mv; uint8_t cause; };
 RTC_DATA_ATTR static LigneCasio journalCasio[96]; RTC_DATA_ATTR static int nbCasio = 0;
+// 23/12 : la batterie s’est vidée la nuit et la mémoire de l’horloge s’est effacée avec elle.
+// Le journal est donc aussi recopié en mémoire flash, et relu au démarrage s’il a disparu.
+static void casioSauver() {
+  Preferences p; if (!p.begin("journal", false)) return;
+  p.putInt("n", nbCasio); p.putBytes("l", journalCasio, sizeof(LigneCasio) * nbCasio); p.end();
+}
+static void casioRelire() {
+  if (nbCasio) return;
+  Preferences p; if (!p.begin("journal", true)) return;
+  int n = p.getInt("n", 0); if (n > 0 && n <= 96 && p.getBytes("l", journalCasio, sizeof(LigneCasio) * n) == sizeof(LigneCasio) * n) nbCasio = n;
+  p.end();
+}
 static void casioNoter(uint8_t cause) {
   if (nbCasio == 96) { memmove(journalCasio, journalCasio + 1, sizeof(LigneCasio) * 95); nbCasio--; }
   journalCasio[nbCasio++] = {(uint32_t)time(nullptr), (int16_t)batterieMv(), cause};
+  casioSauver();
+}
+// Sommeil profond. Sans réveil programmé dans l’heure, la montre se réveille quand même toutes les heures,
+// note la tension sans allumer l’écran et se rendort : on voit ainsi la pente de la batterie la nuit.
+RTC_DATA_ATTR static bool mesureSeule = false;
+static void dormirProfond() {
+  uint32_t s = secondesAvantReveil();
+  mesureSeule = !s || s > 3600; if (mesureSeule) s = 3600;
+  materielSommeilProfond(s);
 }
 static void casioImprimer() {
   Serial.printf("journal Casio : %d réveils (heure unix, mV, cause)\n", nbCasio);
@@ -131,6 +153,11 @@ void setup() {
   Serial.begin(115200);
   Serial.println("Lo-Res " LORES_VERSION);
   reglagesCharger();
+  esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+  if (cause == ESP_SLEEP_WAKEUP_TIMER && mesureSeule && S.r.casio) {   // relevé horaire : écran éteint
+    materielDemarrer(); casioRelire(); casioNoter(4);
+    if (!(pmuPresente() && batterieEnCharge())) { dormirProfond(); }
+  }
   if (!dessinDemarrer()) Serial.println("Écran : échec de l’initialisation");
   appliquerLuminosite();
   materielDemarrer();
@@ -146,7 +173,12 @@ void setup() {
   }
   casioAuDemarrage = S.r.casio;
   if (!S.r.casio) { bleDemarrer(); reseauDemarrer(); radiosLancees = true; }
-  else { Serial.printf("mode Casio (réveil %d)\n", (int)esp_sleep_get_wakeup_cause()); casioNoter((uint8_t)esp_sleep_get_wakeup_cause()); }
+  else {
+    casioRelire();
+    // cause : 2 et 3 = boutons, 4 = minuterie ; 100 + raison = démarrage complet (101 = mise sous tension, 109 = batterie trop faible…)
+    uint8_t c = cause != ESP_SLEEP_WAKEUP_UNDEFINED ? (uint8_t)cause : (uint8_t)(100 + (int)esp_reset_reason());
+    Serial.printf("mode Casio (réveil %d)\n", c); casioNoter(c);
+  }
   contact();
 }
 
@@ -166,7 +198,7 @@ void loop() {
   if (S.r.casio && veille && !aodEffectif() && !S.charge && banc < 1 && !S.reveil.sonne && !S.reveil.repousseJusqua &&
       !S.minuteur.marche && !S.chrono.marche && (int32_t)(millis() - appliJusqua) >= 0) {
     casioNoter(99);   // 99 = endormissement
-    ecranAllumer(false); materielSommeilProfond(secondesAvantReveil());
+    ecranAllumer(false); dormirProfond();
   }
   bool voulu = !veille || aodEffectif() || S.reveil.sonne;   // toujours allumé possible en option (22/12)
   if (voulu != allume) {

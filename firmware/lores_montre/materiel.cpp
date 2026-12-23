@@ -164,16 +164,35 @@ static int pourcentDepuisMv(int mv) {
     return T[i][1] + (T[i-1][1] - T[i][1]) * (mv - T[i][0]) / (T[i-1][0] - T[i][0]);
   return 0;
 }
+bool pmuPresente() { return pmuOk; }
+bool batterieEnCharge() { return pmuOk && (pmu.isCharging() || pmu.isVbusIn()); }
+// 23/12 : « 0 puis 100 ». En charge, la tension monte de 0,2 à 0,4 V au-dessus de la tension au repos :
+// la courbe ci-dessus annonçait 100 % au bout d’une demi-heure, batterie presque vide. Désormais :
+// - sur batterie : la tension au repos, et le chiffre ne remonte jamais (gardé à travers le sommeil profond) ;
+// - en charge : le dernier chiffre sur batterie, plus ce que la jauge de l’AXP2101 a gagné depuis le branchement,
+//   99 % au plus tant que la charge n’est pas finie, 100 % quand elle l’est.
+RTC_DATA_ATTR static int8_t battMemo = -1;
 static void batterieTick() {
   static uint32_t dernier = 0; if (!pmuOk || (dernier && millis() - dernier < 5000u)) return; dernier = millis();
-  bool c = pmu.isCharging() || pmu.isVbusIn();
+  bool vbus = pmu.isVbusIn(), c = pmu.isCharging() || vbus;
   int mv = pmu.getBattVoltage(); if (mv < 3000 || mv > 4500) return;
-  static float moyenne = 0; static bool cAvant = false;
+  static float moyenne = 0; static bool cAvant = false; static int jaugeBranchement = -1, baseBranchement = 0;
   if (!moyenne || c != cAvant) moyenne = mv; else moyenne += (mv - moyenne) / 12.0f;   // ~1 min à 5 s par relevé
+  if (c && !cAvant) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : S.batt; }
+  if (!c && cAvant) battMemo = -1;   // débranchée : on repart de la tension au repos
   cAvant = c;
-  int p = pourcentDepuisMv((int)moyenne);
-  // sur batterie, le chiffre ne remonte pas (la tension remonte un peu quand l’écran s’éteint)
-  if (!c && p > S.batt && S.batt > 0 && millis() > 120000) p = S.batt;
+  int p;
+  if (c) {
+    if (jaugeBranchement < 0) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : pourcentDepuisMv(mv - 300); }
+    p = baseBranchement + max(0, pmu.getBatteryPercent() - jaugeBranchement);
+    p = vbus && !pmu.isCharging() ? 100 : min(p, 99);
+    if (p < S.batt && S.charge) p = S.batt;   // en charge, ne redescend pas
+  } else {
+    jaugeBranchement = -1;
+    p = pourcentDepuisMv((int)moyenne + 30);   // + 30 mV : l’écran allumé fait baisser la tension
+    if (battMemo >= 0 && p > battMemo) p = battMemo;   // la tension remonte un peu quand l’écran s’éteint
+  }
+  battMemo = p;
   static int initial = -1;
   static uint32_t debut = 0;
   if (c || initial < 0 || p > initial) {
@@ -185,6 +204,7 @@ static void batterieTick() {
 }
 
 void materielDemarrer() {
+  static bool fait = false; if (fait) return; fait = true;   // déjà lancé par un relevé horaire
   pinMode(BOUTON_BOOT, INPUT_PULLUP); pinMode(BOUTON_PWR, INPUT); pinMode(TP_INT, INPUT_PULLUP);
   pinMode(TP_RESET, OUTPUT); digitalWrite(TP_RESET, LOW); delay(10); digitalWrite(TP_RESET, HIGH); delay(50);
   Wire.begin(I2C_SDA, I2C_SCL);
