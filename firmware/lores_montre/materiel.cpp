@@ -42,10 +42,22 @@ static bool sonOuvrir() {
   es8311_voice_volume_set(es, 70, nullptr);
   return true;
 }
+// Repos de l’ES8311 entre deux bips (suite « suspend » d’esp-adf) ; es8311_init le réveille au bip suivant.
+static void i2cEcrire(uint8_t adr, uint8_t reg, uint8_t v) { Wire.beginTransmission(adr); Wire.write(reg); Wire.write(v); Wire.endTransmission(); }
+static void codecRepos() {
+  const uint8_t r[][2] = {{0x32,0x00},{0x17,0x00},{0x0E,0xFF},{0x12,0x02},{0x14,0x00},{0x0D,0xFA},{0x15,0x00},{0x37,0x08},{0x45,0x01}};
+  for (auto &x : r) i2cEcrire(0x18, x[0], x[1]);
+}
+// ES7210 (convertisseur des deux micros, adresse 0x40) : jamais utilisé, mis hors tension logicielle (suite « stop » d’esp-adf)
+static void microsRepos() {
+  const uint8_t r[][2] = {{0x47,0xFF},{0x48,0xFF},{0x49,0xFF},{0x4A,0xFF},{0x4B,0xFF},{0x4C,0xFF},{0x40,0xC0},{0x01,0x7F},{0x06,0x07}};
+  for (auto &x : r) i2cEcrire(0x40, x[0], x[1]);
+}
 static void sonDemarrer() {
   pinMode(AMPLI_ACTIF, OUTPUT); digitalWrite(AMPLI_ACTIF, LOW);   // ampli coupé hors bip
   sonOk = sonOuvrir();
   if (sonOk) i2s.end();
+  codecRepos(); microsRepos();
 }
 void sonBip(int freq, int ms) {
   if (!sonOk || !sonOuvrir()) return;
@@ -62,6 +74,7 @@ void sonBip(int freq, int ms) {
   memset(bloc, 0, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc); i2s.write((uint8_t *)bloc, sizeof bloc);
   digitalWrite(AMPLI_ACTIF, LOW);
   i2s.end();
+  codecRepos();
 }
 void sonSerie(int nb, int freq, int ms, int pause) { for (int i = 0; i < nb; i++) { sonBip(freq, ms); if (i + 1 < nb) delay(pause); } }
 
@@ -116,19 +129,35 @@ static void tactileTick() {
 }
 
 // ---------- boutons ----------
-static void boutonsTick() {
-  static bool pwrAvant = false, bootAvant = false, longFait = false; static uint32_t pwrDepuis = 0, bootDepuis = 0;
-  bool pwr = digitalRead(BOUTON_PWR) == HIGH, boot = digitalRead(BOUTON_BOOT) == LOW;
-  uint32_t t = millis();
-  static bool premier = true;   // le bouton qui vient de réveiller la montre (mode Casio) n’est pas un appui
-  if (premier) { premier = false; pwrAvant = pwr; bootAvant = boot; pwrDepuis = bootDepuis = t; }
-  if (pwr && !pwrAvant) pwrDepuis = t;
+// 23/12 : la boucle principale ne lisait les boutons qu’entre deux dessins ; pendant le dessin d’un nouvel écran,
+// un appui court passait inaperçu (3 appuis vus sur 6). Une petite tâche à part les relève toutes les 15 ms
+// (150 ms écran éteint) et compte les appuis ; la boucle les traite ensuite, aucun n’est perdu.
+static volatile uint8_t appuisHaut = 0, appuisBas = 0;
+static volatile bool ecranAllumeBoutons = true;
+static void releveBoutons(void *) {
+  bool haut0 = digitalRead(BOUTON_BOOT) == LOW, bas0 = digitalRead(BOUTON_PWR) == HIGH;   // le bouton du réveil ne compte pas
+  uint32_t basDepuis = millis();
+  for (;;) {
+    bool haut = digitalRead(BOUTON_BOOT) == LOW, bas = digitalRead(BOUTON_PWR) == HIGH;
+    if (haut && !haut0) appuisHaut++;
+    if (bas && !bas0) basDepuis = millis();
+    if (!bas && bas0 && millis() - basDepuis < 1500) appuisBas++;   // PWR maintenu 6 s = arrêt matériel, pas un appui
+    haut0 = haut; bas0 = bas;
+    vTaskDelay(pdMS_TO_TICKS(ecranAllumeBoutons || haut || bas ? 15 : 150));
+  }
+}
+static void boutonsTick(bool allume) {
+  static bool lance = false, longFait = true; static uint32_t hautDepuis = 0; static bool hautAvant = false;
+  if (!lance) { lance = true; hautAvant = digitalRead(BOUTON_BOOT) == LOW; xTaskCreate(releveBoutons, "boutons", 2048, nullptr, 2, nullptr); }
+  ecranAllumeBoutons = allume;
   // Sur la montre, BOOT est le bouton du HAUT et PWR celui du BAS (vérifié par Laurent le 21/12) :
-  // haut = écran suivant, bas = retour au cadran (ou repousser le réveil). PWR maintenu 6 s = arrêt matériel.
-  if (!pwr && pwrAvant && t - pwrDepuis < 1500) { Serial.println("bouton bas (PWR)"); retourCadran(); }
-  if (boot && !bootAvant) { Serial.println("bouton haut (BOOT)"); ecranSuivant(); bootDepuis = t; longFait = false; }
-  if (boot && !longFait && t - bootDepuis > 2000) { longFait = true; appuiLongHaut(); }
-  pwrAvant = pwr; bootAvant = boot;
+  // haut = écran suivant, bas = retour au cadran (ou repousser le réveil).
+  while (appuisBas) { appuisBas--; Serial.println("bouton bas (PWR)"); retourCadran(); }
+  while (appuisHaut) { appuisHaut--; Serial.println("bouton haut (BOOT)"); ecranSuivant(); }
+  bool haut = digitalRead(BOUTON_BOOT) == LOW; uint32_t t = millis();
+  if (haut && !hautAvant) { hautDepuis = t; longFait = false; }
+  if (haut && !longFait && t - hautDepuis > 2000) { longFait = true; appuiLongHaut(); }
+  hautAvant = haut;
 }
 
 // ---------- gestes au poignet (QMI8658) ----------
@@ -164,16 +193,35 @@ static int pourcentDepuisMv(int mv) {
     return T[i][1] + (T[i-1][1] - T[i][1]) * (mv - T[i][0]) / (T[i-1][0] - T[i][0]);
   return 0;
 }
+bool pmuPresente() { return pmuOk; }
+bool batterieEnCharge() { return pmuOk && (pmu.isCharging() || pmu.isVbusIn()); }
+// 23/12 : « 0 puis 100 ». En charge, la tension monte de 0,2 à 0,4 V au-dessus de la tension au repos :
+// la courbe ci-dessus annonçait 100 % au bout d’une demi-heure, batterie presque vide. Désormais :
+// - sur batterie : la tension au repos, et le chiffre ne remonte jamais (gardé à travers le sommeil profond) ;
+// - en charge : le dernier chiffre sur batterie, plus ce que la jauge de l’AXP2101 a gagné depuis le branchement,
+//   99 % au plus tant que la charge n’est pas finie, 100 % quand elle l’est.
+RTC_DATA_ATTR static int8_t battMemo = -1;
 static void batterieTick() {
   static uint32_t dernier = 0; if (!pmuOk || (dernier && millis() - dernier < 5000u)) return; dernier = millis();
-  bool c = pmu.isCharging() || pmu.isVbusIn();
+  bool vbus = pmu.isVbusIn(), c = pmu.isCharging() || vbus;
   int mv = pmu.getBattVoltage(); if (mv < 3000 || mv > 4500) return;
-  static float moyenne = 0; static bool cAvant = false;
+  static float moyenne = 0; static bool cAvant = false; static int jaugeBranchement = -1, baseBranchement = 0;
   if (!moyenne || c != cAvant) moyenne = mv; else moyenne += (mv - moyenne) / 12.0f;   // ~1 min à 5 s par relevé
+  if (c && !cAvant) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : jaugeBranchement; }   // pas S.batt : 100 au démarrage ; la jauge de l’AXP est juste en charge
+  if (!c && cAvant) battMemo = -1;   // débranchée : on repart de la tension au repos
   cAvant = c;
-  int p = pourcentDepuisMv((int)moyenne);
-  // sur batterie, le chiffre ne remonte pas (la tension remonte un peu quand l’écran s’éteint)
-  if (!c && p > S.batt && S.batt > 0 && millis() > 120000) p = S.batt;
+  int p;
+  if (c) {
+    if (jaugeBranchement < 0) { jaugeBranchement = pmu.getBatteryPercent(); baseBranchement = battMemo >= 0 ? battMemo : jaugeBranchement; }
+    p = baseBranchement + max(0, pmu.getBatteryPercent() - jaugeBranchement);
+    p = vbus && !pmu.isCharging() ? 100 : min(p, 99);
+    if (p < S.batt && S.charge) p = S.batt;   // en charge, ne redescend pas
+  } else {
+    jaugeBranchement = -1;
+    p = pourcentDepuisMv((int)moyenne + 30);   // + 30 mV : l’écran allumé fait baisser la tension
+    if (battMemo >= 0 && p > battMemo) p = battMemo;   // la tension remonte un peu quand l’écran s’éteint
+  }
+  battMemo = p;
   static int initial = -1;
   static uint32_t debut = 0;
   if (c || initial < 0 || p > initial) {
@@ -185,6 +233,8 @@ static void batterieTick() {
 }
 
 void materielDemarrer() {
+  static bool fait = false; if (fait) return; fait = true;   // déjà lancé par un relevé horaire
+  gpio_hold_dis((gpio_num_t)TP_RESET);
   pinMode(BOUTON_BOOT, INPUT_PULLUP); pinMode(BOUTON_PWR, INPUT); pinMode(TP_INT, INPUT_PULLUP);
   pinMode(TP_RESET, OUTPUT); digitalWrite(TP_RESET, LOW); delay(10); digitalWrite(TP_RESET, HIGH); delay(50);
   Wire.begin(I2C_SDA, I2C_SCL);
@@ -192,7 +242,15 @@ void materielDemarrer() {
   // C’est ce que fait le pilote de Waveshare (Arduino_FT3x68) au démarrage ; notre code ne le faisait pas.
   Wire.beginTransmission(TP_ADRESSE); Wire.write(0xA5); Wire.write(0x01); Wire.endTransmission();
   pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
-  if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); pmu.enableSystemVoltageMeasure(); }
+  if (pmuOk) {
+    pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); pmu.disableSystemVoltageMeasure();
+    // Sorties de l’AXP2101 (schéma Waveshare V1.0, lu le 23/12) : DCDC1 = 3,3 V de tout (processeur, écran, toucher, IMU,
+    // codec, ampli, carte SD) ; ALDO1 = A3V3 (partie analogique du codec et des micros) ; ALDO2 = DSI_PWR_EN de l’écran ;
+    // ALDO3 = vibreur ; RTCLDO = horloge. DCDC2 à 4, ALDO4, BLDO1-2, DLDO1-2 et CPUSLDO ne sont reliés à rien : coupés.
+    pmu.disableDC2(); pmu.disableDC3(); pmu.disableDC4(); pmu.disableALDO4(); pmu.disableBLDO1(); pmu.disableBLDO2();
+    pmu.disableDLDO1(); pmu.disableDLDO2(); pmu.disableCPUSLDO();
+    pmu.enableALDO2();   // coupée pendant le sommeil profond
+  }
   imuOk = imu.begin(Wire, QMI8658_L_SLAVE_ADDRESS, I2C_SDA, I2C_SCL);
   if (imuOk) { imu.configAccelerometer(SensorQMI8658::ACC_RANGE_2G, SensorQMI8658::ACC_ODR_31_25Hz); imu.enableAccelerometer(); }
   rtcOk = rtc.begin(Wire, I2C_SDA, I2C_SCL);
@@ -205,16 +263,23 @@ void materielDemarrer() {
       pmu.isEnableALDO1(), pmu.isEnableALDO2(), pmu.isEnableALDO3(), pmu.isEnableALDO4(), pmu.isEnableBLDO1(), pmu.isEnableBLDO2(), pmu.isEnableDLDO1(), pmu.isEnableDLDO2(), pmu.isEnableCPUSLDO());
   batterieTick();
 }
-void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(!enVeille(millisMontre())); batterieTick(); }
+void materielTick(bool allume) { tactileTick(); boutonsTick(allume); gestesTick(!enVeille(millisMontre())); batterieTick(); }
 #ifdef LORES_ECONOME
 // Construction PlatformIO avec gestion d’énergie (firmware/pio) : ESP-IDF règle lui-même la fréquence
 // (160 MHz quand il y a du travail, 40 MHz sinon) et endort le processeur entre deux événements, Bluetooth
 // compris. Pas de sommeil léger sur câble : le port USB s’arrêterait.
 #include <esp_pm.h>
-void materielEconomie(bool) {
+void materielEconomie(bool veille) {
+  // 24/12 : sans verrou, ESP-IDF laissait le processeur à 40 MHz et en sommeil léger même écran allumé :
+  // dessiner un écran prenait plusieurs fois plus de temps (« ça avance mais lentement »).
+  // Écran allumé : pleine vitesse et pas de sommeil léger ; écran éteint : 40 MHz et sommeil léger.
+  static esp_pm_lock_handle_t vite = nullptr, eveil = nullptr; static int verrou = 0;
+  if (!vite) { esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "ecran", &vite); esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "ecran2", &eveil); }
+  if (!veille && !verrou && vite) { esp_pm_lock_acquire(vite); esp_pm_lock_acquire(eveil); verrou = 1; }
+  if (veille && verrou && vite) { esp_pm_lock_release(vite); esp_pm_lock_release(eveil); verrou = 0; }
   static int avant = -1; int dormir = !S.charge;
   if (dormir == avant) return; avant = dormir;
-  esp_pm_config_t pm = {}; pm.max_freq_mhz = 160; pm.min_freq_mhz = 40; pm.light_sleep_enable = dormir;
+  esp_pm_config_t pm = {}; pm.max_freq_mhz = 240; pm.min_freq_mhz = 40; pm.light_sleep_enable = dormir;   // 240 MHz écran allumé (24/12)
   esp_err_t e = esp_pm_configure(&pm);
   Serial.printf("gestion d’énergie : sommeil léger %s (%d)\n", dormir ? "oui" : "non", (int)e);
 }
@@ -228,8 +293,15 @@ void materielEconomie(bool veille) { setCpuFrequencyMhz(veille ? 80 : 160); }   
 // Au réveil la montre redémarre (≈ 0,5 s) et reprend l’heure du RTC.
 void materielSommeilProfond(uint32_t secondes) {
   Wire.beginTransmission(TP_ADRESSE); Wire.write(0xA5); Wire.write(0x03); Wire.endTransmission();   // toucher en hibernation
-  if (imuOk) imu.disableAccelerometer();
+  if (imuOk) { imu.disableAccelerometer(); imu.powerDown(); }
   digitalWrite(AMPLI_ACTIF, LOW);
+  codecRepos();
+  if (pmuOk) { pmu.disableALDO2(); pmu.disableALDO3(); }   // alimentation de l’écran (DSI_PWR_EN) et vibreur, rallumés au réveil
+  // 24/12 : le réveil « sur niveau » du sommeil léger (toucher, boutons) restait armé ; le toucher en hibernation
+  // tient sa ligne INT basse et réveillait la montre 2 s après chaque endormissement, en boucle, jusqu’à vider la batterie.
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  for (int b : {TP_INT, BOUTON_BOOT, BOUTON_PWR}) { detachInterrupt(b); gpio_wakeup_disable((gpio_num_t)b); }
+  gpio_hold_en((gpio_num_t)TP_RESET); gpio_deep_sleep_hold_en();   // le toucher reste en hibernation (pas de reset parasite)
   esp_sleep_enable_ext0_wakeup((gpio_num_t)BOUTON_PWR, 1);                     // bouton du bas : haut quand on appuie
   rtc_gpio_pullup_en((gpio_num_t)BOUTON_BOOT); rtc_gpio_pulldown_dis((gpio_num_t)BOUTON_BOOT);
   esp_sleep_enable_ext1_wakeup(1ULL << BOUTON_BOOT, ESP_EXT1_WAKEUP_ANY_LOW);   // bouton du haut : bas quand on appuie

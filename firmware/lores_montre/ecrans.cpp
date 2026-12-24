@@ -393,6 +393,19 @@ static void reveilArty(int y) {
   char r[6], b[24]; hm(r, S.r.revMin / 60, S.r.revMin % 60); snprintf(b, sizeof b, "Réveil %s", r);
   texte(typoTxt(24), b, W / 2, y, GRIS_DOUX, CENTRE);
 }
+static float phaseLune(); static bool dansLune(float, float, const float *); static bool dansAnneau(float, float, const float *);
+static void heureSoleil(const struct tm &d, bool matin, char *b);
+static void ligneCiel(const struct tm &d, int cx, int y, int taille = 24);
+static void titreArty(const char *t) {   // en-tête des écrans : le nom à gauche, la batterie à droite, sans filet
+  texte(typoTxt(24), t, 36, 52, BLANC);
+  char b[8]; snprintf(b, sizeof b, "%d%%", S.batt);
+  texte(typoTxt(24), b, 374, 52, battFaible() ? ROUGE : BLANC, DROITE);
+}
+static void boutonArty(int x, int y, int w, int h, const char *t, bool plein, uint16_t c = BLANC) {
+  if (plein) pave(x, y, w, h, h / 2.f, c);
+  else { pave(x, y, w, h, h / 2.f, rgb565(0x262626)); }
+  texte(typoTxt(28), t, x + w / 2, y + h / 2 + 10, plein ? NOIR : BLANC, CENTRE);
+}
 // 1. Affiche du jour : cinq formes tirées de la date, la troisième à l’accent
 static void cadranAffiche(const struct tm &d, const char *h) {
   enteteArty(d);
@@ -405,6 +418,7 @@ static void cadranAffiche(const struct tm &d, const char *h) {
     else if (k == 1) pave(x, y, 34, 34, 10, c);
     else pave(x, y + 13, 34, 8, 4, c);
   }
+  ligneCiel(d, W / 2, 292);
   reveilArty(436);
 }
 // 2. Affiche suisse : les heures en haut, les minutes en bas, la date en colonne
@@ -416,6 +430,7 @@ static void cadranSuisse(const struct tm &d) {
   texte(typoTxt(28), JOURS_LONGS[d.tm_wday], 36, 318, BLANC);
   snprintf(b, sizeof b, "%02d.%02d", d.tm_mday, d.tm_mon + 1); texte(typoTxt(28), b, 36, 354, GRIS_DOUX);
   snprintf(b, sizeof b, "%d%%", S.batt); texte(typoTxt(24), b, 374, 58, battFaible() ? ROUGE : GRIS_DOUX, DROITE);
+  ligneCiel(d, W / 2, 470);
 }
 // 3. Grille douce : points ronds espacés, un seul à l’accent (il suit l’heure)
 static void cadranGrille(const struct tm &d, const char *h) {
@@ -426,23 +441,28 @@ static void cadranGrille(const struct tm &d, const char *h) {
     disque(55 + gx * 50, 100 + gy * 50, a ? 6 : (gx + gy) % 3 ? 5 : 7, a ? accent() : rgb565(0x2E2E30));
   }
   texte(typoChiffres(124), h, W / 2, 272, BLANC, CENTRE);
-  reveilArty(424);
+  ligneCiel(d, W / 2, 404);
+  reveilArty(450);
 }
 // 4. Lissajous : figure en trait fin tirée de l’heure (a) et des minutes (b)
 static void cadranLissajousArty(const struct tm &d, const char *h) {
+  // « plus franc » (22/12) : trait de 3 px, presque blanc, peu de boucles (1:2, 2:3 ou 3:4 selon l’heure),
+  // la figure tourne doucement avec les minutes
   enteteArty(d);
-  int a = d.tm_hour % 4 + 2, bq = d.tm_min % 5 + 2; if (bq % a == 0) bq++;   // jamais un rapport qui se replie
-  const int N = 2400; uint16_t c = rgb565(0x787874);
+  int a = d.tm_hour % 3 + 1, bq = a + 1;
+  float ph = 1.5707963f + .35f * sinf(d.tm_min * 6.2831853f / 60);   // bouge un peu, sans jamais se replier
+  const int N = 1800; uint16_t c = BLANC; const float R = 2.6f;   // trait de 6 px (« plus épais », 22/12)
   for (int k = 0; k < N; k++) {
-    float t = k * 6.2831853f / N, x = 205 + 150 * sinf(a * t + .7853982f), y = 215 + 115 * sinf(bq * t);
-    int xi = (int)floorf(x), yi = (int)floorf(y); float fx = x - xi, fy = y - yi;   // point lissé sur 2 × 2 pixels
-    pixelMelange(xi, yi, c, (uint8_t)((1 - fx) * (1 - fy) * 15)); pixelMelange(xi + 1, yi, c, (uint8_t)(fx * (1 - fy) * 15));
-    pixelMelange(xi, yi + 1, c, (uint8_t)((1 - fx) * fy * 15)); pixelMelange(xi + 1, yi + 1, c, (uint8_t)(fx * fy * 15));
+    float t = k * 6.2831853f / N, x = 205 + 150 * sinf(a * t + ph), y = 210 + 112 * sinf(bq * t);
+    for (int yy = (int)(y - R - 1); yy <= (int)(y + R + 1); yy++)
+      for (int xx = (int)(x - R - 1); xx <= (int)(x + R + 1); xx++) {
+        float dx = xx + .5f - x, dy = yy + .5f - y, cov = R + .5f - sqrtf(dx * dx + dy * dy);
+        if (cov > 0) pixelMelange(xx, yy, c, cov >= 1 ? 15 : (uint8_t)(cov * 15));
+      }
   }
-  texte(typoChiffres(80), h, W / 2, 424, BLANC, CENTRE);
-  char b[12]; snprintf(b, sizeof b, "%d : %d", a, bq); texte(typoTxt(24), b, W / 2, 466, accent(), CENTRE);
-}
-static const char *const CADRANS_ID[] = {"affiche", "suisse", "grille", "lissajous"};
+  texte(typoChiffres(80), h, W / 2, 418, BLANC, CENTRE);
+  ligneCiel(d, W / 2, 462);
+}static const char *const CADRANS_ID[] = {"affiche", "suisse", "grille", "lissajous"};
 static const char *const CADRANS_NOM[] = {"AFFICHE", "SUISSE", "GRILLE", "LISSAJOUS"};
 static int cadranIndex() { for (int i = 0; i < 4; i++) if (!strcmp(S.r.cadran, CADRANS_ID[i])) return i; return 0; }
 static const char *nomCadran() { return CADRANS_NOM[cadranIndex()]; }
@@ -462,19 +482,32 @@ static float phaseLune() {   // 0 = nouvelle lune, .5 = pleine lune ; référenc
   double j = (time(nullptr) - 947182440.0) / 86400.0 / 29.530588853;
   return (float)(j - floor(j));
 }
-static void ecranCiel() {
-  barre(E_CIEL);
-  float p[4] = {205, 196, 78, phaseLune()};
-  formeDouce(120, 110, 290, 282, GRIS_DOUX, dansLune, p);
-  formeDouce(120, 110, 290, 282, rgb565(0x5A5A58), dansAnneau, p);
-  struct tm d = maintenant(); char lv[12], cc[12];
-  heureSoleil(d, true, lv); heureSoleil(d, false, cc);
-  // petites marques fines : vers le haut pour le lever, vers le bas pour le coucher
-  for (int i = 0; i < 6; i++) { rect(110 - i, 346 + i, 1 + 2 * i, 1, GRIS_DOUX); rect(300 - i, 351 - i, 1 + 2 * i, 1, GRIS_DOUX); }
-  texte(typoTxt(28), lv, 110, 398, BLANC, CENTRE);
-  texte(typoTxt(28), cc, 300, 398, BLANC, CENTRE);
+static int iconeSoleil(int x, int y, bool lever, float k = 1) {   // style B (choisi le 22/12) : l’horizon et le soleil en point, dessus au lever, dessous au coucher
+  pave(x, y - 7 * k, 20 * k, 1.8f * k, .9f * k, GRIS_DOUX);
+  disque(x + 10 * k, lever ? y - 13.5f * k : y - .5f * k, 3 * k, GRIS_DOUX);
+  return (int)(20 * k);
 }
-static void cadran(uint32_t t, uint32_t ta) {
+static void lune(float cx, float cy, float r) {
+  float m[4] = {cx, cy, r, phaseLune()};
+  formeDouce((int)(cx - r - 1), (int)(cy - r - 1), (int)(cx + r + 2), (int)(cy + r + 2), GRIS_DOUX, dansLune, m);
+  formeDouce((int)(cx - r - 1), (int)(cy - r - 1), (int)(cx + r + 2), (int)(cy + r + 2), rgb565(0x5A5A58), dansAnneau, m);
+}
+static void ligneCiel(const struct tm &d, int cx, int y, int taille) {   // ☀ lever, ☀ coucher, lune : une ligne grise
+  char lv[12], cc[12]; heureSoleil(d, true, lv); heureSoleil(d, false, cc);
+  const Police &p = typoTxt(taille); float k = taille / 24.f;
+  int wl = largeur(p, lv), wc = largeur(p, cc), ic = (int)(20 * k), es = (int)(8 * k), gr = (int)(22 * k);
+  bool avecLune = taille <= 24;   // sur l’écran Ciel, la grande lune suffit
+  int w = ic + es + wl + gr + ic + es + wc + (avecLune ? gr + (int)(19 * k) : 0), x = cx - w / 2;
+  x += iconeSoleil(x, y, true, k) + es; texte(p, lv, x, y, GRIS_DOUX); x += wl + gr;
+  x += iconeSoleil(x, y, false, k) + es; texte(p, cc, x, y, GRIS_DOUX); x += wc + gr;
+  if (avecLune) lune(x + 9 * k, y - 8.5f * k, 8.5f * k);
+}
+static void ecranCiel() {   // la lune en grand, le lever et le coucher dessous (22/12)
+  titreArty("Ciel");
+  lune(205, 210, 96);
+  struct tm d = maintenant();
+  ligneCiel(d, W / 2, 396, 28);
+}static void cadran(uint32_t t, uint32_t ta) {
   struct tm d = maintenant();
   {
     char hh[6]; hm(hh, d.tm_hour, d.tm_min);
@@ -682,66 +715,63 @@ static uint32_t resteMinuteur() {
   int32_t r = (int32_t)(M.finMs - millisMontre()); return r > 0 ? (r + 999) / 1000 : 0;
 }
 static void ecranMinuteur() {
-  barre(E_MINUTEUR);
+  titreArty("Minuteur");
   const Minuteur &m=S.minuteur; uint32_t r=resteMinuteur(); char b[12];
-  hm(b,r/60,r%60); chiffres(b,(410-largeurChiffres(b,18))/2,100,18,BLANC);
+  hm(b,r/60,r%60); texte(typoChiffres(124),b,W/2,190,m.marche?accent():BLANC,CENTRE);
   for(int i=0;i<8;i++){
-    int x=36+i%4*86,y=208+i/4*70;
+    int x=36+i%4*86,y=212+i/4*70;
     bool choisi=m.duree==S.r.minutes[i]*60;
-    if(choisi) rect(x,y,78,60,BLANC);
-    snprintf(b,sizeof b,"%d’",S.r.minutes[i]);
-    monoTxt(b,x+39,y+38,24,choisi?NOIR:m.marche?GRIS:BLANC,CENTRE);
+    if(choisi) pave(x+4,y+2,70,52,26,BLANC);
+    snprintf(b,sizeof b,"%d",S.r.minutes[i]);
+    texte(typoTxt(28),b,x+39,y+38,choisi?NOIR:m.marche?rgb565(0x5A5A58):GRIS_DOUX,CENTRE);
   }
-  cadre(36,366,338,84,BLANC);
-  monoTxt(m.marche?"PAUSE":r<m.duree?"REPRENDRE":"DÉMARRER",205,416,24,BLANC,CENTRE);
-}
-static uint32_t tempsChrono() { const Chrono &C = S.chrono; return C.cumul + (C.marche ? millisMontre() - C.debutMs : 0); }
+  boutonArty(36,368,338,76,m.marche?"Pause":r<m.duree?"Reprendre":"Démarrer",true,m.marche?BLANC:accent());
+}static uint32_t tempsChrono() { const Chrono &C = S.chrono; return C.cumul + (C.marche ? millisMontre() - C.debutMs : 0); }
 static void fmtChrono(uint32_t ms, bool dix, char *b) {
   uint32_t s = ms / 1000;
   if (dix) snprintf(b, 16, "%02lu:%02lu,%lu", (unsigned long)(s / 60), (unsigned long)(s % 60), (unsigned long)(ms % 1000 / 100));
   else snprintf(b, 16, "%02lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
 }
 static void ecranChrono(uint32_t t) {
-  barre(E_CHRONO);
+  titreArty("Chrono");
   const Chrono &C = S.chrono; uint32_t ms = tempsChrono(); bool actif = t < S.actifJusqua; char b[16];
-  monoTxt(C.marche ? "EN COURS" : ms ? "À L’ARRÊT" : "PRÊT", 36, 92, 13, C.marche ? BLANC : GRIS);
-  fmtChrono(ms, false, b); int lw = largeurChiffres(b, 16);
-  chiffres(b, (W - lw) / 2 - (actif ? 14 : 0), 116, 16, BLANC);
-  if (actif) { char d[4]; snprintf(d, sizeof d, ",%lu", (unsigned long)(ms % 1000 / 100)); monoTxt(d, (W + lw) / 2 - 6, 194, 30, BLANC); }
+  fmtChrono(ms, false, b);
+  const Police &P = strlen(b) > 5 ? typoChiffres(80) : typoChiffres(124);
+  int lw = largeur(P, b), x0 = (W - lw) / 2 - (actif ? 16 : 0);
+  texte(P, b, x0, 190, C.marche ? accent() : BLANC);
+  if (actif) { char d[4]; snprintf(d, sizeof d, ",%lu", (unsigned long)(ms % 1000 / 100)); texte(typoTxt(28), d, x0 + lw + 4, 190, GRIS_DOUX); }
   for (int k = 0; k < C.nbTours && k < 3; k++) {
-    int y = 232 + k * 28; char l[12]; snprintf(l, sizeof l, "TOUR %d", C.nbTours - k);
-    monoTxt(l, 36, y, 13, GRIS); fmtChrono(C.tours[k], true, b); monoTxt(b, 374, y, 15, BLANC, DROITE);
+    int y = 252 + k * 30; char l[12]; snprintf(l, sizeof l, "Tour %d", C.nbTours - k);
+    texte(typoTxt(24), l, 36, y, GRIS_DOUX); fmtChrono(C.tours[k], true, b); texte(typoTxt(24), b, 374, y, BLANC, DROITE);
   }
-  if (C.nbTours) ligneH(36, 374, 322);
-  cadre(36, 340, 160, 96, GRIS); monoTxt(C.marche ? "TOUR" : "REMISE À 0", 116, 394, 15, (C.marche || ms) ? BLANC : GRIS, CENTRE);
-  rect(214, 340, 160, 96, BLANC); monoTxt(C.marche ? "PAUSE" : "DÉPART", 294, 394, 24, NOIR, CENTRE);
-}
-static void ecranReveil() {
-  barre(E_REVEIL);
+  boutonArty(36, 350, 160, 80, C.marche ? "Tour" : "Zéro", false);
+  boutonArty(214, 350, 160, 80, C.marche ? "Pause" : "Départ", true, C.marche ? BLANC : accent());
+}static void ecranReveil() {
+  titreArty("Réveil");
   const Reglages &r = S.r; char h[6]; hm(h, r.revMin / 60, r.revMin % 60);
-  chiffres(h,(410-largeurChiffres(h,20))/2,133,20,r.reveilActif?BLANC:GRIS);
+  texte(typoChiffres(124), h, W / 2, 200, r.reveilActif ? BLANC : rgb565(0x5A5A58), CENTRE);
   for(int i=0;i<7;i++){
     char c[2]={"LMMJVSD"[i],0};int x=55+50*i;
-    if(r.jours[i]) rect(x-18,248,36,44,BLANC);
-    monoTxt(c,x,278,24,r.jours[i]?NOIR:GRIS,CENTRE);
+    if(r.jours[i]) disque(x,268,20,BLANC);
+    texte(typoTxt(24),c,x,277,r.jours[i]?NOIR:GRIS_DOUX,CENTRE);
   }
-  cadre(36,360,338,90,BLANC);
-  monoTxt(r.reveilActif?"ACTIVÉ":"DÉSACTIVÉ",205,413,24,BLANC,CENTRE);
-}
-// les cinq cadrans, choisis aussi sur la montre (Réglages, dernière ligne), Laurent 22/12
+  boutonArty(36,366,338,80,r.reveilActif?"Activé":"Désactivé",r.reveilActif,accent());
+}// les cinq cadrans, choisis aussi sur la montre (Réglages, dernière ligne), Laurent 22/12
 static const char *nomTypo() { return typoIndex() == 1 ? "SPACE" : typoIndex() == 2 ? "SORA" : "DM SANS"; }
 static void ecranReglages(){
-  barre(E_REGLAGES);
+  titreArty("Réglages");
   const char *lib[]={"Luminosité","Silence","Économie","Cadran","Typo","Couleur","Toujours allumé"};
   char lum[8]; snprintf(lum,sizeof lum,"%d%%",S.r.lum);
-  const char *val[]={lum,S.silence?"OUI":"NON",!strcmp(S.r.eco,"auto")?"AUTO":economie()?"OUI":"NON",nomCadran(),nomTypo(),nomAccent(),S.r.aod?"OUI":"NON"};
+  static const char *const TYP[]={"DM Sans","Space","Sora"};
+  static const char *const CAD[]={"Affiche","Suisse","Grille","Lissajous"};
+  char coul[12]; snprintf(coul,sizeof coul,"%s",nomAccent()); for(char *q=coul+1;*q;q++) *q=tolower(*q);
+  const char *val[]={lum,S.silence?"Oui":"Non",!strcmp(S.r.eco,"auto")?"Auto":economie()?"Oui":"Non",CAD[cadranIndex()],TYP[typoIndex()],coul,S.r.aod?"Oui":"Non"};
   for(int i=0;i<7;i++){
-    int y=104+i*52;
-    interTxt(lib[i],36,y,22,BLANC);monoTxt(val[i],374,y,18,i==5?accent():GRIS,DROITE);
-    if(i<6)ligneH(36,374,y+22,FONCE);
+    int y=108+i*52;
+    texte(typoTxt(24),lib[i],36,y,BLANC);texte(typoTxt(24),val[i],374,y,i==5?accent():GRIS_DOUX,DROITE);
+    if(i<6)rect(36,y+20,338,1,rgb565(0x262626));
   }
-}
-static void banniere(uint32_t t) {
+}static void banniere(uint32_t t) {
   if (S.banniere < 0) return;
   if (t - S.banniereT > 4200) { S.banniere = -1; return; }
   const Notif &n = S.notifs[S.banniere];
@@ -755,12 +785,11 @@ static void banniere(uint32_t t) {
 }
 static void ecranReveilSonne() {
   dessinEffacer();
-  monoTxt("RÉVEIL", 36, 60, 15, BLANC);
-  char h[6]; hm(h, S.r.revMin / 60, S.r.revMin % 60); chiffres(h, (W - largeurChiffres(h, 20)) / 2, 150, 20, BLANC);
-  if (S.r.repousser) { cadre(36, 300, 338, 48, GRIS); monoTxt("BOUTON BAS · +9 MIN", W / 2, 330, 13, GRIS, CENTRE); }
-  cadre(36, 360, 338, 96, BLANC); monoTxt("TOUCHER POUR ARRÊTER", W / 2, 414, 24, BLANC, CENTRE);
+  texte(typoTxt(28), "Réveil", W / 2, 70, accent(), CENTRE);
+  char h[6]; hm(h, S.r.revMin / 60, S.r.revMin % 60); texte(typoChiffres(124), h, W / 2, 230, BLANC, CENTRE);
+  if (S.r.repousser) texte(typoTxt(24), "Bouton du bas : +9 min", W / 2, 320, GRIS_DOUX, CENTRE);
+  boutonArty(36, 366, 338, 80, "Toucher pour arrêter", true, accent());
 }
-
 // ---------- boucle de dessin ----------
 bool animationEnCours(uint32_t t) {
   // cadran simple : rien ne bouge, l’écran ne se redessine qu’à chaque seconde (sauf chrono et réveil qui sonne)
@@ -789,9 +818,10 @@ void dessinerEcran(uint32_t t) {
     banniere(t);
   }
   if (S.message && t - S.messageT < 1500) {   // message bref (montre retournée…)
-    int w = largeur(mono(30), S.message) + 48;
-    rect((W - w) / 2, 200, w, 70, NOIR); cadre((W - w) / 2, 200, w, 70, BLANC);
-    monoTxt(S.message, W / 2, 246, 30, BLANC, CENTRE);
+    int w = largeur(typoTxt(28), S.message) + 64;
+    rect(0, 374, W, 100, NOIR);   // bande noire sous la pastille, l’heure reste lisible
+    pave((W - w) / 2, 384, w, 70, 35, rgb565(0x1E1E1E));
+    texte(typoTxt(28), S.message, W / 2, 429, BLANC, CENTRE);
   } else S.message = nullptr;
   if (S.reveil.sonne) ecranReveilSonne();
 }
@@ -827,10 +857,14 @@ void aller(int i) {
   if (S.ecran == E_NOTIFS) lireToutesNotifs();
   contact();
 }
-void ecranSuivant() { if (enVeille(millisMontre())) { contact(); return; } aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1)); }
+void ecranSuivant() {
+  if (enVeille(millisMontre())) { JOURNAL("  -> écran éteint : ce bouton rallume seulement (%s)\n", NOMS_ECRANS[S.ecran]); contact(); return; }
+  aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1));
+  JOURNAL("  -> %s\n", NOMS_ECRANS[S.ecran]);
+}
 void retourCadran() {
   if (S.reveil.sonne && S.r.repousser) { S.reveil.sonne = false; S.reveil.repousseJusqua = millisMontre() + 9 * 60000; contact(); return; }
-  contact(); aller(E_CADRAN);
+  contact(); aller(E_CADRAN); JOURNAL("  -> %s\n", NOMS_ECRANS[S.ecran]);
 }
 void leverPoignet() {
   if (!S.r.lever || nuitActive()) return;
@@ -841,7 +875,7 @@ void retourner() {
   S.silence = !S.silence;
   if (S.reveil.sonne) S.reveil.sonne = false;
   // retour visible et sensible : on retournait la montre sans le vouloir et « NPD » apparaissait sans explication (21/12)
-  S.message = S.silence ? "SILENCE" : "SONS ACTIFS"; S.messageT = millisMontre();
+  S.message = S.silence ? "Silence" : "Sons actifs"; S.messageT = millisMontre();
   JOURNAL("%s\n", S.message);
   if (S.silence) vibrer(60); else vibrerSerie(2, 60, 80);
   contact();
