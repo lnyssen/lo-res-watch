@@ -220,11 +220,16 @@ void loop() {
     bool anim = !veille && animationEnCours(t);
     bool aRedessiner = anim ? (t - dernierDessin >= 40)                       // ~25 images/s pendant 4 s
                             : (veille ? (s / 60 != derniereSeconde / 60) : (s != derniereSeconde)) || !dernierDessin;
+    // 24/12 : après un appui ou un toucher, redessiner tout de suite (avant, le nouvel écran attendait la seconde suivante)
+    static uint32_t contactDessine = 0;
+    if (S.dernierContact != contactDessine) { aRedessiner = true; contactDessine = S.dernierContact; }
     if (aRedessiner) {
+      uint32_t t0 = millis();
       ecranRepos(veille);
       if (veille) ecranLuminosite(20); else if (phase == 2) ecranLuminosite(80); else appliquerLuminosite();
       dessinerEcran(t);
       dessinEnvoyer();
+      if (!veille && millis() - t0 > 30) Serial.printf("dessin : %lu ms\n", (unsigned long)(millis() - t0));
       dernierDessin = t ? t : 1; derniereSeconde = s;
     }
   }

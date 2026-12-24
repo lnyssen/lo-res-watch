@@ -129,19 +129,35 @@ static void tactileTick() {
 }
 
 // ---------- boutons ----------
-static void boutonsTick() {
-  static bool pwrAvant = false, bootAvant = false, longFait = false; static uint32_t pwrDepuis = 0, bootDepuis = 0;
-  bool pwr = digitalRead(BOUTON_PWR) == HIGH, boot = digitalRead(BOUTON_BOOT) == LOW;
-  uint32_t t = millis();
-  static bool premier = true;   // le bouton qui vient de réveiller la montre (mode Casio) n’est pas un appui
-  if (premier) { premier = false; pwrAvant = pwr; bootAvant = boot; pwrDepuis = bootDepuis = t; }
-  if (pwr && !pwrAvant) pwrDepuis = t;
+// 23/12 : la boucle principale ne lisait les boutons qu’entre deux dessins ; pendant le dessin d’un nouvel écran,
+// un appui court passait inaperçu (3 appuis vus sur 6). Une petite tâche à part les relève toutes les 15 ms
+// (150 ms écran éteint) et compte les appuis ; la boucle les traite ensuite, aucun n’est perdu.
+static volatile uint8_t appuisHaut = 0, appuisBas = 0;
+static volatile bool ecranAllumeBoutons = true;
+static void releveBoutons(void *) {
+  bool haut0 = digitalRead(BOUTON_BOOT) == LOW, bas0 = digitalRead(BOUTON_PWR) == HIGH;   // le bouton du réveil ne compte pas
+  uint32_t basDepuis = millis();
+  for (;;) {
+    bool haut = digitalRead(BOUTON_BOOT) == LOW, bas = digitalRead(BOUTON_PWR) == HIGH;
+    if (haut && !haut0) appuisHaut++;
+    if (bas && !bas0) basDepuis = millis();
+    if (!bas && bas0 && millis() - basDepuis < 1500) appuisBas++;   // PWR maintenu 6 s = arrêt matériel, pas un appui
+    haut0 = haut; bas0 = bas;
+    vTaskDelay(pdMS_TO_TICKS(ecranAllumeBoutons || haut || bas ? 15 : 150));
+  }
+}
+static void boutonsTick(bool allume) {
+  static bool lance = false, longFait = true; static uint32_t hautDepuis = 0; static bool hautAvant = false;
+  if (!lance) { lance = true; hautAvant = digitalRead(BOUTON_BOOT) == LOW; xTaskCreate(releveBoutons, "boutons", 2048, nullptr, 2, nullptr); }
+  ecranAllumeBoutons = allume;
   // Sur la montre, BOOT est le bouton du HAUT et PWR celui du BAS (vérifié par Laurent le 21/12) :
-  // haut = écran suivant, bas = retour au cadran (ou repousser le réveil). PWR maintenu 6 s = arrêt matériel.
-  if (!pwr && pwrAvant && t - pwrDepuis < 1500) { Serial.println("bouton bas (PWR)"); retourCadran(); }
-  if (boot && !bootAvant) { Serial.println("bouton haut (BOOT)"); ecranSuivant(); bootDepuis = t; longFait = false; }
-  if (boot && !longFait && t - bootDepuis > 2000) { longFait = true; appuiLongHaut(); }
-  pwrAvant = pwr; bootAvant = boot;
+  // haut = écran suivant, bas = retour au cadran (ou repousser le réveil).
+  while (appuisBas) { appuisBas--; Serial.println("bouton bas (PWR)"); retourCadran(); }
+  while (appuisHaut) { appuisHaut--; Serial.println("bouton haut (BOOT)"); ecranSuivant(); }
+  bool haut = digitalRead(BOUTON_BOOT) == LOW; uint32_t t = millis();
+  if (haut && !hautAvant) { hautDepuis = t; longFait = false; }
+  if (haut && !longFait && t - hautDepuis > 2000) { longFait = true; appuiLongHaut(); }
+  hautAvant = haut;
 }
 
 // ---------- gestes au poignet (QMI8658) ----------
@@ -247,16 +263,23 @@ void materielDemarrer() {
       pmu.isEnableALDO1(), pmu.isEnableALDO2(), pmu.isEnableALDO3(), pmu.isEnableALDO4(), pmu.isEnableBLDO1(), pmu.isEnableBLDO2(), pmu.isEnableDLDO1(), pmu.isEnableDLDO2(), pmu.isEnableCPUSLDO());
   batterieTick();
 }
-void materielTick(bool allume) { tactileTick(); boutonsTick(); gestesTick(!enVeille(millisMontre())); batterieTick(); }
+void materielTick(bool allume) { tactileTick(); boutonsTick(allume); gestesTick(!enVeille(millisMontre())); batterieTick(); }
 #ifdef LORES_ECONOME
 // Construction PlatformIO avec gestion d’énergie (firmware/pio) : ESP-IDF règle lui-même la fréquence
 // (160 MHz quand il y a du travail, 40 MHz sinon) et endort le processeur entre deux événements, Bluetooth
 // compris. Pas de sommeil léger sur câble : le port USB s’arrêterait.
 #include <esp_pm.h>
-void materielEconomie(bool) {
+void materielEconomie(bool veille) {
+  // 24/12 : sans verrou, ESP-IDF laissait le processeur à 40 MHz et en sommeil léger même écran allumé :
+  // dessiner un écran prenait plusieurs fois plus de temps (« ça avance mais lentement »).
+  // Écran allumé : pleine vitesse et pas de sommeil léger ; écran éteint : 40 MHz et sommeil léger.
+  static esp_pm_lock_handle_t vite = nullptr, eveil = nullptr; static int verrou = 0;
+  if (!vite) { esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "ecran", &vite); esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "ecran2", &eveil); }
+  if (!veille && !verrou && vite) { esp_pm_lock_acquire(vite); esp_pm_lock_acquire(eveil); verrou = 1; }
+  if (veille && verrou && vite) { esp_pm_lock_release(vite); esp_pm_lock_release(eveil); verrou = 0; }
   static int avant = -1; int dormir = !S.charge;
   if (dormir == avant) return; avant = dormir;
-  esp_pm_config_t pm = {}; pm.max_freq_mhz = 160; pm.min_freq_mhz = 40; pm.light_sleep_enable = dormir;
+  esp_pm_config_t pm = {}; pm.max_freq_mhz = 240; pm.min_freq_mhz = 40; pm.light_sleep_enable = dormir;   // 240 MHz écran allumé (24/12)
   esp_err_t e = esp_pm_configure(&pm);
   Serial.printf("gestion d’énergie : sommeil léger %s (%d)\n", dormir ? "oui" : "non", (int)e);
 }
@@ -274,6 +297,10 @@ void materielSommeilProfond(uint32_t secondes) {
   digitalWrite(AMPLI_ACTIF, LOW);
   codecRepos();
   if (pmuOk) { pmu.disableALDO2(); pmu.disableALDO3(); }   // alimentation de l’écran (DSI_PWR_EN) et vibreur, rallumés au réveil
+  // 24/12 : le réveil « sur niveau » du sommeil léger (toucher, boutons) restait armé ; le toucher en hibernation
+  // tient sa ligne INT basse et réveillait la montre 2 s après chaque endormissement, en boucle, jusqu’à vider la batterie.
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  for (int b : {TP_INT, BOUTON_BOOT, BOUTON_PWR}) { detachInterrupt(b); gpio_wakeup_disable((gpio_num_t)b); }
   gpio_hold_en((gpio_num_t)TP_RESET); gpio_deep_sleep_hold_en();   // le toucher reste en hibernation (pas de reset parasite)
   esp_sleep_enable_ext0_wakeup((gpio_num_t)BOUTON_PWR, 1);                     // bouton du bas : haut quand on appuie
   rtc_gpio_pullup_en((gpio_num_t)BOUTON_BOOT); rtc_gpio_pulldown_dis((gpio_num_t)BOUTON_BOOT);

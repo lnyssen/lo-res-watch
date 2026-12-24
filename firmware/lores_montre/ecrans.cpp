@@ -857,10 +857,14 @@ void aller(int i) {
   if (S.ecran == E_NOTIFS) lireToutesNotifs();
   contact();
 }
-void ecranSuivant() { if (enVeille(millisMontre())) { contact(); return; } aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1)); }
+void ecranSuivant() {
+  if (enVeille(millisMontre())) { JOURNAL("  -> écran éteint : ce bouton rallume seulement (%s)\n", NOMS_ECRANS[S.ecran]); contact(); return; }
+  aller(S.ecran == E_NOTIFS ? E_CADRAN : voisin(S.ecran, 1));
+  JOURNAL("  -> %s\n", NOMS_ECRANS[S.ecran]);
+}
 void retourCadran() {
   if (S.reveil.sonne && S.r.repousser) { S.reveil.sonne = false; S.reveil.repousseJusqua = millisMontre() + 9 * 60000; contact(); return; }
-  contact(); aller(E_CADRAN);
+  contact(); aller(E_CADRAN); JOURNAL("  -> %s\n", NOMS_ECRANS[S.ecran]);
 }
 void leverPoignet() {
   if (!S.r.lever || nuitActive()) return;
